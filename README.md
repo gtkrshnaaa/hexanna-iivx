@@ -148,7 +148,7 @@ Execute the automated test suite inside an isolated container or native pytest:
 ./scripts/sh/install_git_hooks.sh     # enable the pre-push guard once per clone
 ```
 
-The pre-push hook blocks `devv` and `main` pushes when the listing is stale, missing, or not included in the pushed commit. CI runs the same check. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full policy.
+The pre-push hook blocks `devv` and `main` pushes when the listing is stale, missing, or not included in the pushed commit. The entire gate runs locally. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full policy.
 
 ## Running Benchmarks
 

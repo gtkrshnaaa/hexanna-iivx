@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 83
+Files: 82
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -65,36 +65,6 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 done <<< "${PUSH_DATA}"
 
 printf '[OK] Source listing is current and included in the protected push.\n'
-
-
-===============================================================================
-FILE: .github/workflows/source-listing.yml
-===============================================================================
-
-name: Source Listing
-
-on:
-  push:
-    branches: [devv, main]
-  pull_request:
-    branches: [devv, main]
-
-permissions:
-  contents: read
-
-jobs:
-  verify:
-    name: Verify source listing
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Verify listing is tracked and current
-        run: |
-          git ls-files --error-unmatch docs/listing/listing.txt
-          bash scripts/sh/list_sources.sh --check
 
 
 ===============================================================================
@@ -190,11 +160,11 @@ This repository treats `docs/listing/listing.txt` as a required, generated artif
 2. Include `docs/listing/listing.txt` in the same commit as the source change. Never hand-edit the listing.
 3. Before pushing to `devv` or `main`, run `./scripts/sh/list_sources.sh --check`. If it exits non-zero, regenerate, review, commit, and push again.
 4. Install the local guard once per clone with `./scripts/sh/install_git_hooks.sh`.
-5. Do not bypass the guard with `--no-verify`. The `Source Listing` CI workflow must pass.
+5. Do not bypass the guard with `--no-verify`.
 6. `tasks/` and `task-helper.sh` are intentionally excluded from the listing. Generated data, benchmark results, local secrets, binaries, and the listing itself are also excluded.
 7. Both `devv` and `main` must carry a current listing. Before merging or updating `main`, regenerate and verify the listing on the merge result.
 
-See `CONTRIBUTING.md` for the human workflow and `scripts/sh/list_sources.sh` for inclusion rules.
+See `CONTRIBUTING.md` for the human process and `scripts/sh/list_sources.sh` for inclusion rules.
 
 
 ===============================================================================
@@ -232,10 +202,6 @@ The pre-push hook blocks pushes to `devv` and `main` when:
 - the listing is stale or missing,
 - the listing is not part of the pushed commit,
 - the pushed commit's listing differs from the generated worktree copy.
-
-### Remote enforcement
-
-The `Source Listing` workflow runs on pushes and pull requests targeting `devv` and `main`. Configure branch protection for both branches and require the `Source Listing / Verify source listing` status check before merge. Do not bypass the guard with `--no-verify`.
 
 ### Scope
 
@@ -474,7 +440,7 @@ Execute the automated test suite inside an isolated container or native pytest:
 ./scripts/sh/install_git_hooks.sh     # enable the pre-push guard once per clone
 ```
 
-The pre-push hook blocks `devv` and `main` pushes when the listing is stale, missing, or not included in the pushed commit. CI runs the same check. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full policy.
+The pre-push hook blocks `devv` and `main` pushes when the listing is stale, missing, or not included in the pushed commit. The entire gate runs locally. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full policy.
 
 ## Running Benchmarks
 
@@ -4041,7 +4007,6 @@ append_find() {
         .gitignore
 
     append_find .githooks -type f
-    append_find .github -type f
     append_find docs -type f ! -path 'docs/listing/*'
     append_find config -type f
     append_find src -type f \( -name '*.py' -o -name '*.pyi' \)

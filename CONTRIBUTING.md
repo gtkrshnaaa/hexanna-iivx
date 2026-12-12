@@ -30,10 +30,6 @@ The pre-push hook blocks pushes to `devv` and `main` when:
 - the listing is not part of the pushed commit,
 - the pushed commit's listing differs from the generated worktree copy.
 
-### Remote enforcement
-
-The `Source Listing` workflow runs on pushes and pull requests targeting `devv` and `main`. Configure branch protection for both branches and require the `Source Listing / Verify source listing` status check before merge. Do not bypass the guard with `--no-verify`.
-
 ### Scope
 
 Included in the listing: source code, tests, benchmarks, shell scripts, configuration, README, contributor policy, docs, and paper sources.

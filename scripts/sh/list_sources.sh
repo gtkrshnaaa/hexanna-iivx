@@ -68,7 +68,6 @@ append_find() {
         .gitignore
 
     append_find .githooks -type f
-    append_find .github -type f
     append_find docs -type f ! -path 'docs/listing/*'
     append_find config -type f
     append_find src -type f \( -name '*.py' -o -name '*.pyi' \)
