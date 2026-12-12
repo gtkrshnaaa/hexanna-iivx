@@ -5,6 +5,26 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUTPUT_DIR="${REPO_ROOT}/docs/listing"
 OUTPUT_FILE="${OUTPUT_DIR}/listing.txt"
+CHECK_ONLY=0
+
+usage() {
+    printf 'Usage: %s [--check]\n' "$(basename "$0")"
+    printf '  --check  Verify docs/listing/listing.txt without modifying it.\n'
+}
+
+case "${1:-}" in
+    --check) CHECK_ONLY=1 ;;
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    "")
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
 
 cd "${REPO_ROOT}"
 mkdir -p "${OUTPUT_DIR}"
@@ -39,12 +59,16 @@ append_find() {
 {
     printf '%s\n' \
         README.md \
+        AGENTS.md \
+        CONTRIBUTING.md \
         LICENSE \
         pyproject.toml \
         Dockerfile \
         docker-compose.yml \
         .gitignore
 
+    append_find .githooks -type f
+    append_find .github -type f
     append_find docs -type f ! -path 'docs/listing/*'
     append_find config -type f
     append_find src -type f \( -name '*.py' -o -name '*.pyi' \)
@@ -75,6 +99,17 @@ while IFS= read -r file; do
     cat "${file}" >> "${TMP_OUTPUT}"
     printf '\n' >> "${TMP_OUTPUT}"
 done < "${MANIFEST}"
+
+if [ "${CHECK_ONLY}" -eq 1 ]; then
+    if [ -f "${OUTPUT_FILE}" ] && cmp -s "${TMP_OUTPUT}" "${OUTPUT_FILE}"; then
+        printf '[OK] %s is current (%s files).\n' "${OUTPUT_FILE}" "${FILE_COUNT}"
+        exit 0
+    fi
+
+    printf '[STALE] %s is missing or out of date.\n' "${OUTPUT_FILE}" >&2
+    printf '        Run ./scripts/sh/list_sources.sh, review the diff, and commit the listing.\n' >&2
+    exit 1
+fi
 
 mv "${TMP_OUTPUT}" "${OUTPUT_FILE}"
 chmod 0644 "${OUTPUT_FILE}"

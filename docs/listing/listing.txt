@@ -1,7 +1,100 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 78
+Files: 83
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
+
+
+===============================================================================
+FILE: .githooks/pre-push
+===============================================================================
+
+#!/usr/bin/env bash
+# Blocks pushes to devv or main when the generated source listing is stale or absent.
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "${REPO_ROOT}"
+
+if [ -t 0 ]; then
+    exit 0
+fi
+
+PUSH_DATA="$(cat)"
+[ -n "${PUSH_DATA}" ] || exit 0
+
+PROTECTED=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "${remote_ref:-}" ] || continue
+    case "${remote_ref}" in
+        refs/heads/devv|refs/heads/main)
+            [ "${local_sha}" = "0000000000000000000000000000000000000000" ] && continue
+            PROTECTED=1
+            ;;
+    esac
+done <<< "${PUSH_DATA}"
+
+[ "${PROTECTED}" -eq 1 ] || exit 0
+
+if ! bash scripts/sh/list_sources.sh --check; then
+    printf '\n[BLOCKED] Source listing is not current.\n' >&2
+    printf '          1. Run ./scripts/sh/list_sources.sh\n' >&2
+    printf '          2. Commit docs/listing/listing.txt with the source change\n' >&2
+    printf '          3. Push again\n' >&2
+    exit 1
+fi
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "${remote_ref:-}" ] || continue
+    case "${remote_ref}" in
+        refs/heads/devv|refs/heads/main) ;;
+        *) continue ;;
+    esac
+    [ "${local_sha}" = "0000000000000000000000000000000000000000" ] && continue
+
+    if ! git cat-file -e "${local_sha}:docs/listing/listing.txt" 2>/dev/null; then
+        printf '[BLOCKED] The commit being pushed to %s does not contain docs/listing/listing.txt.\n' "${remote_ref}" >&2
+        printf '          Commit the generated listing before pushing.\n' >&2
+        exit 1
+    fi
+
+    if ! git diff --quiet "${local_sha}" -- docs/listing/listing.txt; then
+        printf '[BLOCKED] docs/listing/listing.txt in the pushed commit differs from the generated worktree copy.\n' >&2
+        printf '          Regenerate, commit, and push again.\n' >&2
+        exit 1
+    fi
+done <<< "${PUSH_DATA}"
+
+printf '[OK] Source listing is current and included in the protected push.\n'
+
+
+===============================================================================
+FILE: .github/workflows/source-listing.yml
+===============================================================================
+
+name: Source Listing
+
+on:
+  push:
+    branches: [devv, main]
+  pull_request:
+    branches: [devv, main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify source listing
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Verify listing is tracked and current
+        run: |
+          git ls-files --error-unmatch docs/listing/listing.txt
+          bash scripts/sh/list_sources.sh --check
 
 
 ===============================================================================
@@ -57,6 +150,9 @@ benchmarks/data/
 *.parquet
 *.csv.gz
 
+# Source listing temporary files
+docs/listing/.listing.*
+
 # Pytest & coverage
 .pytest_cache/
 .coverage
@@ -78,6 +174,90 @@ paper/sections/*.aux
 .DS_Store
 .idea/
 .vscode/
+
+
+===============================================================================
+FILE: AGENTS.md
+===============================================================================
+
+# Repository Agent Rules
+
+## Mandatory Source Listing Gate
+
+This repository treats `docs/listing/listing.txt` as a required, generated artifact.
+
+1. Before staging any commit that changes source code, tests, benchmarks, scripts, configuration, documentation, or paper sources, run `./scripts/sh/list_sources.sh`.
+2. Include `docs/listing/listing.txt` in the same commit as the source change. Never hand-edit the listing.
+3. Before pushing to `devv` or `main`, run `./scripts/sh/list_sources.sh --check`. If it exits non-zero, regenerate, review, commit, and push again.
+4. Install the local guard once per clone with `./scripts/sh/install_git_hooks.sh`.
+5. Do not bypass the guard with `--no-verify`. The `Source Listing` CI workflow must pass.
+6. `tasks/` and `task-helper.sh` are intentionally excluded from the listing. Generated data, benchmark results, local secrets, binaries, and the listing itself are also excluded.
+7. Both `devv` and `main` must carry a current listing. Before merging or updating `main`, regenerate and verify the listing on the merge result.
+
+See `CONTRIBUTING.md` for the human workflow and `scripts/sh/list_sources.sh` for inclusion rules.
+
+
+===============================================================================
+FILE: CONTRIBUTING.md
+===============================================================================
+
+# Contributing to Hexanna IIVX
+
+## Mandatory Source Listing Protocol
+
+`docs/listing/listing.txt` is a generated catalogue of the source code and key documentation. It is a required artifact on both `devv` and `main`.
+
+### Before committing
+
+1. Run `./scripts/sh/list_sources.sh`.
+2. Review the diff in `docs/listing/listing.txt`.
+3. Stage and commit the listing with the source change. Do not hand-edit it.
+
+### Before pushing
+
+1. Run `./scripts/sh/list_sources.sh --check`.
+2. Push only when the check exits 0.
+3. If it fails, regenerate the listing, commit it, and run the check again.
+
+### Enable the local guard
+
+Run once per clone:
+
+```bash
+./scripts/sh/install_git_hooks.sh
+```
+
+The pre-push hook blocks pushes to `devv` and `main` when:
+
+- the listing is stale or missing,
+- the listing is not part of the pushed commit,
+- the pushed commit's listing differs from the generated worktree copy.
+
+### Remote enforcement
+
+The `Source Listing` workflow runs on pushes and pull requests targeting `devv` and `main`. Configure branch protection for both branches and require the `Source Listing / Verify source listing` status check before merge. Do not bypass the guard with `--no-verify`.
+
+### Scope
+
+Included in the listing: source code, tests, benchmarks, shell scripts, configuration, README, contributor policy, docs, and paper sources.
+
+Excluded from the listing: `tasks/`, `task-helper.sh`, generated benchmark data and results, local credential files, binary files, and the listing itself.
+
+### Branch policy
+
+Work on `devv`. `main` receives merges or explicitly authorized updates. The listing must be current on both branches before a push or merge. If a merge conflict touches the listing, resolve the conflict and regenerate it before committing.
+
+### Troubleshooting
+
+If the check fails, run:
+
+```bash
+./scripts/sh/list_sources.sh
+git diff -- docs/listing/listing.txt
+git add docs/listing/listing.txt
+```
+
+Then commit the listing and push again.
 
 
 ===============================================================================
@@ -283,6 +463,18 @@ Execute the automated test suite inside an isolated container or native pytest:
 ```bash
 ./tests/scripts/sh/test.sh
 ```
+
+## Source Listing and Developer Gate
+
+`docs/listing/listing.txt` is a generated, committed catalogue of the source code and key documentation. Keep it current before committing and before pushing to `devv` or `main`:
+
+```bash
+./scripts/sh/list_sources.sh          # regenerate
+./scripts/sh/list_sources.sh --check  # verify without modifying
+./scripts/sh/install_git_hooks.sh     # enable the pre-push guard once per clone
+```
+
+The pre-push hook blocks `devv` and `main` pushes when the listing is stale, missing, or not included in the pushed commit. CI runs the same check. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full policy.
 
 ## Running Benchmarks
 
@@ -3746,6 +3938,36 @@ echo "     Run 'hexanna' or 'hexanna repl' to launch the interactive REPL."
 
 
 ===============================================================================
+FILE: scripts/sh/install_git_hooks.sh
+===============================================================================
+
+#!/usr/bin/env bash
+# Activates the repository-managed Git hooks.
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "${REPO_ROOT}"
+
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    printf '[ERROR] Not inside a Git worktree: %s\n' "${REPO_ROOT}" >&2
+    exit 1
+fi
+
+HOOK_FILE="${REPO_ROOT}/.githooks/pre-push"
+if [ ! -f "${HOOK_FILE}" ]; then
+    printf '[ERROR] Missing hook: %s\n' "${HOOK_FILE}" >&2
+    exit 1
+fi
+
+chmod +x "${HOOK_FILE}"
+git config --local core.hooksPath .githooks
+
+printf '[OK] Repository Git hooks enabled.\n'
+printf '     core.hooksPath: %s\n' "$(git config --local --get core.hooksPath)"
+printf '     Protected refs: devv, main\n'
+
+
+===============================================================================
 FILE: scripts/sh/list_sources.sh
 ===============================================================================
 
@@ -3756,6 +3978,26 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUTPUT_DIR="${REPO_ROOT}/docs/listing"
 OUTPUT_FILE="${OUTPUT_DIR}/listing.txt"
+CHECK_ONLY=0
+
+usage() {
+    printf 'Usage: %s [--check]\n' "$(basename "$0")"
+    printf '  --check  Verify docs/listing/listing.txt without modifying it.\n'
+}
+
+case "${1:-}" in
+    --check) CHECK_ONLY=1 ;;
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    "")
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
 
 cd "${REPO_ROOT}"
 mkdir -p "${OUTPUT_DIR}"
@@ -3790,12 +4032,16 @@ append_find() {
 {
     printf '%s\n' \
         README.md \
+        AGENTS.md \
+        CONTRIBUTING.md \
         LICENSE \
         pyproject.toml \
         Dockerfile \
         docker-compose.yml \
         .gitignore
 
+    append_find .githooks -type f
+    append_find .github -type f
     append_find docs -type f ! -path 'docs/listing/*'
     append_find config -type f
     append_find src -type f \( -name '*.py' -o -name '*.pyi' \)
@@ -3826,6 +4072,17 @@ while IFS= read -r file; do
     cat "${file}" >> "${TMP_OUTPUT}"
     printf '\n' >> "${TMP_OUTPUT}"
 done < "${MANIFEST}"
+
+if [ "${CHECK_ONLY}" -eq 1 ]; then
+    if [ -f "${OUTPUT_FILE}" ] && cmp -s "${TMP_OUTPUT}" "${OUTPUT_FILE}"; then
+        printf '[OK] %s is current (%s files).\n' "${OUTPUT_FILE}" "${FILE_COUNT}"
+        exit 0
+    fi
+
+    printf '[STALE] %s is missing or out of date.\n' "${OUTPUT_FILE}" >&2
+    printf '        Run ./scripts/sh/list_sources.sh, review the diff, and commit the listing.\n' >&2
+    exit 1
+fi
 
 mv "${TMP_OUTPUT}" "${OUTPUT_FILE}"
 chmod 0644 "${OUTPUT_FILE}"

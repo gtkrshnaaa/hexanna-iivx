@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Blocks pushes to devv or main when the generated source listing is stale or absent.
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "${REPO_ROOT}"
+
+if [ -t 0 ]; then
+    exit 0
+fi
+
+PUSH_DATA="$(cat)"
+[ -n "${PUSH_DATA}" ] || exit 0
+
+PROTECTED=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "${remote_ref:-}" ] || continue
+    case "${remote_ref}" in
+        refs/heads/devv|refs/heads/main)
+            [ "${local_sha}" = "0000000000000000000000000000000000000000" ] && continue
+            PROTECTED=1
+            ;;
+    esac
+done <<< "${PUSH_DATA}"
+
+[ "${PROTECTED}" -eq 1 ] || exit 0
+
+if ! bash scripts/sh/list_sources.sh --check; then
+    printf '\n[BLOCKED] Source listing is not current.\n' >&2
+    printf '          1. Run ./scripts/sh/list_sources.sh\n' >&2
+    printf '          2. Commit docs/listing/listing.txt with the source change\n' >&2
+    printf '          3. Push again\n' >&2
+    exit 1
+fi
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "${remote_ref:-}" ] || continue
+    case "${remote_ref}" in
+        refs/heads/devv|refs/heads/main) ;;
+        *) continue ;;
+    esac
+    [ "${local_sha}" = "0000000000000000000000000000000000000000" ] && continue
+
+    if ! git cat-file -e "${local_sha}:docs/listing/listing.txt" 2>/dev/null; then
+        printf '[BLOCKED] The commit being pushed to %s does not contain docs/listing/listing.txt.\n' "${remote_ref}" >&2
+        printf '          Commit the generated listing before pushing.\n' >&2
+        exit 1
+    fi
+
+    if ! git diff --quiet "${local_sha}" -- docs/listing/listing.txt; then
+        printf '[BLOCKED] docs/listing/listing.txt in the pushed commit differs from the generated worktree copy.\n' >&2
+        printf '          Regenerate, commit, and push again.\n' >&2
+        exit 1
+    fi
+done <<< "${PUSH_DATA}"
+
+printf '[OK] Source listing is current and included in the protected push.\n'

@@ -138,6 +138,18 @@ Execute the automated test suite inside an isolated container or native pytest:
 ./tests/scripts/sh/test.sh
 ```
 
+## Source Listing and Developer Gate
+
+`docs/listing/listing.txt` is a generated, committed catalogue of the source code and key documentation. Keep it current before committing and before pushing to `devv` or `main`:
+
+```bash
+./scripts/sh/list_sources.sh          # regenerate
+./scripts/sh/list_sources.sh --check  # verify without modifying
+./scripts/sh/install_git_hooks.sh     # enable the pre-push guard once per clone
+```
+
+The pre-push hook blocks `devv` and `main` pushes when the listing is stale, missing, or not included in the pushed commit. CI runs the same check. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full policy.
+
 ## Running Benchmarks
 
 ```bash

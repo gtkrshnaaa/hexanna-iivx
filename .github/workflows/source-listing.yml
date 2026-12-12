@@ -1,0 +1,24 @@
+name: Source Listing
+
+on:
+  push:
+    branches: [devv, main]
+  pull_request:
+    branches: [devv, main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify source listing
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Verify listing is tracked and current
+        run: |
+          git ls-files --error-unmatch docs/listing/listing.txt
+          bash scripts/sh/list_sources.sh --check

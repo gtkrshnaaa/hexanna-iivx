@@ -47,6 +47,9 @@ benchmarks/data/
 *.parquet
 *.csv.gz
 
+# Source listing temporary files
+docs/listing/.listing.*
+
 # Pytest & coverage
 .pytest_cache/
 .coverage
