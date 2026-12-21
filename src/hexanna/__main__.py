@@ -7,6 +7,7 @@ from typing import Optional, Dict, Any
 
 from hexanna.adapters.engine.duckdb_adapter import DuckDBAdapter
 from hexanna.adapters.llm.openai_client import OpenAIGateway
+from hexanna.adapters.llm.replay_gateway import ReplayGateway, ReplayTraceError
 from hexanna.adapters.storage.sqlite_history import SQLiteChatHistory
 from hexanna.tools.schema_inspector import SchemaInspectorTool
 from hexanna.tools.out_of_core_sql import OutOfCoreSQLTool
@@ -120,6 +121,15 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_p.add_argument("--max-memory", type=str, default=None, help="DuckDB memory ceiling")
     doctor_p.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
 
+    # Command: replay
+    replay_p = subparsers.add_parser("replay", help="Replay a deterministic tool-call trace through the runtime")
+    replay_p.add_argument("trace", type=str, help="Path to JSON replay trace")
+    replay_p.add_argument("--max-memory", type=str, default=None, help="DuckDB memory ceiling")
+    replay_p.add_argument("--max-iterations", type=int, default=10, help="Max runtime iterations")
+    replay_p.add_argument("--session-id", type=str, default=None, help="Custom session identifier")
+    replay_p.add_argument("--json", action="store_true", help="Emit structured machine-readable JSON")
+    replay_p.add_argument("-q", "--quiet", action="store_true", help="Suppress human-readable progress output")
+
     # Command: history, sessions, artifacts
     hist_p = subparsers.add_parser("history", help="List recent commands from SQLite history")
     hist_p.add_argument("--limit", type=int, default=20, help="Number of records to show")
@@ -191,6 +201,89 @@ def main():
                 res = tool.execute(file_path=args.file_path, column_name=args.column)
                 print(json.dumps(res, indent=2))
                 sys.exit(0)
+            finally:
+                engine.close()
+
+        elif args.command == "replay":
+            cfg = resolve_runtime_config(args, history_db)
+            session_id = args.session_id or f"replay_{int(time.time())}"
+            try:
+                gateway = ReplayGateway.from_file(args.trace)
+            except (OSError, ReplayTraceError, json.JSONDecodeError) as err:
+                sys.stderr.write(f"[ERROR] Replay trace error: {err}\n")
+                sys.exit(2)
+
+            objective = gateway.objective or f"Replay trace {os.path.basename(args.trace)}"
+            engine = DuckDBAdapter(memory_limit=cfg["max_memory"])
+            tools = [
+                SchemaInspectorTool(engine),
+                OutOfCoreSQLTool(engine),
+                ProfileSketcherTool(engine)
+            ]
+            runtime = HexannaRuntime(
+                llm_gateway=gateway,
+                tools=tools,
+                history_repo=history_db
+            )
+            try:
+                state = runtime.run(objective, max_iterations=args.max_iterations, session_id=session_id)
+                error_steps = [
+                    step for step in state.history
+                    if isinstance(step.get("output"), dict) and "error" in step["output"]
+                ]
+                payload = {
+                    "task_id": state.task_id,
+                    "objective": objective,
+                    "status": "success" if state.completed else "incomplete",
+                    "completed": state.completed,
+                    "iterations": state.iteration,
+                    "api_calls": state.api_calls,
+                    "artifacts": state.artifacts_created,
+                    "tool_errors": len(error_steps),
+                    "replay": {
+                        **gateway.summary(),
+                        "error_classes": [
+                            step["output"].get("error_class", "unknown") for step in error_steps
+                        ],
+                    },
+                    "history": state.history,
+                }
+                if args.json:
+                    print(json.dumps(payload, indent=2))
+                elif not args.quiet:
+                    print(
+                        f"[*] Replay finished: {payload['status']} "
+                        f"(Iterations: {state.iteration}, Tool errors: {len(error_steps)})"
+                    )
+                    if state.artifacts_created:
+                        print(f"[*] Artifacts created: {state.artifacts_created}")
+                sys.exit(0 if state.completed else 1)
+            except InfiniteLoopDetectedException as loop_err:
+                if args.json:
+                    print(json.dumps({
+                        "task_id": session_id,
+                        "objective": objective,
+                        "status": "circuit_breaker",
+                        "completed": False,
+                        "error": str(loop_err),
+                        "replay": gateway.summary(),
+                    }, indent=2))
+                else:
+                    sys.stderr.write(f"[CIRCUIT BREAKER] {loop_err}\n")
+                sys.exit(3)
+            except Exception as err:
+                if args.json:
+                    print(json.dumps({
+                        "task_id": session_id,
+                        "objective": objective,
+                        "status": "error",
+                        "completed": False,
+                        "error": str(err),
+                        "replay": gateway.summary(),
+                    }, indent=2))
+                else:
+                    sys.stderr.write(f"[ERROR] {err}\n")
+                sys.exit(1)
             finally:
                 engine.close()
 

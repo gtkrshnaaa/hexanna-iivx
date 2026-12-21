@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 97
+Files: 99
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -4943,6 +4943,7 @@ from typing import Optional, Dict, Any
 
 from hexanna.adapters.engine.duckdb_adapter import DuckDBAdapter
 from hexanna.adapters.llm.openai_client import OpenAIGateway
+from hexanna.adapters.llm.replay_gateway import ReplayGateway, ReplayTraceError
 from hexanna.adapters.storage.sqlite_history import SQLiteChatHistory
 from hexanna.tools.schema_inspector import SchemaInspectorTool
 from hexanna.tools.out_of_core_sql import OutOfCoreSQLTool
@@ -5056,6 +5057,15 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_p.add_argument("--max-memory", type=str, default=None, help="DuckDB memory ceiling")
     doctor_p.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
 
+    # Command: replay
+    replay_p = subparsers.add_parser("replay", help="Replay a deterministic tool-call trace through the runtime")
+    replay_p.add_argument("trace", type=str, help="Path to JSON replay trace")
+    replay_p.add_argument("--max-memory", type=str, default=None, help="DuckDB memory ceiling")
+    replay_p.add_argument("--max-iterations", type=int, default=10, help="Max runtime iterations")
+    replay_p.add_argument("--session-id", type=str, default=None, help="Custom session identifier")
+    replay_p.add_argument("--json", action="store_true", help="Emit structured machine-readable JSON")
+    replay_p.add_argument("-q", "--quiet", action="store_true", help="Suppress human-readable progress output")
+
     # Command: history, sessions, artifacts
     hist_p = subparsers.add_parser("history", help="List recent commands from SQLite history")
     hist_p.add_argument("--limit", type=int, default=20, help="Number of records to show")
@@ -5127,6 +5137,89 @@ def main():
                 res = tool.execute(file_path=args.file_path, column_name=args.column)
                 print(json.dumps(res, indent=2))
                 sys.exit(0)
+            finally:
+                engine.close()
+
+        elif args.command == "replay":
+            cfg = resolve_runtime_config(args, history_db)
+            session_id = args.session_id or f"replay_{int(time.time())}"
+            try:
+                gateway = ReplayGateway.from_file(args.trace)
+            except (OSError, ReplayTraceError, json.JSONDecodeError) as err:
+                sys.stderr.write(f"[ERROR] Replay trace error: {err}\n")
+                sys.exit(2)
+
+            objective = gateway.objective or f"Replay trace {os.path.basename(args.trace)}"
+            engine = DuckDBAdapter(memory_limit=cfg["max_memory"])
+            tools = [
+                SchemaInspectorTool(engine),
+                OutOfCoreSQLTool(engine),
+                ProfileSketcherTool(engine)
+            ]
+            runtime = HexannaRuntime(
+                llm_gateway=gateway,
+                tools=tools,
+                history_repo=history_db
+            )
+            try:
+                state = runtime.run(objective, max_iterations=args.max_iterations, session_id=session_id)
+                error_steps = [
+                    step for step in state.history
+                    if isinstance(step.get("output"), dict) and "error" in step["output"]
+                ]
+                payload = {
+                    "task_id": state.task_id,
+                    "objective": objective,
+                    "status": "success" if state.completed else "incomplete",
+                    "completed": state.completed,
+                    "iterations": state.iteration,
+                    "api_calls": state.api_calls,
+                    "artifacts": state.artifacts_created,
+                    "tool_errors": len(error_steps),
+                    "replay": {
+                        **gateway.summary(),
+                        "error_classes": [
+                            step["output"].get("error_class", "unknown") for step in error_steps
+                        ],
+                    },
+                    "history": state.history,
+                }
+                if args.json:
+                    print(json.dumps(payload, indent=2))
+                elif not args.quiet:
+                    print(
+                        f"[*] Replay finished: {payload['status']} "
+                        f"(Iterations: {state.iteration}, Tool errors: {len(error_steps)})"
+                    )
+                    if state.artifacts_created:
+                        print(f"[*] Artifacts created: {state.artifacts_created}")
+                sys.exit(0 if state.completed else 1)
+            except InfiniteLoopDetectedException as loop_err:
+                if args.json:
+                    print(json.dumps({
+                        "task_id": session_id,
+                        "objective": objective,
+                        "status": "circuit_breaker",
+                        "completed": False,
+                        "error": str(loop_err),
+                        "replay": gateway.summary(),
+                    }, indent=2))
+                else:
+                    sys.stderr.write(f"[CIRCUIT BREAKER] {loop_err}\n")
+                sys.exit(3)
+            except Exception as err:
+                if args.json:
+                    print(json.dumps({
+                        "task_id": session_id,
+                        "objective": objective,
+                        "status": "error",
+                        "completed": False,
+                        "error": str(err),
+                        "replay": gateway.summary(),
+                    }, indent=2))
+                else:
+                    sys.stderr.write(f"[ERROR] {err}\n")
+                sys.exit(1)
             finally:
                 engine.close()
 
@@ -5570,6 +5663,114 @@ class OpenAIGateway(ILLMGateway):
                 if attempt == max_retries - 1:
                     raise e
                 time.sleep(min(backoff ** attempt, 10.0))
+
+
+===============================================================================
+FILE: src/hexanna/adapters/llm/replay_gateway.py
+===============================================================================
+
+"""Deterministic replay gateway for reproducible agent traces."""
+
+import json
+import os
+from typing import Any, Dict, List, Optional
+
+from hexanna.ports.llm_gateway import ILLMGateway
+
+
+class ReplayTraceError(ValueError):
+    """Raised when a replay trace file is missing or malformed."""
+
+
+class ReplayGateway(ILLMGateway):
+    def __init__(
+        self,
+        turns: List[Dict[str, Any]],
+        model_profile: Optional[str] = None,
+        objective: Optional[str] = None,
+    ):
+        if not isinstance(turns, list) or not turns:
+            raise ReplayTraceError("Replay trace must contain a non-empty 'turns' list.")
+        self._turns = turns
+        self.model_profile = model_profile or "replay"
+        self.objective = objective
+        self.cursor = 0
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+
+    @classmethod
+    def from_file(cls, path: str) -> "ReplayGateway":
+        if not os.path.exists(path):
+            raise ReplayTraceError(f"Replay trace not found: {path}")
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, json.JSONDecodeError) as err:
+            raise ReplayTraceError(f"Unable to read replay trace: {err}") from err
+        if not isinstance(payload, dict):
+            raise ReplayTraceError("Replay trace root must be a JSON object.")
+        return cls(
+            payload.get("turns", []),
+            model_profile=payload.get("model_profile"),
+            objective=payload.get("objective"),
+        )
+
+    @property
+    def total_turns(self) -> int:
+        return len(self._turns)
+
+    @property
+    def turns_consumed(self) -> int:
+        return self.cursor
+
+    def call_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools_schema: List[Dict[str, Any]],
+        temperature: float = 0.0,
+    ) -> Dict[str, Any]:
+        self.prompt_tokens += max(1, len(str(messages) + str(tools_schema)) // 4)
+        if self.cursor >= len(self._turns):
+            return {"role": "assistant", "content": "Replay trace exhausted.", "tool_calls": []}
+
+        turn = self._turns[self.cursor]
+        self.cursor += 1
+        if not isinstance(turn, dict):
+            raise ReplayTraceError(f"Replay turn {self.cursor} must be an object.")
+
+        tool_calls: List[Dict[str, Any]] = []
+        for index, call in enumerate(turn.get("tool_calls", []), start=1):
+            if not isinstance(call, dict) or "name" not in call:
+                raise ReplayTraceError(f"Replay turn {self.cursor} has an invalid tool call.")
+            arguments = call.get("arguments", {})
+            if not isinstance(arguments, dict):
+                raise ReplayTraceError(
+                    f"Replay turn {self.cursor} tool call arguments must be an object."
+                )
+            tool_calls.append(
+                {
+                    "id": call.get("id", f"replay_{self.cursor}_{index}"),
+                    "name": call["name"],
+                    "arguments": arguments,
+                }
+            )
+
+        response = {
+            "role": "assistant",
+            "content": turn.get("content", ""),
+            "tool_calls": tool_calls,
+        }
+        self.completion_tokens += max(1, len(str(response)) // 4)
+        return response
+
+    def summary(self) -> Dict[str, Any]:
+        return {
+            "model_profile": self.model_profile,
+            "turns_total": self.total_turns,
+            "turns_consumed": self.turns_consumed,
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
+        }
 
 
 ===============================================================================
@@ -8791,6 +8992,123 @@ def test_repl_cmd_tables(sample_parquet, tmp_path):
     assert "PARQUET" in out
     repl.engine.close()
     repl.history_db.close()
+
+
+===============================================================================
+FILE: tests/unit/test_replay_cli.py
+===============================================================================
+
+import csv
+import json
+import os
+import subprocess
+import sys
+
+from hexanna.adapters.llm.replay_gateway import ReplayGateway, ReplayTraceError
+import pytest
+
+
+def _write_csv(path):
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["order_id", "status", "amount"])
+        writer.writeheader()
+        writer.writerows(
+            [
+                {"order_id": 1, "status": "paid", "amount": 12.5},
+                {"order_id": 2, "status": "pending", "amount": 7.5},
+                {"order_id": 3, "status": "paid", "amount": 20.0},
+            ]
+        )
+
+
+def test_replay_gateway_from_file_rejects_missing_turns(tmp_path):
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps({"turns": []}), encoding="utf-8")
+    with pytest.raises(ReplayTraceError):
+        ReplayGateway.from_file(str(path))
+
+
+def test_replay_cli_recovers_from_syntax_error_with_real_tools(tmp_path):
+    csv_path = tmp_path / "orders.csv"
+    _write_csv(str(csv_path))
+    output_path = tmp_path / "summary.parquet"
+    trace_path = tmp_path / "trace.json"
+    trace = {
+        "objective": "Aggregate order totals by status with one syntax error",
+        "model_profile": "unit-test-replay",
+        "turns": [
+            {
+                "content": "Attempting malformed SQL.",
+                "tool_calls": [
+                    {
+                        "id": "call_bad",
+                        "name": "execute_out_of_core_sql",
+                        "arguments": {
+                            "query": f"SELEC status, sum(amount) FROM read_csv_auto('{csv_path}') GROUP BY status",
+                            "output_path": str(output_path),
+                        },
+                    }
+                ],
+            },
+            {
+                "content": "Correcting syntax.",
+                "tool_calls": [
+                    {
+                        "id": "call_good",
+                        "name": "execute_out_of_core_sql",
+                        "arguments": {
+                            "query": (
+                                f"SELECT status, sum(amount) AS total FROM read_csv_auto('{csv_path}') "
+                                "GROUP BY status ORDER BY status"
+                            ),
+                            "output_path": str(output_path),
+                        },
+                    }
+                ],
+            },
+            {"content": "Done.", "tool_calls": []},
+        ],
+    }
+    trace_path.write_text(json.dumps(trace), encoding="utf-8")
+
+    env = os.environ.copy()
+    env["HOME"] = str(tmp_path)
+    env["PYTHONPATH"] = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
+    proc = subprocess.run(
+        [
+            sys.executable, "-m", "hexanna", "replay", str(trace_path),
+            "--max-memory", "256MB", "--json",
+        ],
+        cwd=str(tmp_path),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(proc.stdout)
+    assert payload["status"] == "success"
+    assert payload["iterations"] == 3
+    assert payload["tool_errors"] == 1
+    assert payload["replay"]["error_classes"] == ["syntax"]
+    assert payload["replay"]["turns_consumed"] == 3
+    assert output_path.exists() and os.path.getsize(output_path) > 0
+
+
+def test_replay_cli_missing_trace_exits_with_trace_error(tmp_path):
+    env = os.environ.copy()
+    env["HOME"] = str(tmp_path)
+    env["PYTHONPATH"] = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
+    proc = subprocess.run(
+        [sys.executable, "-m", "hexanna", "replay", str(tmp_path / "missing.json"), "--json"],
+        cwd=str(tmp_path),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 2
+    assert "Replay trace error" in proc.stderr
 
 
 ===============================================================================
