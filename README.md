@@ -164,6 +164,25 @@ Compile all three tier manuscripts to PDF with the containerized Tectonic 0.17.0
 
 The script applies 50 percent free host resource caps, reuses a temporary Tectonic cache, and writes `main.pdf` in `paper/tier1-jss/`, `paper/tier2-ase/`, and `paper/tier3-ijseke/`.
 
+## Live Model Providers (OpenCode Go)
+
+Hexanna routes Claude models through the Anthropic Messages gateway and other models through the OpenAI-compatible gateway. Configure credentials only in an ignored local file such as `/tmp/opencode/opencode-go.env` and pass it to the container at runtime:
+
+```bash
+export LLM_BASE_URL="https://opencode.ai/inference/go/openai/v1"
+export LLM_API_KEY="your-key"
+export LLM_MODEL="deepseek-v4.1-flash"
+hexanna run "Inspect data/sample.parquet and summarize its fields"
+```
+
+For Claude models, set `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`, and `ANTHROPIC_MODEL` (for example `claude-haiku-5-5`). Never commit credentials.
+
+Run the live fault-injection reliability benchmark for both OpenCode Go models:
+
+```bash
+HEXANNA_LIVE_ENV_FILE=/tmp/opencode/opencode-go.env ./scripts/sh/run_live_reliability.sh
+```
+
 ## Replication Package (Tier 3 Portability Study)
 
 Run the containerized 4 GB mixed-format portability study and verify all expected outputs:
