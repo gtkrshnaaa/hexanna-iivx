@@ -154,6 +154,16 @@ Execute the automated test suite inside an isolated container or native pytest:
 ./tests/scripts/sh/test.sh
 ```
 
+## Manuscript Portfolio Build
+
+Compile all three tier manuscripts to PDF with the containerized Tectonic 0.17.0 toolchain:
+
+```bash
+./scripts/sh/build_manuscripts.sh
+```
+
+The script applies 50 percent free host resource caps, reuses a temporary Tectonic cache, and writes `main.pdf` in `paper/tier1-jss/`, `paper/tier2-ase/`, and `paper/tier3-ijseke/`.
+
 ## Replication Package (Tier 3 Portability Study)
 
 Run the containerized 4 GB mixed-format portability study and verify all expected outputs:

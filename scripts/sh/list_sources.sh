@@ -101,11 +101,11 @@ done < "${MANIFEST}"
 
 if [ "${CHECK_ONLY}" -eq 1 ]; then
     if [ -f "${OUTPUT_FILE}" ] && cmp -s "${TMP_OUTPUT}" "${OUTPUT_FILE}"; then
-        printf '[OK] %s is current (%s files).\n' "${OUTPUT_FILE}" "${FILE_COUNT}"
+        printf '[OK] docs/listing/listing.txt is current (%s files).\n' "${FILE_COUNT}"
         exit 0
     fi
 
-    printf '[STALE] %s is missing or out of date.\n' "${OUTPUT_FILE}" >&2
+        printf '[STALE] docs/listing/listing.txt is missing or out of date.\n' >&2
     printf '        Run ./scripts/sh/list_sources.sh, review the diff, and commit the listing.\n' >&2
     exit 1
 fi
