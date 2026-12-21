@@ -5,7 +5,7 @@ import time
 import argparse
 import platform
 import subprocess
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import psutil
 
@@ -51,6 +51,35 @@ def scale_label(scale: float) -> str:
     return f"SF-{scale:g} ({scale:g} GB)"
 
 
+def _read_git_commit_without_git() -> Optional[str]:
+    git_dir = os.path.join(REPO_ROOT, ".git")
+    head_path = os.path.join(git_dir, "HEAD")
+    try:
+        with open(head_path, "r", encoding="utf-8") as handle:
+            head = handle.read().strip()
+    except OSError:
+        return None
+    if not head.startswith("ref:"):
+        return head or None
+    ref = head.split(":", 1)[1].strip()
+    ref_path = os.path.join(git_dir, ref)
+    try:
+        with open(ref_path, "r", encoding="utf-8") as handle:
+            return handle.read().strip() or None
+    except OSError:
+        pass
+    packed_path = os.path.join(git_dir, "packed-refs")
+    try:
+        with open(packed_path, "r", encoding="utf-8") as handle:
+            for line in handle:
+                parts = line.strip().split(" ", 1)
+                if len(parts) == 2 and parts[1] == ref:
+                    return parts[0]
+    except OSError:
+        return None
+    return None
+
+
 def collect_hardware_manifest() -> Dict[str, Any]:
     cpu_model = platform.processor() or "unknown"
     try:
@@ -68,7 +97,7 @@ def collect_hardware_manifest() -> Dict[str, Any]:
             ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True
         ).strip()
     except (OSError, subprocess.CalledProcessError):
-        pass
+        git_commit = _read_git_commit_without_git()
 
     return {
         "cpu_model": cpu_model,
