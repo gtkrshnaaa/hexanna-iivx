@@ -2,7 +2,7 @@
 id: "030"
 title: "Assemble Q1-Q3 reference manuscript corpus"
 type: "research"
-status: "in-progress"
+status: "done"
 created_at: "2026-12-21"
 updated_at: "2026-12-21"
 ---
