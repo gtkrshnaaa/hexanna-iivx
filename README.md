@@ -30,7 +30,8 @@ hexanna-iivx/
 │   ├── datasets/                       # TPC-H data generation scripts
 │   ├── baselines/                      # In-memory pandas and shell agent baselines
 │   ├── profiling/                      # C-level memory daemon tracker
-│   └── analysis/                       # LaTeX vector plot generator
+│   ├── reliability/                    # Seeded fault-injection corpus and runner
+│   └── analysis/                       # LaTeX vector plot generators
 ├── paper/                              # Three-tier manuscript workspace (tier1-jss, tier2-ase, tier3-ijseke, shared)
 ├── reference/                          # Downloaded Q1-Q3 reference corpus (q1, q2, q3)
 ├── pyproject.toml                      # Modern packaging configuration
@@ -129,6 +130,12 @@ Execute an out-of-core analytical transformation directly to disk:
 
 ```bash
 hexanna query "SELECT category, SUM(price) FROM 'data/sales.parquet' GROUP BY category" "output/summary.parquet"
+```
+
+Replay a deterministic JSON tool-call trace through the real runtime and tools (useful for reproducible reliability tests):
+
+```bash
+hexanna replay path/to/trace.json --max-memory 256MB --json
 ```
 
 Run an autonomous goal:

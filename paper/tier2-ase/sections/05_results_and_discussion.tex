@@ -1,0 +1,58 @@
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Failure Detection and Taxonomy (RQ1)}
+Table~\ref{tab:taxonomy_recovery} reports the per-class detection and recovery counts for both replay profiles, and Table~\ref{tab:corpus_profiles} summarizes the corpus parameters. Across all 48 episodes, the injected fault was detected and classified into the expected class on the first failed tool step (48 of 48 episodes). The classifier handled real engine messages rather than synthetic labels: DuckDB parser exceptions mapped to syntax, missing-column and missing-table exceptions mapped to schema, invalid string-to-integer casts mapped to type, and the zero-row wrapper mapped to empty-result.
+
+The taxonomy therefore covers all four fault classes exercised by the corpus with no misclassification in this experiment. The resource and unknown classes are implemented in the diagnostics module and verified by unit tests, but they were not injected as episode classes here; that scope limitation is discussed below. For RQ1, the measured result is that structured diagnostics correctly labelled every injected fault, giving the runtime a consistent error class and recovery hint to attach to tool feedback.
+
+\input{tables/table1_corpus_profiles}
+\input{tables/table2_taxonomy_recovery}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/recovery_rates_by_class.pdf}
+\caption{Measured recovery rate by fault class for the two deterministic replay profiles. All 48 injected faults were detected.}
+\label{fig:recovery_rates}
+\end{figure}
+
+\subsection{Recovery Convergence by Fault Class (RQ2)}
+Figure~\ref{fig:recovery_rates} and Table~\ref{tab:taxonomy_recovery} summarize recovery. The open-weight MoE replay profile recovered 21 of 24 episodes (87.5\%) with a mean of 1.381 retries among recovered episodes; the commercial flash replay profile recovered 24 of 24 episodes (100.0\%) with a mean of 1.042 retries. The overall profile difference is three episodes, or 12.5 percentage points.
+
+The class breakdown in Table~\ref{tab:taxonomy_recovery} shows that recovery is not uniform. Under the MoE replay profile, syntax recovered 6 of 6 episodes with mean 1.17 retries, schema recovered 4 of 6 (66.7\%) with mean 1.25 retries, type recovered 5 of 6 (83.3\%) with mean 1.40 retries, and empty-result recovered 6 of 6 with mean 1.67 retries. Under the flash replay profile, all classes recovered 6 of 6; syntax required mean 1.17 retries, while schema, type, and empty-result each required mean 1.00 retry. The empty-result class under the MoE profile demonstrates the distinction between recovery rate and convergence speed: every episode eventually recovered, but four of six needed two retries, producing the highest mean retry count in the table.
+
+Figure~\ref{fig:outcomes} shows the full outcome distribution, separating one-retry, two-retry, and unrecovered episodes. All three unrecovered episodes occurred in the MoE replay profile: two in the schema class and one in the type class. The flash replay profile produced no unrecovered episodes and only one two-retry outcome, in the syntax class. For RQ2, bounded iterative repair converges on every class in at least one profile, but recovery probability and retry depth depend on the injected fault class and the replay schedule. Because the schedule is seeded and synthetic, these rates describe the harness under documented profiles; they are not estimates of live model accuracy.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{figures/episode_outcomes.pdf}
+\caption{Episode outcomes across fault classes and replay profiles, separating one-retry, two-retry, and unrecovered episodes.}
+\label{fig:outcomes}
+\end{figure}
+
+\subsection{Circuit-Breaker Bounds and Control Overhead (RQ3)}
+Table~\ref{tab:circuit_breakers} reports the circuit-breaker trip matrix. All three probes terminated through the runtime loop-detection exception at the expected bound. The cyclic identical-call probe observed 4 gateway calls before termination, matching the policy expectation of 3 repeated signatures after the initial call. The consecutive-error probe observed 4 calls, matching the error ceiling of 4. The API-cap probe observed 15 calls, matching the configured maximum. Wall-clock time for the terminal probe ranged from 6.6~ms for consecutive errors to 24.5~ms for the API cap, reflecting the number of iterations executed before the breaker fired.
+
+\input{tables/table3_circuit_breaker_matrix}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.74\linewidth]{figures/circuit_breaker_bounds.pdf}
+\caption{Policy thresholds and observed termination points for the three circuit-breaker probes. Each observed call count equals its configured bound.}
+\label{fig:breaker_bounds}
+\end{figure}
+
+Table~\ref{tab:control_runs} reports the 30-run control experiment on a validated query. All 30 runs completed and wrote output artifacts, with zero false circuit-breaker trips. Mean direct execution time was 5.140~ms and mean runtime execution time was 5.101~ms, giving a mean paired difference of -0.039~ms. The negative sign is consistent with sub-millisecond timing jitter: the runtime did not impose a detectable systematic delay on this short query, and the measurement resolution is too coarse to distinguish a small positive overhead from noise. For RQ3, the measured evidence shows that the breakers terminate exactly at their policy thresholds and did not interfere with any of the 30 valid control runs. The breaker paths add work only when an anomalous pattern occurs; the control experiment supports absence of false positives in the tested single-query workload rather than a general proof of zero overhead.
+
+\input{tables/table4_control_runs}
+
+\subsection{Replay Profile Contrast and Scope of Claims (RQ4)}
+The flash replay profile recovered 24 of 24 episodes compared with 21 of 24 for the MoE replay profile, a difference of 12.5 percentage points. All unrecovered episodes were in the MoE profile, and the flash profile's mean retry count among recovered episodes was lower (1.042 versus 1.381). The direction is consistent with the profile definitions, since the flash schedule assigns a higher probability to one-retry recovery (0.85 versus 0.65) and a higher two-retry ceiling (0.97 versus 0.85).
+
+The interpretation of RQ4 is limited by design. The two profiles are deterministic synthetic schedules seeded from fixed numbers; they do not call a live open-weight MoE endpoint or a live commercial flash endpoint. The results file explicitly records live endpoint evaluation as \texttt{not\_measured}. Consequently, the measured contrast validates that the harness can distinguish recovery schedules and report class-level differences, but it does not establish which real model is more reliable. A live comparison requires recorded API traces or live calls under identical prompts, tools, and hardware, together with repeated samples and provider version capture. This paper provides the deterministic instrumentation and baseline for that future study, and it avoids attributing synthetic schedule differences to parametric model capability.
+
+\subsection{Threats to Validity}
+Four threats bound the conclusions. First, internal validity of the fault corpus is high because the dataset digest, seeds, and scenarios are fixed, but the corpus contains only one 36-row CSV table and six scenarios per class. The absolute recovery rates may not transfer to larger schemas or multi-table queries. Second, construct validity is limited because recovery is defined by a non-empty output artifact and a successful tool status, not by semantic correctness of the aggregated values; a query could return rows from a logically wrong repair and still count as recovered. Third, external validity is limited because the profiles are synthetic replay schedules and the environment is one container host with a single-run timing protocol, so the recovery contrast is not a live model comparison and the timing numbers are not a cost model. Fourth, the resource and unknown error classes are implemented and unit-tested but were not injected in the 48-episode matrix, so their runtime behavior is not quantified here. The control experiment uses 30 runs, which reduces simple timing noise but does not eliminate host scheduling variance.
+
+\subsection{Practical Implications}
+The measurements support three operational recommendations for local data agents. The runtime should classify tool failures before returning them to the model, because the class and hint are available locally at negligible cost and give the next turn actionable structure. The runtime should enforce independent bounds on identical calls, consecutive errors, and total API calls, because each bound catches a different non-progressing pattern; the measured termination points match the documented policy constants. Finally, reliability reports should separate synthetic replay results from live model measurements. The replay harness is valuable precisely because it is reproducible and executable in continuous tests; live endpoints remain a distinct empirical layer to be measured and reported separately.

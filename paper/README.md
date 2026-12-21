@@ -21,7 +21,8 @@ Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 a
 
 ## Shared Assets
 
-- Measured evidence: `benchmarks/results/comprehensive_benchmarks.json`
+- Measured performance evidence (Tier 1): `benchmarks/results/comprehensive_benchmarks.json`
+- Measured reliability evidence (Tier 2): `benchmarks/results/reliability_benchmarks.json`
 - Benchmark harness: `benchmarks/orchestrator.py`, `benchmarks/worker.py`, `benchmarks/profiling/process_runner.py`
 - Reference corpus: `reference/q1/`, `reference/q2/`, `reference/q3/`
 - Shared documentation: `paper/shared/README.md`
@@ -35,8 +36,22 @@ cd paper/tier1-jss
 latexmk -pdf -interaction=nonstopmode -synctex=1 main.tex
 ```
 
+Tier 2 and Tier 3 compile with the same containerized Tectonic toolchain (`tectonic -X compile main.tex --keep-logs` inside the project LaTeX container image).
+
 Regenerate tier 1 figures and tables from measured results:
 
 ```bash
 python3 benchmarks/analysis/generate_latex_plots.py
+```
+
+Regenerate tier 2 figures and tables from measured results:
+
+```bash
+python3 benchmarks/analysis/generate_tier2_assets.py
+```
+
+Run the seeded reliability study:
+
+```bash
+python benchmarks/reliability/run_reliability_study.py --memory-limit 256MB
 ```

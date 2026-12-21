@@ -1,0 +1,16 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Circuit-breaker trip matrix measured against the real runtime with default \texttt{ResourcePolicy}.}
+\label{tab:circuit_breakers}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Trigger} & \textbf{Expected bound} & \textbf{Observed calls} & \textbf{Tripped} & \textbf{Exception} & \textbf{Wall (ms)} \\ \midrule
+cyclic identical calls & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 19.6 \\
+consecutive errors & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 6.6 \\
+api call cap & 15 & 15 & Yes & \texttt{InfiniteLoopDetectedException} & 24.5 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

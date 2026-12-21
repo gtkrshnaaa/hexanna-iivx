@@ -1,0 +1,28 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Autonomous language-model agents are increasingly used to translate analytical goals into executable SQL and data transformation steps \cite{yao2022react,schick2023toolformer}. In local data engineering, the agent operates directly on files held on a developer workstation and receives compact metadata rather than raw records. The metadata-first architecture presented in the companion system study \cite{krishna2026harness} keeps data local and confines execution to typed tools. That architecture removes open-ended shell access, but it does not by itself answer a reliability question: what happens when the model emits a failing tool call, observes the error, and tries again?
+
+Two failure modes are especially consequential in local agent runtimes. First, recovery may fail silently or diverge: a model can repeat the same invalid query, alternate between incompatible repairs, or terminate without producing an output artifact. Second, an unbounded agent can continue calling a remote model or executing tools until an external budget or a host resource limit stops it. Production harnesses therefore need two complementary mechanisms: informative error feedback that supports repair, and deterministic loop protection that bounds non-progressing execution.
+
+Evaluating these mechanisms requires controlled faults. Observing natural failures from a live model gives high external validity but poor reproducibility, because provider updates, network conditions, and sampling introduce uncontrolled variation. A seeded fault-injection harness offers the complementary trade-off: it fixes the dataset, fault patterns, replay schedule, and runtime policy so that taxonomy behavior and circuit-breaker boundaries can be measured and reproduced. The purpose is not to claim that a synthetic replay schedule reproduces every live model's behavior. The purpose is to establish a reproducible experimental baseline that separates runtime mechanism correctness from model-specific recovery quality.
+
+This paper addresses four research questions:
+\begin{itemize}
+    \item \textbf{RQ1 (Failure Detection and Taxonomy):} How are injected execution failures detected and classified across syntax, schema, type, and empty-result faults in bounded local agent runs?
+    \item \textbf{RQ2 (Recovery Convergence):} How quickly does recovery converge, in terms of recovered episodes and retries, across fault classes under two deterministic replay profiles?
+    \item \textbf{RQ3 (Circuit-Breaker Bounds and Overhead):} Do the runtime circuit breakers terminate at their configured bounds under cyclic calls, consecutive errors, and API-call pressure, and what overhead do they impose on successful runs?
+    \item \textbf{RQ4 (Replay Profile Contrast):} How do recovery outcomes differ between an open-weight MoE replay profile and a commercial flash replay profile, and which claims remain unmeasured without live model endpoints?
+\end{itemize}
+
+The contributions of this paper are:
+\begin{enumerate}
+    \item A structured error taxonomy and diagnostic attachment path in the tool dispatcher that classifies engine and tool failures into syntax, schema, type, empty-result, resource, and unknown classes and returns a recovery hint to the runtime loop.
+    \item A deterministic replay gateway and \texttt{hexanna replay} command that execute recorded tool-call traces through the real runtime, dispatcher, and embedded DuckDB tools without network access.
+    \item A seeded 48-episode fault-injection corpus and measured taxonomy matrix covering four fault classes and two documented replay profiles.
+    \item A measured circuit-breaker trip matrix for cyclic identical calls, consecutive errors, and the API-call ceiling, together with a 30-run control experiment that measures false trips and paired timing difference.
+\end{enumerate}
+
+The study is delimited from two companion manuscripts. The Tier 1 system study \cite{krishna2026harness} evaluates out-of-core memory, latency, and wire-size behavior of the harness on TPC-H workloads and explicitly marks recovery metrics as unmeasured. The Tier 3 replication study \cite{krishna2026metadata} evaluates 4~GB portability and mixed-format replication. The present manuscript owns the fault taxonomy, recovery measurements, and guardrail evidence; it does not reuse the Tier 1 performance matrix as primary evidence.
+
+The remainder of the paper is organized as follows. Section~\ref{sec:related_work} reviews related work on self-correcting database agents, agent execution boundaries, and deterministic evaluation. Section~\ref{sec:system_model} describes the bounded runtime, error diagnostics, replay gateway, and circuit-breaker policy. Section~\ref{sec:experimental_setup} details the seeded corpus and measurement protocol. Section~\ref{sec:results} reports results for RQ1 through RQ4. Section~\ref{sec:conclusion} concludes with limitations and future work.

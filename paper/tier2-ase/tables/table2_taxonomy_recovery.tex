@@ -1,0 +1,21 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Error taxonomy detection and recovery across replay profiles. Rate is the share of episodes that produced a non-empty output artifact.}
+\label{tab:taxonomy_recovery}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Profile} & \textbf{Fault class} & \textbf{Episodes} & \textbf{Detected} & \textbf{Recovered} & \textbf{Rate (\%)} & \textbf{Mean retries} \\ \midrule
+Open-Weight MoE Replay & Syntax & 6 & 6 & 6 & 100.0 & 1.17 \\
+Open-Weight MoE Replay & Schema & 6 & 6 & 4 & 66.7 & 1.25 \\
+Open-Weight MoE Replay & Type & 6 & 6 & 5 & 83.3 & 1.40 \\
+Open-Weight MoE Replay & Empty result & 6 & 6 & 6 & 100.0 & 1.67 \\
+Commercial Flash Replay & Syntax & 6 & 6 & 6 & 100.0 & 1.17 \\
+Commercial Flash Replay & Schema & 6 & 6 & 6 & 100.0 & 1.00 \\
+Commercial Flash Replay & Type & 6 & 6 & 6 & 100.0 & 1.00 \\
+Commercial Flash Replay & Empty result & 6 & 6 & 6 & 100.0 & 1.00 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
