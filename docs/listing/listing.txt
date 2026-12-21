@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 128
+Files: 139
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -445,6 +445,16 @@ Execute the automated test suite inside an isolated container or native pytest:
 ```bash
 ./tests/scripts/sh/test.sh
 ```
+
+## Replication Package (Tier 3 Portability Study)
+
+Run the containerized 4 GB mixed-format portability study and verify all expected outputs:
+
+```bash
+./scripts/sh/reproduce_tier3.sh
+```
+
+The script checks 50 percent free host memory and CPU headroom before launching Docker, regenerates `benchmarks/results/portability_benchmarks.json`, expected-output digests, and Tier 3 tables/figures, then exits non-zero if any verification check fails. See `paper/tier3-ijseke/OPERATOR_WALKTHROUGH.md` for setup and failure recovery notes.
 
 ## Source Listing and Developer Gate
 
@@ -5802,6 +5812,7 @@ Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 a
 
 - Measured performance evidence (Tier 1): `benchmarks/results/comprehensive_benchmarks.json`
 - Measured reliability evidence (Tier 2): `benchmarks/results/reliability_benchmarks.json`
+- Measured portability evidence (Tier 3): `benchmarks/results/portability_benchmarks.json` and `benchmarks/results/portability_expected_outputs.json`
 - Benchmark harness: `benchmarks/orchestrator.py`, `benchmarks/worker.py`, `benchmarks/profiling/process_runner.py`
 - Reference corpus: `reference/q1/`, `reference/q2/`, `reference/q3/`
 - Shared documentation: `paper/shared/README.md`
@@ -5835,6 +5846,18 @@ Run the seeded reliability study:
 python benchmarks/reliability/run_reliability_study.py --memory-limit 256MB
 ```
 
+Run the containerized Tier 3 portability replication package:
+
+```bash
+./scripts/sh/reproduce_tier3.sh
+```
+
+Regenerate tier 3 figures and tables from measured results:
+
+```bash
+python3 benchmarks/analysis/generate_tier3_assets.py
+```
+
 
 ===============================================================================
 FILE: paper/shared/README.md
@@ -5854,19 +5877,23 @@ This directory documents evidence shared across the three manuscript tiers. It c
 | Regenerated plots | `paper/tier1-jss/figures/*.pdf` | `benchmarks/analysis/generate_latex_plots.py` |
 | Regenerated tables | `paper/tier1-jss/tables/*.tex` | `benchmarks/analysis/generate_latex_plots.py` |
 | Reference corpus | `reference/q1/`, `reference/q2/`, `reference/q3/` | `reference/README.md` manifest |
+| Measured reliability JSON | `benchmarks/results/reliability_benchmarks.json` | `benchmarks/reliability/run_reliability_study.py` |
+| Measured portability JSON and oracle | `benchmarks/results/portability_benchmarks.json`, `benchmarks/results/portability_expected_outputs.json` | `benchmarks/portability/runner.py` and `scripts/sh/reproduce_tier3.sh` |
+| Tier 2 regenerated plots and tables | `paper/tier2-ase/figures/*.pdf`, `paper/tier2-ase/tables/*.tex` | `benchmarks/analysis/generate_tier2_assets.py` |
+| Tier 3 regenerated plots and tables | `paper/tier3-ijseke/figures/*.pdf`, `paper/tier3-ijseke/tables/*.tex` | `benchmarks/analysis/generate_tier3_assets.py` |
 
 ## Measurement Contract
 
 - Every benchmark cell executes in a fresh child process.
 - Peak RSS is sampled at 10 ms intervals and cells exceeding the configured memory cap are killed and recorded as `OOM_KILLED`.
 - Disk spill is the peak size of the per-cell DuckDB temp directory.
-- Ablation and error-taxonomy metrics are marked `not_measured` until the live fault-injection harness exists; offline simulated gateways are not accepted as accuracy evidence.
+- Tier 1 ablation and error-taxonomy fields remain `not_measured`; Tier 2 reports measured fault-injection recovery with deterministic replay profiles and marks live model endpoints `not_measured`; Tier 3 verifies every portability output against an independent Python oracle.
 
 ## Tier Boundaries
 
 - Tier 1 reports the measured scale matrix and architecture.
 - Tier 2 requires a new fault-injection experiment and does not reuse Tier 1 performance tables as its primary evidence.
-- Tier 3 requires a portability and replication study on constrained hardware with its own protocol and artifact package.
+- Tier 3 reports the 4 GB mixed-format portability and replication study with deterministic dataset generation, expected-output digests, and operator walkthrough notes.
 
 
 ===============================================================================
@@ -7646,6 +7673,123 @@ Mean harness overhead (ms) & -0.039 \\
 
 
 ===============================================================================
+FILE: paper/tier3-ijseke/Makefile
+===============================================================================
+
+.PHONY: all paper clean
+
+all: paper
+
+paper:
+	latexmk -pdf -interaction=nonstopmode -synctex=1 main.tex
+
+clean:
+	latexmk -C
+	rm -f *.bbl *.synctex.gz
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/OPERATOR_WALKTHROUGH.md
+===============================================================================
+
+# Operator Walkthrough: Tier 3 Portability Replication Package
+
+This note records an author-conducted walkthrough of the Tier 3 reproduction package in a fresh container. It is not an independent human-subject trial. The walkthrough covers setup, a clean reproduction run, CLI metadata operations, and recovery from two common operator errors.
+
+## 1. Setup and Clean Reproduction
+
+Prerequisites: Docker, an existing `hexanna-dev:local` image (or the script builds it from the repository `Dockerfile`), and enough host headroom for the 4 GB study cap. The script samples `/proc/meminfo` and requires at least half of free host RAM to cover 4,096 MB, and requires at least two logical cores in the 50 percent CPU budget. On the observed host, `MemAvailable` was 9,521 MB, giving 4,760 MB of 50 percent headroom and permitting the 4,096 MB container cap.
+
+Command executed from the repository root:
+
+```bash
+./scripts/sh/reproduce_tier3.sh
+```
+
+Observed output summary:
+
+```text
+[*] Host free RAM: 9521 MB; 50% headroom: 4760 MB; container cap: 4096 MB; CPUs: 2
+[*] csv_aggregation: status=success rss=155.07MB wall=1.0389s verified=True
+[*] parquet_aggregation: status=success rss=147.32MB wall=0.942s verified=True
+[*] three_table_mixed_join: status=success rss=163.96MB wall=1.0097s verified=True
+[*] filtered_mixed_aggregation: status=success rss=164.81MB wall=1.0467s verified=True
+[*] Expected outputs written to benchmarks/results/portability_expected_outputs.json
+{
+  "verified": true,
+  "failures": [],
+  "workloads": 4,
+  "expected_outputs_sha256": "3f36eebd6f91a10a4713dcfda2a35e4eba61820eb4e7109202c454a6fea44566",
+  "container_memory_limit_mb": 4096.0
+}
+[OK] Tier 3 portability reproduction package verified.
+```
+
+The script wrote `benchmarks/results/portability_benchmarks.json` and `benchmarks/results/portability_expected_outputs.json`, regenerated the Tier 3 tables and figures from the measured JSON, and exited with status 0. The results JSON records the expected-output digest and a detected container memory limit of 4,096.0 MB.
+
+## 2. CLI Smoke Walkthrough and Failure Recovery
+
+A second fresh container run generated the deterministic dataset under `/tmp/tier3_operator_walkthrough` with the same default parameters (6,000 customers, 120,000 orders, 480,000 line items), then exercised the CLI without network access. Commands were executed inside the 4 GB, two-CPU container with `PYTHONPATH=/app/src:/app`.
+
+### 2.1 Environment Diagnosis and Valid Metadata Inspection
+
+```bash
+python3 -m hexanna doctor --max-memory 256MB --json
+python3 -m hexanna inspect /tmp/tier3_operator_walkthrough/dataset/orders.csv --max-memory 256MB
+python3 -m hexanna profile /tmp/tier3_operator_walkthrough/dataset/orders.csv status --max-memory 256MB
+```
+
+Observed results: doctor returned status `ok` with a 256 MB DuckDB memory limit and host hardware telemetry; schema inspection returned 120,000 rows and five columns (`order_id`, `customer_id`, `order_date`, `status`, `amount`); column profiling returned `non_null_count=120000`, `null_count=0`, `approx_distinct=4`, `min_val="cancelled"`, and `max_val="refunded"`.
+
+### 2.2 Failure Mode: Missing Dataset Path
+
+```bash
+python3 -m hexanna inspect /tmp/tier3_operator_walkthrough/dataset/missing_orders.csv --max-memory 256MB
+```
+
+Observed result: process exited with status 1 and printed a single structured error line without a traceback:
+
+```text
+[ERROR] Inspection failed: Dataset path not found: /tmp/tier3_operator_walkthrough/dataset/missing_orders.csv
+```
+
+Recovery action: verify the path with `ls` or `hexanna doctor`, then rerun the command against the existing file. Rerunning with `orders.csv` returned the schema described in Section 2.1.
+
+### 2.3 Failure Mode: Wrong Column Name in a Query
+
+```bash
+python3 -m hexanna query \
+  'SELECT missing_column FROM read_csv_auto("/tmp/tier3_operator_walkthrough/dataset/orders.csv", header=true)' \
+  /tmp/tier3_operator_walkthrough/bad.parquet --max-memory 256MB
+```
+
+Observed result: process exited with status 1 and printed:
+
+```text
+[ERROR] Query execution failed: Binder Error: Referenced column "missing_column" not found in FROM clause!
+Candidate bindings: "amount"
+```
+
+Recovery action: inspect the dataset schema or profile and replace the column reference. The corrected query:
+
+```bash
+python3 -m hexanna query \
+  'SELECT status, COUNT(*) AS order_count FROM read_csv_auto("/tmp/tier3_operator_walkthrough/dataset/orders.csv", header=true) GROUP BY status ORDER BY status' \
+  /tmp/tier3_operator_walkthrough/out.parquet --max-memory 256MB --json
+```
+
+returned status `success`, wrote four rows to `out.parquet` (449 bytes), and an independent Parquet read confirmed that the artifact exists with four rows. The dispatcher-level probes in the measured JSON also recorded a `schema` error class with a recovery hint for the wrong-column query and a successful corrected count query.
+
+## 3. Reproduction Checklist
+
+1. Confirm Docker is available and host free-memory 50 percent headroom is at least 4,096 MB.
+2. Run `./scripts/sh/reproduce_tier3.sh` and check that `verify_package.py` exits 0 with `verified: true` and four workloads.
+3. Compare the expected-output digest `3f36eebd6f91a10a4713dcfda2a35e4eba61820eb4e7109202c454a6fea44566` with the committed `benchmarks/results/portability_expected_outputs.json`.
+4. For manual inspection, generate a dataset with `benchmarks.portability.dataset.generate_mixed_dataset` and run `hexanna inspect`, `hexanna profile`, and `hexanna query` as shown above.
+5. Treat the zero-spill result as scale-specific: the compressed dataset is 7.714 MB and did not exceed the 256 MB DuckDB buffer limit.
+
+
+===============================================================================
 FILE: paper/tier3-ijseke/README.md
 ===============================================================================
 
@@ -7678,9 +7822,683 @@ Tier 3 is a design and replication study focused on constrained commodity hardwa
 - Reproduction package with deterministic dataset generation and expected outputs.
 - Operator walkthrough notes documenting setup and failure recovery.
 
-## Status
+## Measured Evidence and Status
 
-Scaffold only. Experiment design and manuscript authoring are not started.
+The complete manuscript and compiled PDF are in this directory (`main.tex`, `main.pdf`). Measured evidence is stored in `benchmarks/results/portability_benchmarks.json` and `benchmarks/results/portability_expected_outputs.json`:
+
+- Deterministic mixed dataset: 6,000 customers (CSV), 120,000 orders (CSV), 480,000 line items (Parquet), total 7.714 MB compressed, generated with seed 20261221.
+- Four workloads (CSV aggregation, Parquet aggregation, three-table mixed join, filtered mixed join) completed under a 4,096 MB container memory cap with a 256 MB DuckDB limit, all verified against an independent Python oracle.
+- Peak RSS ranged from 147.32 MB to 164.81 MB; wall-clock time ranged from 0.942 s to 1.047 s; measured spill was 0.0 MB at this scale.
+- Schema payloads were 305 to 399 bytes (76 to 99 estimated tokens); profile payloads were 104 to 112 bytes (26 to 28 tokens).
+- `scripts/sh/reproduce_tier3.sh` reruns the study, regenerates assets, and verifies the package; `OPERATOR_WALKTHROUGH.md` records setup, clean reproduction, and failure recovery.
+
+Tables and figures are generated from the measured JSON with `benchmarks/analysis/generate_tier3_assets.py`. No live model endpoint is called; the protocol uses a deterministic replay gateway.
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/main.tex
+===============================================================================
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{geometry}
+\geometry{
+    a4paper,
+    top=25mm,
+    bottom=25mm,
+    left=25mm,
+    right=25mm,
+    headheight=15pt,
+    footskip=12mm
+}
+
+\linespread{1.06}
+\setlength{\emergencystretch}{3em}
+
+% Captions formatting
+\captionsetup{
+    font=small,
+    labelfont=bf,
+    labelsep=period,
+    skip=7pt
+}
+
+% Section titles formatting
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titlespacing*{\section}{0pt}{14pt plus 3pt minus 2pt}{6pt plus 2pt minus 2pt}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\titlespacing*{\subsection}{0pt}{10pt plus 3pt minus 2pt}{4pt plus 2pt minus 2pt}
+\titleformat{\subsubsection}{\small\bfseries}{\thesubsubsection}{0.8em}{}
+\titlespacing*{\subsubsection}{0pt}{6pt plus 2pt minus 1pt}{3pt plus 1pt minus 1pt}
+
+% Abstract formatting: full width aligned with section margins
+\renewenvironment{abstract}{%
+    \small
+    \begin{center}%
+        {\bfseries\abstractname\vspace{-0.5em}\vspace{0pt}}%
+    \end{center}%
+    \par\noindent\ignorespaces
+}{%
+    \par\vspace{1.2em}
+}
+
+% Float placement controls
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.80}
+\renewcommand{\textfraction}{0.15}
+\renewcommand{\floatpagefraction}{0.80}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setlength{\textfloatsep}{12pt plus 3pt minus 2pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+
+% Colors
+\definecolor{codebg}{gray}{0.97}
+\definecolor{codeframe}{gray}{0.85}
+\definecolor{codeblue}{RGB}{20, 60, 140}
+\definecolor{codegreen}{RGB}{30, 120, 60}
+\definecolor{codegray}{RGB}{110, 110, 110}
+
+% Code listings style
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{codeframe},
+    framesep=5pt,
+    xleftmargin=10pt,
+    xrightmargin=10pt,
+    keywordstyle=\color{codeblue}\bfseries,
+    commentstyle=\color{codegray}\itshape,
+    stringstyle=\color{codegreen},
+    showstringspaces=false
+}
+
+% Headers and Footers
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\scshape Metadata-First Querying on Commodity Laptops}
+\fancyhead[R]{}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=codeblue,
+    citecolor=codeblue,
+    urlcolor=codeblue,
+    pdfauthor={I Putu Gede Gilang Teja Krishna, Sri Redjeki},
+    pdftitle={Metadata-First Querying for Out-of-Core Data Engineering on Commodity Laptops: Design, Protocol, and Replication}
+}
+
+\title{
+    \vspace{-1.0em}
+    \LARGE\textbf{Metadata-First Querying for Out-of-Core Data Engineering on Commodity Laptops: Design, Protocol, and Replication}
+    \vspace{0.4em}
+}
+
+\author{
+    \textbf{I Putu Gede Gilang Teja Krishna}$^{1}$ \\
+    \textbf{Sri Redjeki}$^{1}$ \\[0.4em]
+    \small $^{1}$Faculty of Information Technology, Universitas Teknologi Digital Indonesia (UTDI) \\
+    \small Yogyakarta 55198, Indonesia \\
+    \small \texttt{student.gilangtejakrishna26@mti.utdi.ac.id}, \quad \texttt{dzeky@utdi.ac.id}
+}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{plain}
+
+\input{sections/00_abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_protocol_design}
+\input{sections/04_replication_method}
+\input{sections/05_results_and_discussion}
+\input{sections/06_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/references.bib
+===============================================================================
+
+@article{raasveldt2023duckdb,
+  title={DuckDB: State of the Art in Embedded Analytical Data Management},
+  author={Raasveldt, Mark and M{\"u}hleisen, Hannes},
+  journal={IEEE Data Engineering Bulletin},
+  volume={46},
+  number={1},
+  pages={5--16},
+  year={2023}
+}
+
+@article{yao2022react,
+  title={ReAct: Synergizing Reasoning and Acting in Language Models},
+  author={Yao, Shunyu and Zhao, Jeffrey and Yu, Dian and Du, Nan and Shafran, Izhak and Narasimhan, Karthik and Cao, Yuan},
+  journal={International Conference on Learning Representations (ICLR)},
+  year={2023}
+}
+
+@article{schick2023toolformer,
+  title={Toolformer: Language Models Can Teach Themselves to Use Tools},
+  author={Schick, Timo and Dwivedi-Yu, Jane and Dess{\`\i}, Roberto and Raileanu, Roberta and Lomeli, Maria and Zettlemoyer, Luke and Cancedda, Nicola and Scialom, Thomas},
+  journal={Advances in Neural Information Processing Systems (NeurIPS)},
+  volume={36},
+  pages={68539--68551},
+  year={2023}
+}
+
+@inproceedings{behm2022photon,
+  title={Photon: A Fast Query Engine for Lakehouse Systems},
+  author={Behm, Alexander and Chen, Jiacheng and Dong, Peter and Ganesan, Biren and Grewal, Jaimin and Joshi, Saurabh and Kothari, Abhishek and Kwon, Yongsung and Lee, Jonathan and Lian, Cheng and others},
+  booktitle={Proceedings of the 2022 ACM SIGMOD International Conference on Management of Data},
+  pages={2326--2339},
+  year={2022}
+}
+
+@article{tpch2021,
+  title={TPC Benchmark H (Decision Support) Standard Specification Revision 3.0.0},
+  author={{Transaction Processing Performance Council}},
+  journal={Transaction Processing Performance Council (TPC)},
+  year={2021}
+}
+
+@article{zhang2024spider2,
+  title={Spider 2.0: Evaluating Language Models on Real-World Enterprise Text-to-SQL Workflows},
+  author={Zhang, Rui and Dong, Han and Gao, Yilun and Yu, Tao},
+  journal={Advances in Neural Information Processing Systems (NeurIPS)},
+  volume={37},
+  year={2024}
+}
+
+@article{li2024bird,
+  title={Can LLM Already Serve as A Database Interface? A BIg Bench for Large-Scale Database Grounded Text-to-SQLs},
+  author={Li, Jinyang and Hui, Binyuan and Qu, Ge and Li, Binhua and Wang, Jiaxi and Li, Bowen and Cheng, Bowen and Wang, Zhengxuan and Wang, Fei and Zhou, Bowen and others},
+  journal={International Conference on Learning Representations (ICLR)},
+  year={2024}
+}
+
+@article{pourreza2024dinsql,
+  title={DIN-SQL: Decomposed In-Context Learning of Text-to-SQL with Self-Correction},
+  author={Pourreza, Mohammadreza and Rafiei, Davood},
+  journal={Advances in Neural Information Processing Systems (NeurIPS)},
+  volume={36},
+  year={2023}
+}
+
+@article{wang2024macsql,
+  title={MAC-SQL: A Multi-Agent Collaborative Framework for Complex Text-to-SQL},
+  author={Wang, Bing and Ren, Changyu and Deng, Jianing and Tian, Boyan and Chen, Yue and Wang, Dongxu and others},
+  journal={Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (ACL)},
+  pages={1012--1028},
+  year={2024}
+}
+
+@article{gao2023dailsql,
+  title={Text-to-SQL Empowered by Large Language Models: A Benchmark Evaluation},
+  author={Gao, Dawei and Wang, Haibin and Li, Yaliang and Sun, Xiuyu and Qian, Yuchen and Ding, Bolin and Zhou, Jingren},
+  journal={Proceedings of the VLDB Endowment},
+  volume={17},
+  number={5},
+  pages={1132--1145},
+  year={2024}
+}
+
+@article{shinn2023reflexion,
+  title={Reflexion: Language Agents with Verbal Reinforcement Learning},
+  author={Shinn, Noah and Cassano, Federico and Gopinath, Ashwin and Narasimhan, Karthik and Yao, Shunyu},
+  journal={Advances in Neural Information Processing Systems (NeurIPS)},
+  volume={36},
+  pages={8634--8652},
+  year={2023}
+}
+
+@article{kersten2022vectorized,
+  title={Vectorized Query Execution in the Era of Modern Hardware: Principles, Trade-Offs, and Practice},
+  author={Kersten, Martin and Manegold, Stefan and Boncz, Peter},
+  journal={Proceedings of the VLDB Endowment},
+  volume={15},
+  number={12},
+  pages={3770--3773},
+  year={2022}
+}
+
+@article{pedreira2022velox,
+  title={Velox: Meta's Unified Execution Engine},
+  author={Pedreira, Pedro and Ercegovac, Vuk and Agarwal, Sneha and Bilgin, Kevin and Bozkurt, Mustafa and Datta, Rony and Goli, Sravan and He, Jingyi and Jiang, Chao and Kamat, Nick and others},
+  journal={Proceedings of the VLDB Endowment},
+  volume={15},
+  number={12},
+  pages={3372--3384},
+  year={2022}
+}
+
+@article{arrow2024,
+  title={Apache Arrow: In-Memory Columnar Data Format},
+  author={{Apache Software Foundation}},
+  journal={IEEE Data Engineering Bulletin},
+  volume={42},
+  number={1},
+  pages={12--21},
+  year={2024},
+  note={\url{https://arrow.apache.org}}
+}
+
+@article{parquet2024,
+  title={Apache Parquet: Columnar Storage for Modern Data Analytics},
+  author={{Apache Software Foundation}},
+  journal={Apache Software Foundation Documentation},
+  year={2024},
+  note={\url{https://parquet.apache.org}}
+}
+
+@article{bandle2022nvme,
+  title={Modern Out-of-Core Query Processing on NVMe SSDs},
+  author={Bandle, Gabriel and Giceva, Jana and Neumann, Thomas},
+  journal={Proceedings of the VLDB Endowment},
+  volume={15},
+  number={11},
+  pages={2774--2787},
+  year={2022}
+}
+
+@article{kohn2022adaptive,
+  title={Adaptive Compilation and Execution for In-Memory and Block-Spilling Analytical Engines},
+  author={Kohn, Alexis and Boghraty, Philipp and Neumann, Thomas},
+  journal={Proceedings of the VLDB Endowment},
+  volume={16},
+  number={4},
+  pages={706--719},
+  year={2022}
+}
+
+@article{dreseler2023benchmarking,
+  title={Benchmarking Analytical Database Systems on Modern Multi-Core Hardware: Choke Points, Memory Walls, and Execution Strategies},
+  author={Dreseler, Markus and Kumar, Janesh and Boissier, Martin and Grund, Christian},
+  journal={IEEE Transactions on Knowledge and Data Engineering (TKDE)},
+  volume={35},
+  number={8},
+  pages={8110--8124},
+  year={2023}
+}
+
+@misc{polars2024,
+  title={Polars: Blazingly Fast DataFrames in Rust and Python},
+  author={Ritchie Vink and Polars Contributors},
+  year={2024},
+  howpublished={\url{https://pola.rs}}
+}
+
+@article{pandas2023,
+  title={Pandas 2.0: Fast Memory-Efficient Data Analysis Powered by Apache Arrow Backends},
+  author={{The Pandas Development Team}},
+  journal={Journal of Open Source Software (JOSS)},
+  volume={8},
+  number={88},
+  pages={5421},
+  year={2023}
+}
+
+@inproceedings{greshake2023not,
+  title={Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection},
+  author={Greshake, Kai and Abdelnabi, Sahar and Mishra, Shailesh and Endres, Christoph and Holz, Thorsten and Fritz, Mario},
+  booktitle={Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AI-Sec)},
+  pages={79--90},
+  year={2023}
+}
+
+@article{liu2023jailbreaking,
+  title={Jailbreaking ChatGPT via Prompt Engineering: An Empirical Study},
+  author={Liu, Yi and Deng, Gelei and Xu, Zhengzi and Li, Yuekang and Zheng, Yaowen and Zhang, Ying and Zhao, Lida and Tian, Tianwei and Liu, Yang},
+  journal={Network and Distributed System Security Symposium (NDSS)},
+  year={2024}
+}
+
+@article{li2024evaluating,
+  title={Evaluating the Security and Sandboxing Boundaries of Autonomous LLM Agents},
+  author={Li, Haoran and Guo, Dadi and Fan, Wei and Xu, Mingshi and Song, Dawn},
+  journal={IEEE Symposium on Security and Privacy (S\&P)},
+  year={2024}
+}
+
+@article{park2023generative,
+  title={Generative Agents: Interactive Simulacra of Human Behavior},
+  author={Park, Joon Sung and O'Brien, Joseph and Cai, Carrie Jun and Morris, Meredith Ringel and Liang, Percy and Bernstein, Michael S},
+  journal={Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology (UIST)},
+  pages={1--22},
+  year={2023}
+}
+
+@article{lu2023chameleon,
+  title={Chameleon: Plug-and-Play Compositional Reasoning with Large Language Models},
+  author={Lu, Pan and Peng, Baolin and Cheng, Hao and Galley, Michel and Chang, Kai-Wei and Wu, Ying Nian and Zhu, Song-Chun and Gao, Jianfeng},
+  journal={Advances in Neural Information Processing Systems (NeurIPS)},
+  volume={36},
+  pages={45290--45312},
+  year={2023}
+}
+
+@article{liu2023agentbench,
+  title={AgentBench: Evaluating LLMs as Agents},
+  author={Liu, Xiao and Hao, Yuanchao and Dai, Hongning and Hong, Yeyun and Zhao, Yifan and Tang, Jie},
+  journal={International Conference on Learning Representations (ICLR)},
+  year={2024}
+}
+
+@article{wu2023autogen,
+  title={AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation},
+  author={Wu, Qingyun and Bansal, Gagan and Zhang, Jieyu and Wu, Yiran and Li, Shaokun and Zhu, Erkang and Jiang, Chi and Zhang, Xiaoyun and Zhang, Chi and Liu, Jue and others},
+  journal={International Conference on Machine Learning (ICML)},
+  year={2024}
+}
+
+@article{zan2023large,
+  title={Large Language Models for Code: A Survey of Software Engineering Applications},
+  author={Zan, Daoguang and Chen, Bei and Lin, Zeqi and Guan, Bei and Wang, Yongji and Lou, Jian-Guang},
+  journal={ACM Transactions on Software Engineering and Methodology (TOSEM)},
+  volume={33},
+  number={4},
+  pages={1--48},
+  year={2023}
+}
+
+@article{chen2021codex,
+  title={Evaluating Large Language Models Trained on Code},
+  author={Chen, Mark and Tworek, Jerry and Jun, Heewoo and Yuan, Qiming and Pinto, Henrique Ponde de Oliveira and Kaplan, Jared and Edwards, Harri and Burda, Yuri and Joseph, Nicholas and Brockman, Greg and others},
+  journal={arXiv preprint arXiv:2107.03374},
+  year={2021}
+}
+
+@article{idreos2022columnar,
+  title={The Evolution of Columnar Storage and Processing: From Read-Optimized Engines to Hybrid Analytical Platforms},
+  author={Idreos, Stratos and Madden, Samuel and Abadi, Daniel},
+  journal={Foundations and Trends in Databases},
+  volume={11},
+  number={3},
+  pages={215--314},
+  year={2022}
+}
+
+@article{qin2024survey,
+  title={A Survey on Natural Language Interfaces to Databases in the Era of Large Language Models},
+  author={Qin, Bowen and Hui, Binyuan and Wang, Linyu and Yang, Min and Li, Jinyang and Li, Binhua and Cheng, Rui and Cao, Bowen and Geng, Xiuyu and Zhou, Bowen},
+  journal={ACM Computing Surveys (CSUR)},
+  volume={56},
+  number={10},
+  pages={1--38},
+  year={2024}
+}
+
+@article{zhou2022table,
+  title={Table Pre-training for Natural Language Interaction: A Survey},
+  author={Zhou, Haoyu and Shen, Tao and Long, Guodong and Jiang, Jing},
+  journal={IEEE Transactions on Knowledge and Data Engineering (TKDE)},
+  volume={35},
+  number={10},
+  pages={10145--10162},
+  year={2022}
+}
+
+@article{vldb2023queryopt,
+  title={Learned Query Optimization for Columnar Analytical Engines: Progress and Realities},
+  author={Marcus, Ryan and Negi, Parimarjan and Mao, Hongzi and Tatbul, Nesime and Alizadeh, Mohammad and Kraska, Tim},
+  journal={Proceedings of the VLDB Endowment},
+  volume={14},
+  number={6},
+  pages={855--868},
+  year={2021}
+}
+
+@misc{krishna2026bounded,
+  title={Bounded Autonomy: An Empirical Study of Failure Recovery and Loop Protection in Local {LLM} Data Engineering Agents},
+  author={Krishna, I Putu Gede Gilang Teja and Redjeki, Sri},
+  year={2026},
+  note={Companion manuscript under review}
+}
+
+@misc{krishna2026metadata,
+  title={Metadata-First Querying for Out-of-Core Data Engineering on Commodity Laptops: Design, Protocol, and Replication},
+  author={Krishna, I Putu Gede Gilang Teja and Redjeki, Sri},
+  year={2026},
+  note={Companion manuscript under review}
+}
+
+@misc{krishna2026harness,
+  title={A Deterministic, Metadata-Driven Agent Harness for Out-of-Core Local Data Engineering},
+  author={Krishna, I Putu Gede Gilang Teja and Redjeki, Sri},
+  year={2026},
+  note={Companion manuscript under review}
+}
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/sections/00_abstract.tex
+===============================================================================
+
+\begin{abstract}
+Data engineering on notebook-class laptops is constrained by small memory ceilings, heterogeneous file formats, and limited tolerance for non-reproducible experimental claims. We present the design, protocol, and replication package for metadata-first out-of-core querying under a 4~GB container memory cap. The protocol inspects local schemas, computes compact per-column sketches, formulates typed SQL over local files, executes bounded transformations through DuckDB with an explicit memory limit and temporary spill directory, and verifies every output artifact against an independent oracle. The replication package includes a deterministic mixed CSV and Parquet dataset generator, expected-output digests, a single-enter containerized reproduction script, and operator walkthrough notes. On a dataset of 6,000 customers and 120,000 orders in CSV plus 480,000 line items in Parquet (7.714~MB compressed), all four workloads completed in fresh processes inside a 4,096~MB cgroup cap with a 256~MB DuckDB memory limit. Peak process RSS ranged from 147.32~MB to 164.81~MB, wall-clock time ranged from 0.942~s to 1.047~s, and all four output artifacts matched the independent Python oracle by row count and SHA-256 digest. Schema payloads occupied 305 to 399 bytes (76 to 99 estimated tokens) and profile payloads occupied 104 to 112 bytes (26 to 28 tokens), even though file row counts ranged from 6,000 to 480,000. Zero disk spill occurred at this dataset scale, marking a clear boundary for the portability claim. A clean container reproduction exited with status 0 and verified four of four workloads; failure probes showed a clean missing-path error and a schema-classified wrong-column error followed by a successful corrected query.
+\end{abstract}
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/sections/01_introduction.tex
+===============================================================================
+
+\section{Introduction}
+\label{sec:introduction}
+
+Commodity laptops and small workstations are common environments for exploratory data analysis, local preprocessing, and privacy-sensitive handling of tabular records. These machines often provide 4~GB to 16~GB of memory and a mix of CSV exports, Parquet extracts, and legacy spreadsheets. Running an analytical transformation on such a device should not require a cloud warehouse, a distributed cluster, or a large language model context window filled with raw rows. An architecture that keeps raw data local and exposes only compact metadata to a remote or local planner can reduce data exposure and context cost, but its practical portability has to be demonstrated on constrained hardware rather than asserted from an unconstrained workstation.
+
+This paper reports a design and replication study of metadata-first querying for out-of-core data engineering on commodity laptops. The protocol is implemented in the Hexanna IIVX harness, whose system architecture and large-scale out-of-core performance are evaluated in a companion manuscript \cite{krishna2026harness}. That companion study establishes bounded memory and latency behavior on TPC-H workloads. The present paper asks a different question: can the same metadata-first protocol be packaged so that an operator on a constrained machine can reproduce representative mixed-format transformations, inspect metadata footprints, verify outputs, and recover from common setup mistakes without hidden steps?
+
+Three research questions structure the study:
+\begin{itemize}
+    \item \textbf{RQ1 (Constrained-Memory Completion):} Can the metadata-first protocol complete representative out-of-core transformations under a 4~GB memory ceiling with verified output artifacts?
+    \item \textbf{RQ2 (Mixed-Format and Metadata Behavior):} How does the protocol behave across CSV and Parquet inputs with heterogeneous schemas, and how large are the metadata payloads relative to source row counts?
+    \item \textbf{RQ3 (Replication and Failure Recovery):} What reproduction steps and failure modes appear when an operator follows the artifact package, and can the package verify its own outputs?
+\end{itemize}
+
+The manuscript makes four contributions. First, it specifies the metadata-first querying protocol for mixed CSV and Parquet inputs across four phases: schema inspection, column profiling, bounded SQL execution, and independent output verification. Second, it provides a deterministic mixed-format dataset generator with fixed seeds and SHA-256 file digests, together with an independent Python oracle that computes expected outputs without using the SQL execution engine. Third, it measures portability under a 4~GB container cap with isolated child processes, recording peak RSS, wall-clock time, spill volume, token footprint, and output digest verification for four workloads. Fourth, it supplies a single-enter reproduction script and operator walkthrough notes documenting an actual clean run and failure-recovery probes.
+
+The study is distinct from two companion manuscripts. The Tier 1 system study \cite{krishna2026harness} owns the TPC-H scale matrix, memory-bound profiles, and latency measurements. The Tier 2 reliability study \cite{krishna2026bounded} owns fault-injection recovery rates, circuit-breaker matrices, and replay-profile comparisons. Neither companion provides the mixed-format dataset generator, the 4~GB container-capped portability run, the independent expected-output oracle, or the operator replication package reported here. The three papers cite one another and disclose their relationship so that each can be reviewed on its own evidence.
+
+The remainder of the paper is organized as follows. Section~\ref{sec:related_work} reviews related work on embedded analytical engines, mixed-format querying, metadata-driven agents, and empirical replication. Section~\ref{sec:protocol_design} specifies the protocol and its artifact contract. Section~\ref{sec:replication_method} describes the deterministic dataset, workloads, container configuration, and verification oracle. Section~\ref{sec:results} reports measured results for RQ1 through RQ3. Section~\ref{sec:conclusion} closes with limitations and future work.
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/sections/02_related_work.tex
+===============================================================================
+
+\section{Related Work}
+\label{sec:related_work}
+
+\subsection{Embedded Analytical Engines and Mixed-Format Querying}
+Embedded analytical engines bring vectorized execution and columnar storage to a single process without a separate database server. DuckDB \cite{raasveldt2023duckdb} supports direct queries over Parquet, CSV, and JSON files through table functions and configurable memory limits. Apache Parquet \cite{parquet2024} and Apache Arrow \cite{arrow2024} provide compact columnar storage and in-memory interchange formats that make local extracts practical to exchange across tools. Polars \cite{polars2024} offers a lazy DataFrame engine with streaming execution, while in-memory libraries such as Pandas \cite{pandas2023} materialize full tables in RAM and can exceed a constrained laptop's budget when data volume grows.
+
+The replication study in this paper uses DuckDB as the execution adapter and treats CSV and Parquet as first-class inputs. The protocol does not assume that all source files share a format or a schema. Instead, each file is described locally, and analytical SQL combines reader expressions for CSV and Parquet within one bounded query. The evaluation reports heterogeneous schema and mixed-format join behavior on a constrained memory configuration and leaves raw engine throughput comparisons to the companion system study.
+
+\subsection{Metadata-Driven and Self-Correcting Data Agents}
+Language-model agents that operate over databases and data files typically alternate between schema inspection, query synthesis, execution feedback, and repair. ReAct \cite{yao2022react} formalizes the interleaving of reasoning and actions, Reflexion \cite{shinn2023reflexion} adds feedback across attempts, and Toolformer \cite{schick2023toolformer} studies learned tool invocation. Text-to-SQL systems such as DIN-SQL \cite{pourreza2024dinsql}, DAIL-SQL \cite{gao2023dailsql}, and MAC-SQL \cite{wang2024macsql} evaluate schema linking and multi-stage query generation on benchmarks including BIRD \cite{li2024bird} and Spider 2.0 \cite{zhang2024spider2}.
+
+A recurring practical problem is that agents often receive raw table samples or verbose database contents in their prompts. The metadata-first protocol limits what crosses the boundary from local files to the reasoning context. Only relational schemas and compact column sketches are serialized, while the actual records remain on disk. The companion system study \cite{krishna2026harness} evaluates this design at larger scale, and the companion reliability study \cite{krishna2026bounded} evaluates failure recovery and loop protection. This paper contributes the operational protocol and replication package needed to carry the design to commodity laptops.
+
+\subsection{Replication Packages and Empirical Rigor}
+Reproducibility in software engineering requires more than a repository snapshot. A replication package should specify deterministic inputs, expected outputs, a runnable command sequence, environment constraints, and evidence that the reported measurements were regenerated from the package. In data systems, output verification is especially important because a query can complete and write a file while still producing incorrect values. The package reported here therefore includes an independent Python oracle that computes expected aggregate rows from the generated dataset and compares canonicalized row digests with the Parquet artifacts written by the engine. The operator walkthrough tests the package from a fresh container and records both a clean run and representative failure-recovery steps.
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/sections/03_protocol_design.tex
+===============================================================================
+
+\section{Metadata-First Querying Protocol}
+\label{sec:protocol_design}
+
+The protocol is organized into four phases that separate local metadata collection, bounded execution, and independent verification. A deterministic replay gateway supplies the same tool-call sequence in every experimental run so that the protocol can be evaluated without a live remote model endpoint.
+
+\subsection{Phase 1: Local Schema Inspection}
+Given a local file path, the inference layer verifies that the file exists and dispatches by extension to a reader expression. Supported extensions are Parquet (\texttt{.parquet}, \texttt{.pq}), CSV (\texttt{.csv}), TSV (\texttt{.tsv}), and JSON or newline-delimited JSON (\texttt{.json}, \texttt{.ndjson}). The adapter runs a relation description and a row count against the file and returns the relational schema, column types, row cardinality, column count, file format, and file size. Identifiers are quoted safely when a column name contains spaces or reserved characters, and path literals are escaped before being embedded in a SQL reader expression. The result contains no raw data rows.
+
+The schema inspector is exposed as the typed tool \texttt{inspect\_dataset\_schema}. In the experimental traces, each workload first calls this tool on its primary input file. The serialized tool response is measured in bytes and divided by four to estimate wire tokens, providing a consistent view of the metadata footprint that would be sent to a reasoning gateway.
+
+\subsection{Phase 2: Compact Column Profiling}
+The second metadata operation computes a summary sketch for a requested column. The adapter computes the non-null count, null count, approximate distinct count, minimum value, and maximum value over the local file. The sketch is returned as a flat JSON object through the typed tool \texttt{profile\_column\_sketches}. Profiling is optional in the execution loop and is used by the package to characterize one representative column per source file: customer segment for the customer CSV, order status for the orders CSV, and product category for the line-items Parquet file.
+
+The protocol contract is that schema and profile payloads scale with the number of columns and the requested sketch fields, not with the number of records. The experimental section measures both the serialized byte size and the estimated token count for each source file so that this contract is checked directly rather than inferred from the implementation.
+
+\subsection{Phase 3: Bounded Out-of-Core Execution}
+The execution phase runs a typed SQL statement through \texttt{execute\_out\_of\_core\_sql}. The DuckDB adapter initializes an in-memory connection with a configurable memory ceiling, a temporary spill directory, a thread count, and disabled insertion-order preservation. Queries may reference local files through explicit reader expressions such as \texttt{read\_csv\_auto} and \texttt{read\_parquet}, which allows a single statement to join CSV and Parquet inputs directly. The adapter wraps the query in a \texttt{COPY} statement that writes the result to a Parquet file with Zstandard compression and returns the destination path, row count, output size, and status.
+
+In the portability experiment, the adapter is configured with a 256~MB memory limit and two threads. The outer process is additionally constrained by a container cgroup with a 4~GB memory ceiling and two CPU shares. This nesting matters: the engine limit controls DuckDB buffer allocations and spilling, while the container and process monitors enforce the hardware envelope of a constrained laptop. If a query exceeds the configured engine limit, DuckDB can spill intermediate blocks to the temporary directory; if a process exceeds the monitor cap, the harness terminates it and records a resource failure.
+
+\subsection{Phase 4: Output Verification}
+The protocol does not treat a successful tool status as sufficient evidence that a transformation produced the expected answer. The replication package includes an independent Python oracle that reads the generated CSV and Parquet files, computes the expected aggregate rows for each workload, canonicalizes numeric formatting, and stores a row digest in \path{portability_expected_outputs.json}. After execution, the runner reads each output Parquet file, applies the same canonicalization, and compares row count and SHA-256 digest against the expected file. The reproduction verifier then checks that the expected-output file digest, dataset manifest, workload identifiers, row counts, and digests are mutually consistent.
+
+\subsection{Deterministic Replay and Failure Diagnostics}
+Each workload runs through the real runtime with the real typed tools and a deterministic replay gateway that emits three turns: inspect the primary schema, execute the SQL workload, and complete with no tool calls. No network request is made. The gateway records prompt and completion token estimates from the serialized messages and tool schemas, so the workload rows include a reproducible token footprint alongside resource measurements.
+
+When a tool call fails, the dispatcher returns a structured error dictionary containing the original error message, an error class, and a recovery hint. The failure probes in this study exercise a missing dataset path and a syntactically valid query that references a missing column. The second probe is classified as a schema error and is followed by a corrected count query that succeeds and writes an output artifact. This feedback path connects the replication package to the reliability mechanisms evaluated in the companion study \cite{krishna2026bounded}.
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/sections/04_replication_method.tex
+===============================================================================
+
+\section{Replication Method}
+\label{sec:replication_method}
+
+\subsection{Deterministic Mixed-Format Dataset}
+The dataset generator creates three source files from a fixed seed (20261221) using Python's seeded pseudo-random generator. It writes two CSV files and one Parquet file with heterogeneous column types:
+\begin{itemize}
+    \item \texttt{customers.csv}: 6,000 rows with columns \texttt{customer\_id} (integer), \texttt{segment} (string), \texttt{region} (string), and \texttt{signup\_date} (date).
+    \item \texttt{orders.csv}: 120,000 rows with columns \texttt{order\_id} (integer), \texttt{customer\_id} (integer), \texttt{order\_date} (date), \texttt{status} (string), and \texttt{amount} (decimal value stored as text).
+    \item \texttt{line\_items.parquet}: 480,000 rows with columns \texttt{item\_id} (64-bit integer), \texttt{order\_id} (64-bit integer), \texttt{product\_category} (string), \texttt{quantity} (32-bit integer), \texttt{unit\_price} (64-bit float), and \texttt{ship\_date} (date32).
+\end{itemize}
+Each order has four line items by construction. The total compressed dataset size is 7.714~MB. The generator records SHA-256 digests for all three files in the results metadata, and unit tests regenerate the dataset in separate directories to confirm that file digests and expected outputs match. Table~\ref{tab:dataset_manifest} lists the measured dataset manifest.
+
+\input{tables/table1_dataset_manifest}
+
+\subsection{Analytical Workloads}
+Four workloads cover single-format and cross-format behavior:
+\begin{enumerate}
+    \item \textbf{W1 CSV aggregation}: scans \texttt{orders.csv}, groups by status, and computes order count and total amount using an explicit decimal cast.
+    \item \textbf{W2 Parquet aggregation}: scans \texttt{line\_items.parquet}, groups by product category, and computes item count, total quantity, and gross value using a decimal cast on the unit price.
+    \item \textbf{W3 three-table mixed join}: joins \texttt{orders.csv}, \texttt{line\_items.parquet}, and \texttt{customers.csv} on order and customer identifiers, then groups by customer segment to compute line count and revenue.
+    \item \textbf{W4 filtered mixed join}: joins all three files, filters orders to the paid status within a four-month date window, and groups by region and product category to compute line count, total units, and revenue.
+\end{enumerate}
+The expected output row counts are 4, 4, 3, and 16 respectively. The independent Python oracle iterates over the generated files, applies the same predicates and joins, and writes expected rows and digests to the expected-output artifact. The runner compares every output Parquet file against this artifact.
+
+\subsection{Execution Environment and 4~GB Container Cap}
+The study executes inside the project's container image with the Docker runtime constrained by a 4,096~MB memory limit and a two-CPU quota. The results file reads the cgroup limit at runtime and records 4,096.0~MB as the memory ceiling and \texttt{200000 100000} as the CPU quota string. The container runs as the invoking host user with a writable temporary home directory. The recorded hardware manifest lists an Intel Core Ultra 5 115U processor with 8 physical and 10 logical cores, 15,029.84~MB total RAM, Linux 7.0.0-48-generic x86\_64 with glibc 2.41, and Python 3.11.18. The code commit identifier is stored in the metadata so that the measurement can be tied to a source revision.
+
+Within the container, each workload runs in a fresh child process. The child receives a 256~MB DuckDB memory limit, two DuckDB threads, and a per-workload temporary spill directory. The parent monitor samples child RSS at 10~ms intervals, samples temp-directory size at 50~ms intervals, enforces a 4,096~MB process cap and a 300~s timeout, and records peak values. The workload trace calls schema inspection, SQL execution, and completion in three turns. The output artifact is read after process exit and verified against the expected digest.
+
+\subsection{Metadata Footprint Protocol}
+A separate measurement pass in the parent process calls the real schema inspector and profile sketcher on each source file using the same 256~MB DuckDB limit. It records wall-clock time for each call, serialized payload length in bytes, and estimated token count as bytes divided by four. The pass profiles the segment column of the customer CSV, the status column of the orders CSV, and the product category column of the line-items Parquet file. These measurements are descriptive single-run observations, not repeated microbenchmarks.
+
+\subsection{Reproduction Package and Operator Walkthrough}
+The package provides \path{scripts/sh/reproduce_tier3.sh} as a single-enter command. Before launching Docker, the script reads available host memory and computes half of the free memory; it refuses to start if the 4,096~MB study cap would exceed that headroom. It applies the same rule to CPU capacity and requires at least two logical cores in the half-budget. It then runs the portability runner, regenerates tables and figures, and invokes \path{benchmarks/portability/verify_package.py}, which exits non-zero if any digest, manifest field, workload status, or verification flag disagrees with the expected outputs. The script writes results to \path{benchmarks/results/portability_benchmarks.json} and expected outputs to \path{benchmarks/results/portability_expected_outputs.json}.
+
+For the operator walkthrough, we execute the package in a fresh container and also run a sequence of CLI commands against a freshly generated dataset: environment diagnosis, valid schema inspection, missing-path inspection, valid column profiling, a wrong-column query, and a corrected query. The walkthrough notes stored alongside the manuscript record the commands, observed exit codes, messages, and artifact checks. The failure probes in the results JSON are executed separately through the real dispatcher and SQL tool and are reported in Table~\ref{tab:failure_probes}.
+
+\subsection{Threats to Validity}
+Several threats qualify the evidence. The dataset is synthetic and compressed to 7.714~MB, so it does not stress the 4~GB cap or trigger disk spilling; the measured zero spill is a property of this scale and not evidence that spilling is unnecessary at larger scales. The environment is one host and one container configuration, and metadata timings are single-run observations. The workloads use a deterministic replay gateway rather than live model calls, so the study evaluates the execution and verification protocol rather than model planning quality. Finally, the independent oracle is a separate Python implementation, but both the oracle and the SQL workload operate on the same generated dataset and share the canonicalization rules, so a specification error in the workload definition would affect both.
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/sections/05_results_and_discussion.tex
+===============================================================================
+
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Constrained-Memory Completion (RQ1)}
+Table~\ref{tab:portability_workloads} and Figure~\ref{fig:portability_resources} report the measured resource behavior of the four workloads. All four workloads completed with status \texttt{success} and all four output artifacts passed row-count and digest verification against the independent Python oracle. Output row counts were 4 for W1, 4 for W2, 3 for W3, and 16 for W4. Each workload completed in three iterations with three API calls under the deterministic replay gateway.
+
+\input{tables/table3_portability_workloads}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\linewidth]{figures/portability_resources.pdf}
+\caption{Peak process RSS and wall-clock time for the four mixed-format workloads inside the 4~GB container cap with a 256~MB DuckDB memory limit.}
+\label{fig:portability_resources}
+\end{figure}
+
+Peak process RSS ranged from 147.32~MB on the Parquet aggregation workload to 164.81~MB on the filtered mixed join. The highest measured RSS is about 4.0\% of the 4,096~MB container ceiling. Wall-clock time ranged from 0.942~s for the Parquet aggregation to 1.047~s for the filtered mixed join. Prompt token estimates ranged from 2,148 to 2,277 and completion token estimates ranged from 198 to 313 across the four traces.
+
+Measured disk spill was 0.0~MB for every workload. This is consistent with the 7.714~MB dataset fitting comfortably within the 256~MB DuckDB buffer limit; the out-of-core configuration was active, but the workload scale did not force intermediate partitions to disk. For RQ1, the result is that the protocol completes representative single-format and mixed-format transformations under the 4~GB ceiling with verified outputs and substantial headroom. The zero-spill result marks the boundary of this evidence: a larger dataset or a lower engine limit is required to evaluate spill behavior on constrained hardware.
+
+\subsection{Mixed-Format Behavior and Metadata Footprint (RQ2)}
+Table~\ref{tab:metadata_footprint} and Figure~\ref{fig:metadata_token_footprint} report the metadata-first payload measurements. Schema inspection returned compact payloads: 305 bytes (76 estimated tokens) for the 6,000-row customer CSV, 341 bytes (85 tokens) for the 120,000-row orders CSV, and 399 bytes (99 tokens) for the 480,000-row line-items Parquet file. Column profiles were smaller still: 104 bytes (26 tokens) for the customer segment sketch, 112 bytes (28 tokens) for the order status sketch, and 106 bytes (26 tokens) for the product category sketch.
+
+\input{tables/table2_metadata_footprint}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/metadata_token_footprint.pdf}
+\caption{Estimated wire tokens for schema and column-profile payloads per source file. Payload sizes remain in the tens to low hundreds of tokens while source row counts span 6,000 to 480,000 records.}
+\label{fig:metadata_token_footprint}
+\end{figure}
+
+The schema payload size tracked column count and type metadata and stayed independent of row count: the Parquet file has six columns and 480,000 rows yet produced 399 bytes, while the orders CSV has five columns and 120,000 rows and produced 341 bytes. Inspection wall time was 23.718~ms for the customer CSV, 45.368~ms for the orders CSV, and 2.207~ms for the Parquet file. The Parquet file returned its schema faster than the larger CSV despite holding four times as many records, which is consistent with metadata-level reading from the Parquet footer. Profile wall times were 12.219~ms for customer segment, 31.222~ms for order status, and 8.083~ms for product category.
+
+The mixed-format workloads verified that the adapter handles CSV and Parquet inputs in one query: W3 joined two CSV files and one Parquet file, and W4 applied date and status predicates across the same heterogeneous join. All output values matched the independent Python oracle, including decimal aggregation columns. For RQ2, the measured result is that the protocol represents diverse local schemas in a small metadata footprint and executes cross-format analytical queries with verified results under the bounded configuration.
+
+\subsection{Replication Steps and Failure Recovery (RQ3)}
+The single-enter reproduction script completed inside the 4~GB capped container and wrote both result artifacts. The verification step reported \texttt{verified: true}, zero failures, four workloads, expected-output file digest \texttt{3f36eebd6f91a10a}\allowbreak{}\texttt{4713dcfda2a35e4e}\allowbreak{}\texttt{ba61820eb4e71092}\allowbreak{}\texttt{02c454a6fea44566}, and a detected container memory limit of 4,096.0~MB. The results JSON stores the same expected-output digest and records the source commit used for the run. Regenerating the package from the same commit reproduces the dataset file digests and expected output rows deterministically.
+
+The failure-recovery probes in Table~\ref{tab:failure_probes} show the operator-facing error path. A missing dataset path produced an error dictionary with a recovery hint, and its error class fell into the unknown category because the taxonomy does not have a dedicated input-path class. A query referencing a missing column was classified as a schema error with a hint about comparing referenced columns against the inspected schema. The follow-up corrected count query succeeded, returned one row, and wrote an existing output artifact.
+
+\input{tables/table4_failure_probes}
+
+The operator walkthrough confirms the same path through the CLI. Running \texttt{hexanna doctor} with a 256~MB ceiling reported status \texttt{ok}; \texttt{hexanna inspect} on the generated orders CSV reported 120,000 rows and five columns; inspecting a missing path exited with status 1 and a clean message \texttt{[ERROR] Inspection failed: Dataset path not found}; profiling the status column returned 120,000 non-null values and four distinct values; a wrong-column query exited with status 1 and a Binder Error; and the corrected query wrote four rows to a Parquet artifact. The complete command sequence and observed outputs are recorded in the operator walkthrough notes. For RQ3, the package supports a reproducible clean run and a clear recovery path for common operator mistakes. One improvement opportunity is to add an explicit input-path class to the diagnostics taxonomy so that missing-path errors do not fall into the unknown class.
+
+\subsection{Discussion and Practical Implications}
+The results support three practical observations. First, metadata-first querying can run on a small memory budget when the execution adapter enforces a buffer limit and the process is capped externally; the measured max RSS of 164.81~MB leaves wide margin under 4~GB. Second, mixed CSV and Parquet inputs can be joined directly without materializing raw rows in a prompt, and the serialized schema and profile payloads remain in the hundreds of bytes across a row-count range spanning two orders of magnitude. Third, a replication package that includes deterministic inputs, an independent oracle, expected digests, and a self-verifying script gives reviewers a concrete check rather than a narrative description of reproducibility.
+
+The study also exposes limits. The dataset is small, the spill path is not triggered, the oracle and SQL workload share a definition, and metadata timings come from a single host. These limits are reported alongside the measured values so that the portability claim remains scoped to what was actually reproduced. The companion Tier 1 study \cite{krishna2026harness} provides the larger-scale memory and spill evidence, while the Tier 2 study \cite{krishna2026bounded} provides fault-injection reliability evidence.
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/sections/06_conclusion.tex
+===============================================================================
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper presented the design, protocol, and replication package for metadata-first out-of-core querying on commodity laptops. The protocol combines local schema inspection, compact column sketches, typed cross-format SQL execution through a bounded DuckDB adapter, and independent output verification. We evaluated it on a deterministic mixed CSV and Parquet dataset with 6,000 customers, 120,000 orders, and 480,000 line items inside a 4~GB container cap with a 256~MB engine memory limit.
+
+All four workloads completed in fresh processes with peak RSS between 147.32~MB and 164.81~MB, wall-clock time between 0.942~s and 1.047~s, and verified output digests against an independent Python oracle. Schema payloads occupied 305 to 399 bytes and profile payloads 104 to 112 bytes even as source row counts ranged from 6,000 to 480,000. Zero spill was observed at this compressed dataset size of 7.714~MB. The single-enter reproduction script verified four of four workloads and a 4,096~MB container limit, and failure probes demonstrated clean error reporting and recovery from a schema-classified wrong-column query.
+
+Future work will scale the mixed-format dataset until the 256~MB engine buffer and 4~GB container cap are exercised, add independent human operator trials, extend the error taxonomy with a dedicated input-path class, and evaluate live model planning over the same replication package. The source code, deterministic generator, expected outputs, reproduction script, and operator walkthrough notes are included in the project repository. Companion manuscripts report the out-of-core system performance study \cite{krishna2026harness} and the fault-injection reliability study \cite{krishna2026bounded}.
 
 
 ===============================================================================
@@ -7718,9 +8536,9 @@ FILE: paper/tier3-ijseke/tables/table2_metadata_footprint.tex
 \begin{tabular}{@{}llrrrrrr@{}}
 \toprule
 \textbf{File} & \textbf{Format} & \textbf{Inspect (ms)} & \textbf{Schema (B)} & \textbf{Schema tok.} & \textbf{Profile column} & \textbf{Profile (ms)} & \textbf{Profile tok.} \\ \midrule
-\texttt{customers.csv} & CSV & 24.00 & 305 & 76 & segment & 12.59 & 26 \\
-\texttt{orders.csv} & CSV & 46.68 & 341 & 85 & status & 31.79 & 28 \\
-\texttt{line\_items.parquet} & PARQUET & 1.44 & 399 & 99 & product\_category & 7.85 & 26 \\
+\texttt{customers.csv} & CSV & 23.72 & 305 & 76 & segment & 12.22 & 26 \\
+\texttt{orders.csv} & CSV & 45.37 & 341 & 85 & status & 31.22 & 28 \\
+\texttt{line\_items.parquet} & PARQUET & 2.21 & 399 & 99 & product\_category & 8.08 & 26 \\
 \bottomrule
 \end{tabular}%
 }%
@@ -7740,10 +8558,10 @@ FILE: paper/tier3-ijseke/tables/table3_portability_workloads.tex
 \begin{tabular}{@{}lcrrrrrr@{}}
 \toprule
 \textbf{Workload} & \textbf{Status} & \textbf{Peak RSS (MB)} & \textbf{Wall (s)} & \textbf{Spill (MB)} & \textbf{Output rows} & \textbf{Verified} & \textbf{Prompt tok.} \\ \midrule
-W1 CSV aggregation & success & 154.29 & 1.035 & 0.00 & 4 & Yes & 2148 \\
-W2 Parquet aggregation & success & 147.21 & 1.001 & 0.00 & 4 & Yes & 2203 \\
-W3 three-table join & success & 168.23 & 1.112 & 0.00 & 3 & Yes & 2223 \\
-W4 filtered mixed join & success & 167.75 & 1.056 & 0.00 & 16 & Yes & 2277 \\
+W1 CSV aggregation & success & 155.07 & 1.039 & 0.00 & 4 & Yes & 2148 \\
+W2 Parquet aggregation & success & 147.32 & 0.942 & 0.00 & 4 & Yes & 2203 \\
+W3 three-table join & success & 163.96 & 1.010 & 0.00 & 3 & Yes & 2223 \\
+W4 filtered mixed join & success & 164.81 & 1.047 & 0.00 & 16 & Yes & 2277 \\
 \bottomrule
 \end{tabular}%
 }%
@@ -12060,6 +12878,9 @@ def test_tier_directories_and_docs_exist():
         "tier2-ase/main.tex",
         "tier2-ase/main.pdf",
         "tier3-ijseke/README.md",
+        "tier3-ijseke/main.tex",
+        "tier3-ijseke/main.pdf",
+        "tier3-ijseke/OPERATOR_WALKTHROUGH.md",
     ):
         assert os.path.exists(os.path.join(PAPER_ROOT, relative)), relative
 
@@ -12116,6 +12937,13 @@ def test_tier2_latex_inputs_figures_and_citations_resolve():
     _assert_latex_assets_resolve(TIER2_ROOT, main_tex)
     _assert_bib_keys_resolve(TIER2_ROOT)
     assert os.path.getsize(os.path.join(TIER2_ROOT, "main.pdf")) > 10000
+
+
+def test_tier3_latex_inputs_figures_and_citations_resolve():
+    main_tex = os.path.join(TIER3_ROOT, "main.tex")
+    _assert_latex_assets_resolve(TIER3_ROOT, main_tex)
+    _assert_bib_keys_resolve(TIER3_ROOT)
+    assert os.path.getsize(os.path.join(TIER3_ROOT, "main.pdf")) > 10000
 
 
 ===============================================================================

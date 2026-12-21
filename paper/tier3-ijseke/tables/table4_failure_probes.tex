@@ -1,0 +1,16 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Failure recovery probes executed through the real dispatcher and SQL tool.}
+\label{tab:failure_probes}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Probe} & \textbf{Error present} & \textbf{Error class} & \textbf{Hint present} & \textbf{Outcome} \\ \midrule
+missing\_dataset\_path & Yes & unknown & Yes & captured \\
+wrong\_column\_query & Yes & schema & Yes & captured \\
+corrected\_query\_after\_schema\_error & No & N/A & N/A & success, rows=1 \\
+\bottomrule
+\end{tabular}%
+}%
+\end{table}

@@ -1,0 +1,360 @@
+{
+  "metadata": {
+    "timestamp": 1797851099.0783615,
+    "git_commit": "9031afd999d0496059c62f6ece3bb543255ee990",
+    "hardware": {
+      "cpu_model": "Intel(R) Core(TM) Ultra 5 115U",
+      "cpu_cores_physical": 8,
+      "cpu_cores_logical": 10,
+      "total_ram_mb": 15029.84,
+      "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.41",
+      "python_version": "3.11.18",
+      "git_commit": "9031afd999d0496059c62f6ece3bb543255ee990"
+    },
+    "cgroup_limits": {
+      "memory_limit_mb": 4096.0,
+      "cpu_max": "200000 100000"
+    },
+    "protocol": "Deterministic mixed CSV/Parquet dataset generated from a fixed seed. Each workload executes in a fresh child process through the real HexannaRuntime and typed DuckDB tools driven by a deterministic replay gateway. Output artifacts are verified against an independent Python oracle stored in portability_expected_outputs.json. No live model endpoint is called.",
+    "dataset": {
+      "seed": 20261221,
+      "customers_rows": 6000,
+      "orders_rows": 120000,
+      "line_items_rows": 480000,
+      "items_per_order": 4,
+      "total_bytes": 8089153,
+      "total_size_mb": 7.714,
+      "files": [
+        {
+          "name": "customers.csv",
+          "format": "csv",
+          "rows": 6000,
+          "size_bytes": 175916,
+          "size_mb": 0.168,
+          "sha256": "f82a7863eec5c1672b72c2265e6fcdf2f8bd9f771715b01a909d70c9c6e4a4c4"
+        },
+        {
+          "name": "orders.csv",
+          "format": "csv",
+          "rows": 120000,
+          "size_bytes": 4414302,
+          "size_mb": 4.21,
+          "sha256": "33dc17e9e597e475d7872022d9e0ae89bdf20fff2d6050e25d1928426a2d5523"
+        },
+        {
+          "name": "line_items.parquet",
+          "format": "parquet",
+          "rows": 480000,
+          "size_bytes": 3498935,
+          "size_mb": 3.337,
+          "sha256": "29b4a72ec153d816b314b3ccff33ecc9ae9772ce5365e31ec6ac3dfe59996850"
+        }
+      ]
+    },
+    "memory_limit": "256MB",
+    "threads": 2,
+    "process_cap_mb": 4096,
+    "expected_outputs_file": "portability_expected_outputs.json",
+    "expected_outputs_sha256": "3f36eebd6f91a10a4713dcfda2a35e4eba61820eb4e7109202c454a6fea44566",
+    "workloads": [
+      "csv_aggregation",
+      "parquet_aggregation",
+      "three_table_mixed_join",
+      "filtered_mixed_aggregation"
+    ],
+    "live_model_endpoints": {
+      "status": "not_measured",
+      "reason": "Portability study measures local execution with a deterministic replay gateway."
+    }
+  },
+  "metadata_inspections": [
+    {
+      "file": "customers.csv",
+      "format": "csv",
+      "rows": 6000,
+      "columns": 4,
+      "size_mb": 0.17,
+      "inspect_wall_ms": 23.718,
+      "schema_bytes": 305,
+      "schema_token_estimate": 76,
+      "schema": {
+        "file_path": "/tmp/hexanna_portability_oi7umxfl/dataset/customers.csv",
+        "total_rows": 6000,
+        "total_columns": 4,
+        "size_mb": 0.17,
+        "columns": [
+          {
+            "name": "customer_id",
+            "type": "BIGINT"
+          },
+          {
+            "name": "segment",
+            "type": "VARCHAR"
+          },
+          {
+            "name": "region",
+            "type": "VARCHAR"
+          },
+          {
+            "name": "signup_date",
+            "type": "DATE"
+          }
+        ]
+      },
+      "profile_column": "segment",
+      "profile_wall_ms": 12.219,
+      "profile_bytes": 104,
+      "profile_token_estimate": 26,
+      "profile": {
+        "non_null_count": 6000,
+        "null_count": 0,
+        "approx_distinct": 3,
+        "min_val": "consumer",
+        "max_val": "smb"
+      }
+    },
+    {
+      "file": "orders.csv",
+      "format": "csv",
+      "rows": 120000,
+      "columns": 5,
+      "size_mb": 4.21,
+      "inspect_wall_ms": 45.368,
+      "schema_bytes": 341,
+      "schema_token_estimate": 85,
+      "schema": {
+        "file_path": "/tmp/hexanna_portability_oi7umxfl/dataset/orders.csv",
+        "total_rows": 120000,
+        "total_columns": 5,
+        "size_mb": 4.21,
+        "columns": [
+          {
+            "name": "order_id",
+            "type": "BIGINT"
+          },
+          {
+            "name": "customer_id",
+            "type": "BIGINT"
+          },
+          {
+            "name": "order_date",
+            "type": "DATE"
+          },
+          {
+            "name": "status",
+            "type": "VARCHAR"
+          },
+          {
+            "name": "amount",
+            "type": "DOUBLE"
+          }
+        ]
+      },
+      "profile_column": "status",
+      "profile_wall_ms": 31.222,
+      "profile_bytes": 112,
+      "profile_token_estimate": 28,
+      "profile": {
+        "non_null_count": 120000,
+        "null_count": 0,
+        "approx_distinct": 4,
+        "min_val": "cancelled",
+        "max_val": "refunded"
+      }
+    },
+    {
+      "file": "line_items.parquet",
+      "format": "parquet",
+      "rows": 480000,
+      "columns": 6,
+      "size_mb": 3.34,
+      "inspect_wall_ms": 2.207,
+      "schema_bytes": 399,
+      "schema_token_estimate": 99,
+      "schema": {
+        "file_path": "/tmp/hexanna_portability_oi7umxfl/dataset/line_items.parquet",
+        "total_rows": 480000,
+        "total_columns": 6,
+        "size_mb": 3.34,
+        "columns": [
+          {
+            "name": "item_id",
+            "type": "BIGINT"
+          },
+          {
+            "name": "order_id",
+            "type": "BIGINT"
+          },
+          {
+            "name": "product_category",
+            "type": "VARCHAR"
+          },
+          {
+            "name": "quantity",
+            "type": "INTEGER"
+          },
+          {
+            "name": "unit_price",
+            "type": "DOUBLE"
+          },
+          {
+            "name": "ship_date",
+            "type": "DATE"
+          }
+        ]
+      },
+      "profile_column": "product_category",
+      "profile_wall_ms": 8.083,
+      "profile_bytes": 106,
+      "profile_token_estimate": 26,
+      "profile": {
+        "non_null_count": 480000,
+        "null_count": 0,
+        "approx_distinct": 4,
+        "min_val": "apparel",
+        "max_val": "home"
+      }
+    }
+  ],
+  "workloads": [
+    {
+      "workload_id": "csv_aggregation",
+      "description": "CSV-only scan and aggregation over orders.csv",
+      "query": "SELECT status, COUNT(*) AS order_count, ROUND(SUM(CAST(amount AS DECIMAL(12,2))), 2) AS total_amount FROM read_csv_auto('/tmp/hexanna_portability_oi7umxfl/dataset/orders.csv', header=true) GROUP BY status ORDER BY status",
+      "status": "success",
+      "error": null,
+      "peak_rss_mb": 155.07,
+      "wall_clock_sec": 1.0389,
+      "disk_spill_mb": 0.0,
+      "output_path": "/tmp/hexanna_portability_oi7umxfl/outputs/csv_aggregation.parquet",
+      "output_exists": true,
+      "output_size_bytes": 672,
+      "rows_written": 4,
+      "iterations": 3,
+      "api_calls": 3,
+      "prompt_tokens": 2148,
+      "completion_tokens": 198,
+      "worker_wall_sec": 0.0869,
+      "exit_code": 0,
+      "verification": {
+        "expected_row_count": 4,
+        "actual_row_count": 4,
+        "expected_digest": "41361f122e81b2783f0523593c451135464ba84900b316297e7c5a385b996208",
+        "actual_digest": "41361f122e81b2783f0523593c451135464ba84900b316297e7c5a385b996208",
+        "row_count_match": true,
+        "digest_match": true
+      },
+      "verified": true
+    },
+    {
+      "workload_id": "parquet_aggregation",
+      "description": "Parquet-only scan and aggregation over line_items.parquet",
+      "query": "SELECT product_category, COUNT(*) AS item_count, SUM(quantity) AS total_quantity, ROUND(SUM(quantity * CAST(unit_price AS DECIMAL(12,2))), 2) AS gross_value FROM read_parquet('/tmp/hexanna_portability_oi7umxfl/dataset/line_items.parquet') GROUP BY product_category ORDER BY product_category",
+      "status": "success",
+      "error": null,
+      "peak_rss_mb": 147.32,
+      "wall_clock_sec": 0.942,
+      "disk_spill_mb": 0.0,
+      "output_path": "/tmp/hexanna_portability_oi7umxfl/outputs/parquet_aggregation.parquet",
+      "output_exists": true,
+      "output_size_bytes": 811,
+      "rows_written": 4,
+      "iterations": 3,
+      "api_calls": 3,
+      "prompt_tokens": 2203,
+      "completion_tokens": 218,
+      "worker_wall_sec": 0.0183,
+      "exit_code": 0,
+      "verification": {
+        "expected_row_count": 4,
+        "actual_row_count": 4,
+        "expected_digest": "29f2f012f023c6b1eaf6b5d3cb8c640bb7226f5234dbf0640c26c21b635c5836",
+        "actual_digest": "29f2f012f023c6b1eaf6b5d3cb8c640bb7226f5234dbf0640c26c21b635c5836",
+        "row_count_match": true,
+        "digest_match": true
+      },
+      "verified": true
+    },
+    {
+      "workload_id": "three_table_mixed_join",
+      "description": "Three-table cross-format join over CSV and Parquet inputs",
+      "query": "SELECT c.segment, COUNT(*) AS line_count, ROUND(SUM(l.quantity * CAST(l.unit_price AS DECIMAL(12,2))), 2) AS revenue FROM read_csv_auto('/tmp/hexanna_portability_oi7umxfl/dataset/orders.csv', header=true) o JOIN read_parquet('/tmp/hexanna_portability_oi7umxfl/dataset/line_items.parquet') l ON l.order_id = o.order_id JOIN read_csv_auto('/tmp/hexanna_portability_oi7umxfl/dataset/customers.csv', header=true) c ON c.customer_id = o.customer_id GROUP BY c.segment ORDER BY c.segment",
+      "status": "success",
+      "error": null,
+      "peak_rss_mb": 163.96,
+      "wall_clock_sec": 1.0097,
+      "disk_spill_mb": 0.0,
+      "output_path": "/tmp/hexanna_portability_oi7umxfl/outputs/three_table_mixed_join.parquet",
+      "output_exists": true,
+      "output_size_bytes": 635,
+      "rows_written": 3,
+      "iterations": 3,
+      "api_calls": 3,
+      "prompt_tokens": 2223,
+      "completion_tokens": 265,
+      "worker_wall_sec": 0.128,
+      "exit_code": 0,
+      "verification": {
+        "expected_row_count": 3,
+        "actual_row_count": 3,
+        "expected_digest": "fe05784696512ffd9e409b3d32cc7e1a986507ef321f3b8b9c1a918faa776b6f",
+        "actual_digest": "fe05784696512ffd9e409b3d32cc7e1a986507ef321f3b8b9c1a918faa776b6f",
+        "row_count_match": true,
+        "digest_match": true
+      },
+      "verified": true
+    },
+    {
+      "workload_id": "filtered_mixed_aggregation",
+      "description": "Filtered cross-format join with date and status predicates",
+      "query": "SELECT c.region, l.product_category, COUNT(*) AS line_count, SUM(l.quantity) AS total_units, ROUND(SUM(l.quantity * CAST(l.unit_price AS DECIMAL(12,2))), 2) AS revenue FROM read_csv_auto('/tmp/hexanna_portability_oi7umxfl/dataset/orders.csv', header=true) o JOIN read_parquet('/tmp/hexanna_portability_oi7umxfl/dataset/line_items.parquet') l ON l.order_id = o.order_id JOIN read_csv_auto('/tmp/hexanna_portability_oi7umxfl/dataset/customers.csv', header=true) c ON c.customer_id = o.customer_id WHERE o.status = 'paid' AND o.order_date >= DATE '2024-03-01' AND o.order_date < DATE '2024-07-01' GROUP BY c.region, l.product_category ORDER BY c.region, l.product_category",
+      "status": "success",
+      "error": null,
+      "peak_rss_mb": 164.81,
+      "wall_clock_sec": 1.0467,
+      "disk_spill_mb": 0.0,
+      "output_path": "/tmp/hexanna_portability_oi7umxfl/outputs/filtered_mixed_aggregation.parquet",
+      "output_exists": true,
+      "output_size_bytes": 1114,
+      "rows_written": 16,
+      "iterations": 3,
+      "api_calls": 3,
+      "prompt_tokens": 2277,
+      "completion_tokens": 313,
+      "worker_wall_sec": 0.11,
+      "exit_code": 0,
+      "verification": {
+        "expected_row_count": 16,
+        "actual_row_count": 16,
+        "expected_digest": "9abbde23bcc47c7154dfe60450bed03cd1b42da7163f46b8627cab4b1dbdc333",
+        "actual_digest": "9abbde23bcc47c7154dfe60450bed03cd1b42da7163f46b8627cab4b1dbdc333",
+        "row_count_match": true,
+        "digest_match": true
+      },
+      "verified": true
+    }
+  ],
+  "failure_probes": [
+    {
+      "probe": "missing_dataset_path",
+      "error_present": true,
+      "error_class": "unknown",
+      "recovery_hint_present": true,
+      "error": "Dataset path not found: /tmp/hexanna_portability_oi7umxfl/missing_orders.csv"
+    },
+    {
+      "probe": "wrong_column_query",
+      "error_present": true,
+      "error_class": "schema",
+      "recovery_hint_present": true,
+      "error": "Binder Error: Referenced column \"missing_column\" not found in FROM clause!\nCandidate bindings: \"amount\"\n\nLINE 1: COPY (SELECT missing_column FROM read_csv_auto('/tmp/hexanna_portability...\n                     ^^^^^^^^^^^^^^"
+    },
+    {
+      "probe": "corrected_query_after_schema_error",
+      "status": "success",
+      "rows_written": 1,
+      "output_exists": true,
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,234 @@
+{
+  "dataset": {
+    "seed": 20261221,
+    "customers_rows": 6000,
+    "orders_rows": 120000,
+    "line_items_rows": 480000,
+    "items_per_order": 4,
+    "total_bytes": 8089153,
+    "total_size_mb": 7.714,
+    "files": [
+      {
+        "name": "customers.csv",
+        "format": "csv",
+        "rows": 6000,
+        "size_bytes": 175916,
+        "size_mb": 0.168,
+        "sha256": "f82a7863eec5c1672b72c2265e6fcdf2f8bd9f771715b01a909d70c9c6e4a4c4"
+      },
+      {
+        "name": "orders.csv",
+        "format": "csv",
+        "rows": 120000,
+        "size_bytes": 4414302,
+        "size_mb": 4.21,
+        "sha256": "33dc17e9e597e475d7872022d9e0ae89bdf20fff2d6050e25d1928426a2d5523"
+      },
+      {
+        "name": "line_items.parquet",
+        "format": "parquet",
+        "rows": 480000,
+        "size_bytes": 3498935,
+        "size_mb": 3.337,
+        "sha256": "29b4a72ec153d816b314b3ccff33ecc9ae9772ce5365e31ec6ac3dfe59996850"
+      }
+    ]
+  },
+  "workloads": {
+    "csv_aggregation": {
+      "rows": [
+        {
+          "order_count": 30148,
+          "status": "cancelled",
+          "total_amount": "15175028.12"
+        },
+        {
+          "order_count": 30188,
+          "status": "paid",
+          "total_amount": "15197167.25"
+        },
+        {
+          "order_count": 29848,
+          "status": "pending",
+          "total_amount": "14959483.50"
+        },
+        {
+          "order_count": 29816,
+          "status": "refunded",
+          "total_amount": "15033199.53"
+        }
+      ],
+      "row_count": 4,
+      "digest": "41361f122e81b2783f0523593c451135464ba84900b316297e7c5a385b996208"
+    },
+    "parquet_aggregation": {
+      "rows": [
+        {
+          "gross_value": "91000644.51",
+          "item_count": 120139,
+          "product_category": "apparel",
+          "total_quantity": 359985
+        },
+        {
+          "gross_value": "90769425.15",
+          "item_count": 120275,
+          "product_category": "books",
+          "total_quantity": 360998
+        },
+        {
+          "gross_value": "90859115.38",
+          "item_count": 119941,
+          "product_category": "electronics",
+          "total_quantity": 359306
+        },
+        {
+          "gross_value": "90801155.95",
+          "item_count": 119645,
+          "product_category": "home",
+          "total_quantity": 359258
+        }
+      ],
+      "row_count": 4,
+      "digest": "29f2f012f023c6b1eaf6b5d3cb8c640bb7226f5234dbf0640c26c21b635c5836"
+    },
+    "three_table_mixed_join": {
+      "rows": [
+        {
+          "line_count": 161440,
+          "revenue": "122420739.87",
+          "segment": "consumer"
+        },
+        {
+          "line_count": 159596,
+          "revenue": "121130396.25",
+          "segment": "enterprise"
+        },
+        {
+          "line_count": 158964,
+          "revenue": "119879204.87",
+          "segment": "smb"
+        }
+      ],
+      "row_count": 3,
+      "digest": "fe05784696512ffd9e409b3d32cc7e1a986507ef321f3b8b9c1a918faa776b6f"
+    },
+    "filtered_mixed_aggregation": {
+      "rows": [
+        {
+          "line_count": 2428,
+          "product_category": "apparel",
+          "region": "east",
+          "revenue": "1885396.77",
+          "total_units": 7448
+        },
+        {
+          "line_count": 2489,
+          "product_category": "books",
+          "region": "east",
+          "revenue": "1916662.76",
+          "total_units": 7475
+        },
+        {
+          "line_count": 2498,
+          "product_category": "electronics",
+          "region": "east",
+          "revenue": "1919546.97",
+          "total_units": 7466
+        },
+        {
+          "line_count": 2473,
+          "product_category": "home",
+          "region": "east",
+          "revenue": "1890601.10",
+          "total_units": 7557
+        },
+        {
+          "line_count": 2522,
+          "product_category": "apparel",
+          "region": "north",
+          "revenue": "1907744.33",
+          "total_units": 7526
+        },
+        {
+          "line_count": 2574,
+          "product_category": "books",
+          "region": "north",
+          "revenue": "1947731.69",
+          "total_units": 7737
+        },
+        {
+          "line_count": 2554,
+          "product_category": "electronics",
+          "region": "north",
+          "revenue": "1933018.37",
+          "total_units": 7628
+        },
+        {
+          "line_count": 2510,
+          "product_category": "home",
+          "region": "north",
+          "revenue": "1894163.81",
+          "total_units": 7474
+        },
+        {
+          "line_count": 2603,
+          "product_category": "apparel",
+          "region": "south",
+          "revenue": "1948893.04",
+          "total_units": 7794
+        },
+        {
+          "line_count": 2453,
+          "product_category": "books",
+          "region": "south",
+          "revenue": "1907621.20",
+          "total_units": 7409
+        },
+        {
+          "line_count": 2534,
+          "product_category": "electronics",
+          "region": "south",
+          "revenue": "1928208.23",
+          "total_units": 7632
+        },
+        {
+          "line_count": 2550,
+          "product_category": "home",
+          "region": "south",
+          "revenue": "1930658.77",
+          "total_units": 7603
+        },
+        {
+          "line_count": 2377,
+          "product_category": "apparel",
+          "region": "west",
+          "revenue": "1813950.06",
+          "total_units": 7107
+        },
+        {
+          "line_count": 2418,
+          "product_category": "books",
+          "region": "west",
+          "revenue": "1804592.44",
+          "total_units": 7243
+        },
+        {
+          "line_count": 2408,
+          "product_category": "electronics",
+          "region": "west",
+          "revenue": "1884770.49",
+          "total_units": 7296
+        },
+        {
+          "line_count": 2409,
+          "product_category": "home",
+          "region": "west",
+          "revenue": "1850393.60",
+          "total_units": 7266
+        }
+      ],
+      "row_count": 16,
+      "digest": "9abbde23bcc47c7154dfe60450bed03cd1b42da7163f46b8627cab4b1dbdc333"
+    }
+  }
+}
