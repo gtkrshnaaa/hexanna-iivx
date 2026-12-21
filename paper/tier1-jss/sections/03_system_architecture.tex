@@ -20,15 +20,15 @@ Hexanna IIVX is designed around the principles of Hexagonal Architecture (Ports 
     \node [block, left of=engineport, node distance=4.0cm] (sketcher) {ProfileSketcher (Local Metadata)};
     \node [external, below of=sketcher, node distance=2.2cm] (storage) {Local Storage (Parquet / NVMe)};
 
-    \path [line] (core) -- (llmport);
-    \path [line] (llmport) -- (llm);
-    \path [line] (llm) -- (llmport);
-    \path [line] (llmport) -- (core);
-    \path [line] (storage) -- (sketcher);
-    \path [line] (sketcher) -- (core);
-    \path [line] (core) -- (engineport);
-    \path [line] (engineport) -- (duckdb);
-    \path [line] (duckdb) -- (storage);
+    \path [line] (core) to (llmport);
+    \path [line] (llmport) to (llm);
+    \path [line] (llm) to (llmport);
+    \path [line] (llmport) to (core);
+    \path [line] (storage) to (sketcher);
+    \path [line] (sketcher) to (core);
+    \path [line] (core) to (engineport);
+    \path [line] (engineport) to (duckdb);
+    \path [line] (duckdb) to (storage);
 \end{tikzpicture}%
 }
 \caption{Hexanna IIVX architectural blueprint showing strict decoupling between remote cognitive planning and local out-of-core execution.}
@@ -38,36 +38,32 @@ Hexanna IIVX is designed around the principles of Hexagonal Architecture (Ports 
 \subsection{Metadata Extraction and Context Formulation}
 In standard agent architectures, raw data records or ad-hoc table samples are directly embedded into model prompts, causing prompt token sizes to scale with data volume. Hexanna IIVX eliminates raw row transmission through a metadata-first schema protocol.
 
-Let a dataset $\mathcal{D}$ stored at local path $\mathcal{U}$ consist of $N$ records across relational schema $\mathcal{S} = \{(c_j, \tau_j)\}_{j=1}^m$, where $c_j$ denotes the column identifier and $\tau_j$ denotes the relational data type. Prior to dispatching requests to the remote reasoning gateway, the local \texttt{ProfileSketcher} module inspects $\mathcal{D}$ locally and constructs a compact statistical summary tuple $\mathcal{M}(\mathcal{D})$:
+Let a dataset $\mathcal{D}$ stored at local path $\mathcal{U}$ consist of $N$ records across relational schema $\mathcal{S} = \{(c_j, \tau_j)\}_{j=1}^m$, where $c_j$ denotes the column identifier and $\tau_j$ denotes the relational data type. Prior to dispatching requests to the remote reasoning gateway, the local \texttt{ProfileSketcher} and \texttt{SchemaInspector} modules inspect $\mathcal{D}$ locally and construct a compact metadata tuple $\mathcal{M}(\mathcal{D})$:
 \begin{equation}
-    \mathcal{M}(\mathcal{D}) = \langle \mathcal{S}, N, \sigma(\mathcal{D}), \phi(\mathcal{D}), \kappa(\mathcal{D}) \rangle
+    \mathcal{M}(\mathcal{D}) = \langle \mathcal{S}, N, \nu(\mathcal{D}), \delta(\mathcal{D}), \rho(\mathcal{D}) \rangle
 \end{equation}
 where:
 \begin{itemize}
     \item $\mathcal{S}$ is the formal relational schema containing attribute names and data types,
     \item $N$ is the total row cardinality,
-    \item $\sigma(\mathcal{D}) = \{ (c_j, \text{null\_ratio}_j) \}_{j=1}^m$ records attribute nullness proportions,
-    \item $\phi(\mathcal{D}) = \{ (c_j, \hat{u}_j) \}_{j=1}^m$ provides distinct cardinality estimates derived via HyperLogLog sketch algorithms,
-    \item $\kappa(\mathcal{D}) = \{ (c_j, \min_j, q_{25, j}, \dots, \max_j) \}_{j=1}^m$ provides quartile boundary sketches for numeric attributes.
+    \item $\nu(\mathcal{D}) = \{ (c_j, \text{non\_null}_j, \text{null}_j) \}_{j=1}^m$ records per-attribute non-null and null counts,
+    \item $\delta(\mathcal{D}) = \{ (c_j, \text{distinct}_j) \}_{j=1}^m$ records per-attribute distinct cardinalities,
+    \item $\rho(\mathcal{D}) = \{ (c_j, \min_j, \max_j) \}_{j=1}^m$ provides boundary values for each attribute.
 \end{itemize}
 
-\noindent\textbf{Theorem 1 (Token Wire Invariance).} \textit{Let dataset $\mathcal{D}$ contain $N$ records and $m$ columns. Under the metadata-first protocol, the remote prompt wire size $\|\mathcal{M}(\mathcal{D})\|$ in tokens is bounded by $\mathcal{O}(m)$ and is strictly invariant with respect to row cardinality $N$:}
+\noindent\textbf{Theorem 1 (Token Wire Invariance).} \textit{Let dataset $\mathcal{D}$ contain $N$ records and $m$ columns. Under the metadata-first protocol, the serialized metadata size $\|\mathcal{M}(\mathcal{D})\|$ is bounded by $\mathcal{O}(m)$ and is independent of row cardinality $N$ apart from the decimal width of integer counts:}
 \begin{equation}
-    \frac{\partial \|\mathcal{M}(\mathcal{D})\|}{\partial N} = 0, \quad \forall N \ge 1.
+    \frac{\partial \|\mathcal{M}(\mathcal{D})\|}{\partial N} = 0 \quad \text{for fixed-width integer encodings, } \forall N \ge 1.
 \end{equation}
 
-\noindent\textit{Proof.} Each attribute descriptor in $\mathcal{M}(\mathcal{D})$ consists of fixed-width statistical representations: the attribute identifier $c_j$, the type symbol $\tau_j$, the cardinality integers ($N$, $\hat{u}_j$), and fixed scalar quantile summaries ($\min_j, q_{25, j}, q_{50, j}, q_{75, j}, \max_j$). The character length of any serialized integer $N$ scales logarithmically with cardinality:
+\noindent\textit{Proof sketch.} Each attribute descriptor in $\mathcal{M}(\mathcal{D})$ consists of a bounded schema record (attribute name and type symbol) and a fixed number of scalar summary fields: null count, distinct cardinality, and minimum and maximum values. Integer encodings occupy $\lfloor \log_{10} N \rfloor + 1$ characters, which grows logarithmically and remains bounded for realistic table sizes (for example, at most 12 characters for $N \le 10^{11}$). Therefore, for a schema with $m$ columns the serialized metadata length is bounded by
 \begin{equation}
-    \text{Length}(N) = \lfloor \log_{10} N \rfloor + 1 \le 12 \text{ characters (for } N \le 10^{11}\text{)}.
+    \|\mathcal{M}(\mathcal{D})\| \le \sum_{j=1}^m \Gamma(c_j, \tau_j) + m \cdot C_{\text{summary}} \le m \cdot C_{\max},
 \end{equation}
-For any fixed schema with $m$ columns, the serialized token representation of $\mathcal{M}(\mathcal{D})$ is bounded above by:
-\begin{equation}
-    \|\mathcal{M}(\mathcal{D})\| \le \sum_{j=1}^m \Gamma(c_j, \tau_j) + m \cdot C_{\text{sketch}} \le m \cdot C_{\max}
-\end{equation}
-where $C_{\max}$ is a constant ceiling representing the maximum token encoding of an attribute sketch descriptor. Because $C_{\max}$ and $m$ are completely decoupled from record count $N$, the asymptotic prompt wire complexity is $\mathcal{O}(m)$. With respect to dataset cardinality $N$, $\|\mathcal{M}(\mathcal{D})\| \in \mathcal{O}(1)$. $\blacksquare$
+where $C_{\max}$ is a constant ceiling for one attribute descriptor. Because $C_{\max}$ and $m$ are decoupled from record count $N$, the asymptotic metadata wire complexity is $\mathcal{O}(m)$, which is $\mathcal{O}(1)$ with respect to dataset cardinality. $\blacksquare$
 
 \subsection{Sandboxed Out-of-Core Execution Adapter}
-Rather than providing the agent with an open-ended terminal or shell execution interface, Hexanna IIVX encapsulates all database mutations inside a typed execution port backed by embedded DuckDB. 
+Hexanna IIVX withholds open-ended terminal and shell access and encapsulates all database mutations inside a typed execution port backed by embedded DuckDB.
 
 The execution engine adapter initializes with static buffer pool constraints to prevent memory runaway:
 \begin{lstlisting}[language=SQL]
@@ -77,35 +73,20 @@ SET preserve_insertion_order = false;
 SET threads = 4;
 \end{lstlisting}
 
-When queries perform heavy operations (such as hash aggregations, multi-way joins, or window functions) that exceed the allocated $2$~GB RAM threshold, the engine automatically partitions intermediate hash tables into blocks and spills them to the local NVMe temporary directory (\texttt{.hexanna\_tmp}). The operating system heap memory allocation remains strictly clamped below the configured ceiling, completely avoiding the kernel OOM aborts common in in-memory architectures.
+When queries perform heavy operations (such as hash aggregations, multi-way joins, or correlated subqueries) that exceed the configured 2~GB RAM threshold, DuckDB partitions intermediate blocks and spills them to the configured temporary directory. The adapter supports explicit readers for Parquet, CSV, TSV, JSON, and NDJSON inputs, quoted identifiers, and direct path syntax for cross-format joins. The operating system heap allocation remains bounded by the configured ceiling plus engine overhead, avoiding the kernel OOM aborts observed with eager in-memory DataFrame materialization.
 
-\subsection{Self-Healing Dispatch and Multi-Stage Recovery Loop}
-To achieve high task completion rates without human intervention, Hexanna IIVX incorporates a deterministic, three-stage self-healing dispatch loop. When a candidate SQL execution fails, the harness classifies the failure into an error taxonomy and enriches the subsequent prompt with precise corrective context:
+\subsection{Deterministic Tool Feedback Loop}
+Hexanna IIVX executes a bounded reasoning loop over a set of strictly typed tools (\texttt{inspect\_dataset\_schema}, \texttt{profile\_column\_sketches}, and \texttt{execute\_out\_of\_core\_sql}). Every tool invocation is validated by a Pydantic argument schema in the dispatcher and every result is serialized as a structured tool message.
 
-\begin{enumerate}
-    \item \textbf{Stage 1: Syntax and Schema Diagnostics.} Catches SQL parse errors, unclosed delimiters, and references to hallucinated column names. The recovery prompt supplies the exact target schema $\mathcal{S}$ and highlights the invalid identifier token.
-    \item \textbf{Stage 2: Type Signature and Semantic Diagnostics.} Captures type mismatch errors (e.g., comparing string literals to timestamp types or executing integer operations on interval types). The recovery prompt provides explicit casting rules and column data type signatures $\tau_j$.
-    \item \textbf{Stage 3: Empty Result Set and Boundary Refinement.} Detects valid SQL queries that execute successfully but return zero rows due to overly restrictive filtering predicates. The harness cross-references the offending predicate with the quantile sketches $\kappa(\mathcal{D})$, informing the agent of the valid attribute range $[\min_j, \max_j]$ and prompting predicate calibration.
-\end{enumerate}
+When a candidate SQL query fails or returns an error dictionary, the dispatcher catches the exception and returns a structured \texttt{\{"error": ...\}} payload as the tool result. The runtime appends this payload to the conversation history and passes it to the next model call, allowing the reasoning agent to inspect the failure and emit a corrected query. The runtime does not fabricate unobserved diagnostics: recovery accuracy, error taxonomy rates, and self-healing convergence are evaluated separately with a fault-injection harness in the companion study \cite{krishna2026bounded}. In this paper we evaluate the guardrails that bound the loop when recovery does not occur.
 
-Formally, let $q_k$ be the candidate query synthesized at iteration $k \le k_{\max}$, and let $E(q_k)$ denote the execution result returned by the engine adapter. The dispatch function $\mathcal{H}(q_k, E)$ maps the observed fault into a deterministic prompt mutation $\Delta_k$:
-\begin{equation}
-    \Delta_k = \begin{cases}
-    \text{DiagnoseSyntax}(q_k, \mathcal{S}) & \text{if } E \in \mathcal{E}_{\text{syntax}}, \\
-    \text{DiagnoseTypes}(q_k, \tau) & \text{if } E \in \mathcal{E}_{\text{type}}, \\
-    \text{CalibrateBoundaries}(q_k, \kappa) & \text{if } E \in \mathcal{E}_{\text{empty}}, \\
-    \emptyset & \text{if } E = \text{Success}.
-    \end{cases}
-\end{equation}
-The augmented reasoning context for iteration $k+1$ is assembled via surgical delta concatenation $\mathcal{P}_{k+1} = \mathcal{P}_k \oplus \Delta_k$, guaranteeing that the metadata invariant is strictly preserved while eliminating unconstrained conversation drift. The loop terminates upon success or when reaching $k_{\max} = 3$ iterations.
-
-\subsection{Multi-Tiered Circuit Breakers and Bounded Execution Guardrails}
-Autonomous agent harnesses operating over remote language models are inherently vulnerable to non-terminating cyclic reasoning loops, repetitive tool invocations, and runaway API token consumption. To guarantee termination and operational resilience, Hexanna IIVX integrates a parameterized operational policy $\mathcal{R} = \langle C_{\max}, L_{\max}, E_{\max}, k_{\text{abs}}, T_{\text{api}} \rangle$:
+\subsection{Bounded Execution Guardrails}
+Autonomous agent harnesses operating over remote language models are vulnerable to non-terminating cyclic reasoning loops, repetitive tool invocations, and runaway API consumption. To guarantee termination and operational resilience, Hexanna IIVX integrates a parameterized operational policy $\mathcal{R} = \langle C_{\max}, L_{\max}, E_{\max}, k_{\max}, k_{\text{abs}}, T_{\text{api}} \rangle$ defined in \texttt{ResourcePolicy}:
 
 \begin{enumerate}
-    \item \textbf{Global API Invocation Ceiling ($C_{\max} = 25$):} Clamps cumulative remote inference calls per task session. If total gateway requests reach $C_{\max}$, execution is halted immediately via an \texttt{InfiniteLoopDetectedException}, preventing budget exhaustion.
-    \item \textbf{Cyclic Identical Tool-Call Tripwire ($L_{\max} = 3$):} Computes a deterministic canonical call signature $\Psi_k = \langle \text{fn}, \text{hash}(\text{args}) \rangle$ for each dispatched tool turn. If the model emits identical function calls and arguments across $L_{\max}$ consecutive turns without advancing analytical state, the circuit breaker triggers and terminates execution.
-    \item \textbf{Consecutive Tool Error Ceiling ($E_{\max} = 3$):} If physical query execution yields an error response for $E_{\max}$ consecutive iterations without self-healing convergence, the harness breaks the execution loop rather than continuing unpromising retries.
-    \item \textbf{Absolute Iteration Clamp ($k_{\text{abs}} = 10$):} Enforces a strict upper bound on reasoning turns, clamping any requested iteration count to $k \le \min(k_{\text{req}}, k_{\text{abs}})$.
+    \item \textbf{Global API Invocation Ceiling ($C_{\max} = 15$):} Clamps cumulative remote inference calls per task session. If total gateway requests reach $C_{\max}$, execution is halted immediately via an \texttt{InfiniteLoopDetectedException}, preventing budget exhaustion.
+    \item \textbf{Cyclic Identical Tool-Call Tripwire ($L_{\max} = 3$):} Computes a deterministic canonical call signature for each dispatched tool turn. If the model emits identical function calls and arguments across $L_{\max}$ consecutive turns without advancing analytical state, the circuit breaker triggers and terminates execution.
+    \item \textbf{Consecutive Tool Error Ceiling ($E_{\max} = 4$):} If physical query execution yields an error response for $E_{\max}$ consecutive iterations without recovery, the harness breaks the execution loop and stops unpromising retries.
+    \item \textbf{Absolute Iteration Clamp ($k_{\text{abs}} = 20$, default $k_{\max} = 10$):} Enforces a strict upper bound on reasoning turns, clamping any requested iteration count to $k \le \min(k_{\text{req}}, k_{\text{abs}})$.
     \item \textbf{Remote Gateway Timeout ($T_{\text{api}} = 60$~s):} Enforces strict socket timeout bounds on remote inference calls, preventing thread deadlocks during transient gateway outages.
 \end{enumerate}

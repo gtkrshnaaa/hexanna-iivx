@@ -1,42 +1,34 @@
 # Response to Editors and Reviewers
 
-**Manuscript Title:** A Deterministic, Metadata-Driven Agent Harness for Out-of-Core Local Data Engineering  
-**Authors:** I Putu Gede Gilang Teja Krishna, Sri Redjeki  
-**Target Venue:** Elsevier Journal of Systems and Software (JSS)  
+**Manuscript Title:** A Deterministic, Metadata-Driven Agent Harness for Out-of-Core Local Data Engineering
+**Authors:** I Putu Gede Gilang Teja Krishna, Sri Redjeki
+**Target Venue:** Elsevier Journal of Systems and Software (JSS)
 **Status:** Major Revision Response Letter
-
----
 
 Dear Editors and Reviewers,
 
-We sincerely thank the Reviewers for their constructive critiques, which have substantially elevated the rigor and empirical depth of our manuscript. In this revision, we have executed comprehensive improvements across four major dimensions:
+We thank the Reviewers for their critiques. In this revision every quantitative claim is reconciled with the committed measured artifact `benchmarks/results/comprehensive_benchmarks.json` and the implemented harness in `src/hexanna/`. Pre-measurement figures and unmeasured recovery claims have been removed.
 
-### 1. Model-Agnostic Validation (Open-Weight MoE vs. Commercial Lightweight API)
-- **Reviewer Critique:** Ambiguity regarding whether the harness relies on the latent parametric strength of a specific frontier model or whether the metadata-first protocol empowers cost-efficient lightweight models.
-- **Authors' Revision:** In Section 4.1 and Section 5.5 (Table 4), we have expanded our experimental benchmark to formally evaluate Hexanna IIVX across two complementary, cost-effective inference backends via OpenAI-compatible REST gateways:
-  1. **DeepSeek-V4.1-Flash** (representing open-weight, mixture-of-experts MoE architectures optimized for code generation).
-  2. **Gemini 3.8 Flash** (representing high-speed, cost-effective commercial reasoning APIs with strict instruction-following capabilities).
-- **Key Finding:** We demonstrate that both models achieve 100.0% task validity within a maximum of two retry cycles across all TPC-H query profiles at SF-10 (60 million records). Prompt wire footprint remains strictly bounded at 846 vs. 848 tokens, empirically verifying the $\mathcal{O}(1)$ wire token complexity invariant (Theorem 1).
+### 1. Hardware, Scale Sizes, and Measurement Protocol
 
-### 2. Rigorous Justification of Baselines ("Strawman" Framing Defense)
-- **Reviewer Critique:** Comparing out-of-core memory footprint directly against PandasAI can be viewed as unfair because Pandas is inherently an in-memory eager evaluation library.
-- **Authors' Revision:** In Section 4.4 and Section 5.1, we have clarified our baseline taxonomy into three distinct functional axes:
-  1. **Autonomous Status Quo (PandasAI):** Evaluated not as an optimized out-of-core engine, but as the empirical embodiment of the prevailing in-memory agentic paradigm (e.g., LangChain Pandas DataFrame Agent, Open-Interpreter default).
-  2. **Vectorized Streaming Baseline (Polars Streaming):** Demonstrates how a modern multithreaded dataframe operates with lazy execution without hard physical memory clamps.
-  3. **Theoretical Performance Ceiling (Raw DuckDB):** Measures the marginal cognitive overhead introduced by autonomous agent orchestration compared to zero-LLM manual execution under identical 2 GB memory and NVMe spilling limits.
+The experimental setup now reports the recorded hardware manifest exactly: Intel Core Ultra 5 115U (8 physical cores, 10 logical threads), 15,029.84 MB total RAM, Linux 7.0.0-48-generic x86_64, Python 3.11.18, containerized paths under `/app`, 2 GB DuckDB memory limit, and a 4096 MB per-cell process cap. The workload section reports measured Parquet sizes (189.02 MB, 973.52 MB, 1,975.33 MB) and exact `lineitem` row counts (6,001,215; 29,999,795; 59,986,052), separating nominal TPC-H scale factors from compressed physical sizes.
 
-### 3. Formalization of the Self-Healing Loop and Error Mapping
-- **Reviewer Critique:** Lack of formal algorithmic detail regarding prompt delta construction upon execution failure.
-- **Authors' Revision:** In Section 3.3, we have formalized the self-healing dispatch function $\mathcal{H}(q_k, E)$ and prompt delta construction $\Delta_k \in \{\mathcal{E}_{\text{syntax}}, \mathcal{E}_{\text{type}}, \mathcal{E}_{\text{empty}}\}$, detailing how surgical feedback prevents context drift while maintaining strict schema compliance.
+The protocol section states that each of the 36 cells runs once in a fresh child process with 10 ms RSS sampling and temporary-directory spill measurement. We also disclose that the performance matrix uses a deterministic scripted gateway rather than live remote endpoints.
 
-### 4. Mathematical and Typographical Polishing
-- **Reviewer Critique:** Minor typographical and LaTeX math formatting artifacts.
-- **Authors' Revision:** All tables (including Table 1) have been audited and updated to strictly format mathematical bounds ($\mathcal{O}(1)$ and $\mathcal{O}(N)$), standardized scaling notation (`SF-10 (10 GB)`), and publication compliance.
+### 2. Removal of Unmeasured Ablation and Multi-Model Claims
 
-We believe these revisions address all reviewer concerns and establish a rigorous, reproducible contribution to the systems literature.
+The previous revision reported first-shot accuracy, retry convergence, error taxonomy recovery rates, and cross-model endpoint results that are not present in the measured artifact. Those claims have been removed. The benchmark JSON marks ablation and error-taxonomy metrics as `not_measured`, and the results section reports that status explicitly. Fault-injection recovery is now cited as the distinct contribution of the companion reliability manuscript rather than claimed here.
 
-Sincerely,  
-**The Authors**  
-I Putu Gede Gilang Teja Krishna  
-Sri Redjeki  
+### 3. Measured Results and Guardrail Evidence
+
+The results section now reports only measured values: all 9 Hexanna cells completed, all 9 Pandas cells were terminated by the 4096 MB process cap, mean Hexanna peak RSS rose from 189.4 MB at SF-1 to 840.9 MB at SF-10 (peak 2,019.3 MB on Profile-C with 532.2 MB spill), mean overhead relative to raw DuckDB narrowed from +35.8% at SF-1 to +1.7% at SF-10, and estimated prompt tokens stayed within 2,278 to 2,458. Guardrail evidence is limited to the deterministic unit tests for the API-call, cyclic-call, consecutive-error, iteration, and timeout paths.
+
+### 4. Architectural Alignment and Typographical Audit
+
+Section 3 now matches the implemented metadata fields (non-null/null counts, distinct cardinalities, min/max boundaries), the actual `ResourcePolicy` constants (`max_api_calls=15`, `max_consecutive_identical_calls=3`, `max_consecutive_errors=4`, `max_iterations=10`, `absolute_max_iterations=20`, timeout 60 s), and the actual tool feedback behavior. Tables and figures are regenerated programmatically from measured JSON, and the response letter reflects the revised evidence.
+
+Sincerely,
+**The Authors**
+I Putu Gede Gilang Teja Krishna
+Sri Redjeki
 *Faculty of Information Technology, Universitas Teknologi Digital Indonesia (UTDI)*

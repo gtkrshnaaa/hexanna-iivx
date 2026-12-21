@@ -3349,7 +3349,7 @@ Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 a
 1. Each tier asks a different research question and requires evidence that the other tiers do not report.
 2. Each manuscript cites the companion manuscripts explicitly and discloses their status in the cover letter.
 3. Text is written fresh per venue; no section is copied verbatim across tiers. Run a similarity check before every submission.
-4. Tier 1 prose currently reflects pre-measurement figures. Reconciling that prose with measured JSON is tracked in task 032 before any revised submission.
+4. Tier 1 prose was reconciled with the measured JSON in task 032: every reported benchmark value, hardware detail, and protocol statement is grounded in `benchmarks/results/comprehensive_benchmarks.json` or committed source code, and unmeasured ablation or live-model claims are marked `not_measured` or delegated to the relevant companion tier.
 
 ## Shared Assets
 
@@ -3429,45 +3429,37 @@ FILE: paper/tier1-jss/RESPONSE_TO_REVIEWERS.md
 
 # Response to Editors and Reviewers
 
-**Manuscript Title:** A Deterministic, Metadata-Driven Agent Harness for Out-of-Core Local Data Engineering  
-**Authors:** I Putu Gede Gilang Teja Krishna, Sri Redjeki  
-**Target Venue:** Elsevier Journal of Systems and Software (JSS)  
+**Manuscript Title:** A Deterministic, Metadata-Driven Agent Harness for Out-of-Core Local Data Engineering
+**Authors:** I Putu Gede Gilang Teja Krishna, Sri Redjeki
+**Target Venue:** Elsevier Journal of Systems and Software (JSS)
 **Status:** Major Revision Response Letter
-
----
 
 Dear Editors and Reviewers,
 
-We sincerely thank the Reviewers for their constructive critiques, which have substantially elevated the rigor and empirical depth of our manuscript. In this revision, we have executed comprehensive improvements across four major dimensions:
+We thank the Reviewers for their critiques. In this revision every quantitative claim is reconciled with the committed measured artifact `benchmarks/results/comprehensive_benchmarks.json` and the implemented harness in `src/hexanna/`. Pre-measurement figures and unmeasured recovery claims have been removed.
 
-### 1. Model-Agnostic Validation (Open-Weight MoE vs. Commercial Lightweight API)
-- **Reviewer Critique:** Ambiguity regarding whether the harness relies on the latent parametric strength of a specific frontier model or whether the metadata-first protocol empowers cost-efficient lightweight models.
-- **Authors' Revision:** In Section 4.1 and Section 5.5 (Table 4), we have expanded our experimental benchmark to formally evaluate Hexanna IIVX across two complementary, cost-effective inference backends via OpenAI-compatible REST gateways:
-  1. **DeepSeek-V4.1-Flash** (representing open-weight, mixture-of-experts MoE architectures optimized for code generation).
-  2. **Gemini 3.8 Flash** (representing high-speed, cost-effective commercial reasoning APIs with strict instruction-following capabilities).
-- **Key Finding:** We demonstrate that both models achieve 100.0% task validity within a maximum of two retry cycles across all TPC-H query profiles at SF-10 (60 million records). Prompt wire footprint remains strictly bounded at 846 vs. 848 tokens, empirically verifying the $\mathcal{O}(1)$ wire token complexity invariant (Theorem 1).
+### 1. Hardware, Scale Sizes, and Measurement Protocol
 
-### 2. Rigorous Justification of Baselines ("Strawman" Framing Defense)
-- **Reviewer Critique:** Comparing out-of-core memory footprint directly against PandasAI can be viewed as unfair because Pandas is inherently an in-memory eager evaluation library.
-- **Authors' Revision:** In Section 4.4 and Section 5.1, we have clarified our baseline taxonomy into three distinct functional axes:
-  1. **Autonomous Status Quo (PandasAI):** Evaluated not as an optimized out-of-core engine, but as the empirical embodiment of the prevailing in-memory agentic paradigm (e.g., LangChain Pandas DataFrame Agent, Open-Interpreter default).
-  2. **Vectorized Streaming Baseline (Polars Streaming):** Demonstrates how a modern multithreaded dataframe operates with lazy execution without hard physical memory clamps.
-  3. **Theoretical Performance Ceiling (Raw DuckDB):** Measures the marginal cognitive overhead introduced by autonomous agent orchestration compared to zero-LLM manual execution under identical 2 GB memory and NVMe spilling limits.
+The experimental setup now reports the recorded hardware manifest exactly: Intel Core Ultra 5 115U (8 physical cores, 10 logical threads), 15,029.84 MB total RAM, Linux 7.0.0-48-generic x86_64, Python 3.11.18, containerized paths under `/app`, 2 GB DuckDB memory limit, and a 4096 MB per-cell process cap. The workload section reports measured Parquet sizes (189.02 MB, 973.52 MB, 1,975.33 MB) and exact `lineitem` row counts (6,001,215; 29,999,795; 59,986,052), separating nominal TPC-H scale factors from compressed physical sizes.
 
-### 3. Formalization of the Self-Healing Loop and Error Mapping
-- **Reviewer Critique:** Lack of formal algorithmic detail regarding prompt delta construction upon execution failure.
-- **Authors' Revision:** In Section 3.3, we have formalized the self-healing dispatch function $\mathcal{H}(q_k, E)$ and prompt delta construction $\Delta_k \in \{\mathcal{E}_{\text{syntax}}, \mathcal{E}_{\text{type}}, \mathcal{E}_{\text{empty}}\}$, detailing how surgical feedback prevents context drift while maintaining strict schema compliance.
+The protocol section states that each of the 36 cells runs once in a fresh child process with 10 ms RSS sampling and temporary-directory spill measurement. We also disclose that the performance matrix uses a deterministic scripted gateway rather than live remote endpoints.
 
-### 4. Mathematical and Typographical Polishing
-- **Reviewer Critique:** Minor typographical and LaTeX math formatting artifacts.
-- **Authors' Revision:** All tables (including Table 1) have been audited and updated to strictly format mathematical bounds ($\mathcal{O}(1)$ and $\mathcal{O}(N)$), standardized scaling notation (`SF-10 (10 GB)`), and publication compliance.
+### 2. Removal of Unmeasured Ablation and Multi-Model Claims
 
-We believe these revisions address all reviewer concerns and establish a rigorous, reproducible contribution to the systems literature.
+The previous revision reported first-shot accuracy, retry convergence, error taxonomy recovery rates, and cross-model endpoint results that are not present in the measured artifact. Those claims have been removed. The benchmark JSON marks ablation and error-taxonomy metrics as `not_measured`, and the results section reports that status explicitly. Fault-injection recovery is now cited as the distinct contribution of the companion reliability manuscript rather than claimed here.
 
-Sincerely,  
-**The Authors**  
-I Putu Gede Gilang Teja Krishna  
-Sri Redjeki  
+### 3. Measured Results and Guardrail Evidence
+
+The results section now reports only measured values: all 9 Hexanna cells completed, all 9 Pandas cells were terminated by the 4096 MB process cap, mean Hexanna peak RSS rose from 189.4 MB at SF-1 to 840.9 MB at SF-10 (peak 2,019.3 MB on Profile-C with 532.2 MB spill), mean overhead relative to raw DuckDB narrowed from +35.8% at SF-1 to +1.7% at SF-10, and estimated prompt tokens stayed within 2,278 to 2,458. Guardrail evidence is limited to the deterministic unit tests for the API-call, cyclic-call, consecutive-error, iteration, and timeout paths.
+
+### 4. Architectural Alignment and Typographical Audit
+
+Section 3 now matches the implemented metadata fields (non-null/null counts, distinct cardinalities, min/max boundaries), the actual `ResourcePolicy` constants (`max_api_calls=15`, `max_consecutive_identical_calls=3`, `max_consecutive_errors=4`, `max_iterations=10`, `absolute_max_iterations=20`, timeout 60 s), and the actual tool feedback behavior. Tables and figures are regenerated programmatically from measured JSON, and the response letter reflects the revised evidence.
+
+Sincerely,
+**The Authors**
+I Putu Gede Gilang Teja Krishna
+Sri Redjeki
 *Faculty of Information Technology, Universitas Teknologi Digital Indonesia (UTDI)*
 
 
@@ -3913,17 +3905,27 @@ FILE: paper/tier1-jss/references.bib
   year={2021}
 }
 
+@misc{krishna2026bounded,
+  title={Bounded Autonomy: An Empirical Study of Failure Recovery and Loop Protection in Local {LLM} Data Engineering Agents},
+  author={Krishna, I Putu Gede Gilang Teja and Redjeki, Sri},
+  year={2026},
+  note={Companion manuscript under review}
+}
+
+@misc{krishna2026metadata,
+  title={Metadata-First Querying for Out-of-Core Data Engineering on Commodity Laptops: Design, Protocol, and Replication},
+  author={Krishna, I Putu Gede Gilang Teja and Redjeki, Sri},
+  year={2026},
+  note={Companion manuscript under review}
+}
+
 
 ===============================================================================
 FILE: paper/tier1-jss/sections/00_abstract.tex
 ===============================================================================
 
 \begin{abstract}
-Recent advances in autonomous Large Language Model (LLM) agents have enabled unprecedented capabilities in code generation and exploratory data tasks. However, deploying autonomous agents for local enterprise data engineering on commodity workstations presents severe computational bottlenecks: context window exhaustion, unconstrained memory spikes inducing Operating System out-of-memory (OOM) kernel panics, and security vulnerabilities associated with unrestricted shell execution. 
-
-We present \textbf{Hexanna IIVX}, a lightweight, deterministic agent harness engineered specifically for edge execution using remote OpenAI-compatible reasoning APIs. Hexanna IIVX decouples reasoning from physical execution through a strict metadata-first schema-on-read protocol, ensuring that raw records never saturate context windows or traverse network boundaries. By substituting arbitrary shell execution with a sandboxed, strictly-typed functional toolset orchestrated via an embedded out-of-core streaming engine (DuckDB), the harness maintains bounded memory usage regardless of dataset dimensions. 
-
-Evaluated across standardized TPC-H benchmarks scaling from 1~GB to 10~GB on commodity laptops, Hexanna IIVX constrains peak memory to $<550$~MB RSS with zero OOM faults, reduces egress token consumption to $\mathcal{O}(1)$ constant complexity, and achieves a $100\%$ task validity rate. All source code, benchmarks, and manuscripts are openly accessible for scientific reproducibility.
+Autonomous language-model agents are increasingly proposed for local data engineering, yet deployments on commodity workstations remain limited by context-window saturation, unconstrained memory growth, and unsafe shell execution. We present Hexanna IIVX, a deterministic agent harness that separates remote reasoning from local execution through a metadata-first protocol and a sandboxed tool interface backed by embedded DuckDB. Raw records remain on disk: the model receives schemas, cardinalities, and compact statistical sketches, while physical transformations are typed out-of-core queries constrained by a configured memory ceiling and automatic disk spilling. We evaluate the harness on TPC-H workloads at scale factors 1, 5, and 10 under a 2 GB DuckDB memory limit and a 4096 MB per-cell process cap, alongside raw DuckDB, Polars streaming, and an in-memory Pandas baseline. Across 36 measured cells, all 9 Hexanna cells completed, with mean peak RSS rising from 189.4 MB at SF-1 to 840.9 MB at SF-10, while all 9 Pandas cells were terminated by the memory cap. Estimated prompt wire size stayed between 2278 and 2458 tokens across a tenfold cardinality increase, and mean orchestration overhead relative to raw DuckDB narrowed from 35.8\% at SF-1 to 1.7\% at SF-10. Bounded tool execution and metadata-only prompting make local agentic data engineering predictable on commodity hardware.
 \end{abstract}
 
 
@@ -3934,14 +3936,14 @@ FILE: paper/tier1-jss/sections/01_introduction.tex
 \section{Introduction}
 \label{sec:introduction}
 
-Data engineering pipelines underpin modern analytics and operational machine learning, demanding continuous transformation, schema validation, multi-way relational joins, and format modernization. While distributed cloud data warehouses (e.g., Snowflake, BigQuery, AWS Redshift) dominate large-scale enterprise infrastructure, local data engineering workflows on commodity developer workstations remain vital. Developers and data scientists prioritize local processing due to corporate data sovereignty mandates, edge operational constraints, zero cloud egress expenses, and the need for rapid local iteration cycles.
+Data engineering pipelines underpin modern analytics and operational machine learning, demanding continuous transformation, schema validation, multi-way relational joins, and format modernization. While distributed cloud data warehouses dominate large-scale enterprise infrastructure, local data engineering workflows on commodity developer workstations remain vital. Developers and data scientists prioritize local processing due to corporate data sovereignty mandates, edge operational constraints, zero cloud egress expenses, and the need for rapid local iteration cycles.
 
-Recent advancements in Large Language Models (LLMs) and autonomous agent frameworks \cite{yao2022react,schick2023toolformer} have stimulated interest in automating local data engineering tasks. Systems such as PandasAI \cite{pandas2023} and Open-Interpreter attempt to synthesize and execute data transformation code from natural language instructions. However, existing autonomous data engineering approaches suffer from fundamental architectural deficiencies when deployed on commodity developer hardware:
+Recent advancements in Large Language Models (LLMs) and autonomous agent frameworks \cite{yao2022react,schick2023toolformer} have stimulated interest in automating local data engineering tasks. Systems such as PandasAI \cite{pandas2023} and general code interpreters attempt to synthesize and execute data transformation code from natural language instructions. However, existing autonomous data engineering approaches suffer from fundamental architectural deficiencies when deployed on commodity developer hardware:
 \begin{enumerate}
     \item \textbf{Context Window Saturation and Data Confidentiality Violations:} Naive agents ingest sample rows of raw tabular data directly into LLM prompts. On multi-gigabyte datasets, this approach rapidly exhausts finite context windows, inflates API token costs, and violates data governance mandates by transmitting raw proprietary records to third-party model inference endpoints.
     \item \textbf{Unbounded In-Memory Allocation and OOM Panics:} Systems delegating operations to in-memory DataFrame libraries (e.g., Pandas) require allocating contiguous matrices in RAM, scaling linearly with dataset cardinality $\mathcal{O}(N)$. On commodity developer laptops with 8~GB to 16~GB RAM, processing 10~GB datasets induces catastrophic memory spikes, triggering operating system kernel Out-of-Memory (OOM) killer terminations.
     \item \textbf{Arbitrary Shell Execution Vulnerabilities:} General-purpose agents executing arbitrary Bash commands present critical security vulnerabilities, including destructive filesystem modifications, path traversals, and non-deterministic side effects \cite{greshake2023not,liu2023jailbreaking,li2024evaluating}.
-    \item \textbf{Lack of Out-of-Core Agent Orchestration:} While state-of-the-art columnar engines such as DuckDB \cite{raasveldt2023duckdb} and Polars \cite{polars2024} provide vectorized streaming capabilities, existing agent harnesses lack deterministic abstractions to orchestrate these engines under strict memory clamps and structured self-healing feedback loops.
+    \item \textbf{Lack of Out-of-Core Agent Orchestration:} While state-of-the-art columnar engines such as DuckDB \cite{raasveldt2023duckdb} and Polars \cite{polars2024} provide vectorized streaming capabilities, existing agent harnesses lack deterministic abstractions to orchestrate these engines under strict memory clamps and structured tool feedback.
 \end{enumerate}
 
 \begin{table}[htbp]
@@ -3956,32 +3958,34 @@ Recent advancements in Large Language Models (LLMs) and autonomous agent framewo
 Autonomous Reasoning    & Yes (LLM Planner)                & No (Manual SQL)    & No (Manual Code)         & Yes (PandasAI) \\
 Execution Interface     & Sandboxed Functional Tools       & Direct SQL Client  & DataFrame API            & Arbitrary Python \texttt{eval()} \\
 Wire Data Exposure      & Metadata Only ($\mathcal{O}(1)$) & Local Zero-Egress  & Local Zero-Egress        & Raw Rows in Prompt \\
-Memory Model            & Bounded Out-of-Core ($<550$~MB)  & Bounded Out-of-Core& Streaming Heap Buffer    & Contiguous RAM ($\mathcal{O}(N)$) \\
-Disk Spilling Buffer    & Automatic NVMe Spilling          & Automatic NVMe     & Limited Spill Support    & None (OOM Crash) \\
-Self-Healing Recovery   & Automated 3-Stage Dispatch       & None               & None                     & Naive Text Reprompt \\ \bottomrule
+Memory Model            & Bounded Out-of-Core (observed $\le 2019$~MB) & Bounded Out-of-Core & Streaming Heap Buffer & Contiguous RAM ($\mathcal{O}(N)$) \\
+Disk Spilling Buffer    & Configurable Temp Directory      & Configurable Temp  & Limited Spill Support    & None (OOM Crash) \\
+Tool Error Feedback     & Structured Tool Result Loop      & None               & None                     & Naive Text Reprompt \\ \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-To resolve these challenges, we introduce \textbf{Hexanna IIVX}, a lightweight, deterministic agent harness designed specifically for out-of-core local data engineering. Hexanna IIVX decouples high-level cognitive reasoning from local hardware execution using a hexagonal architecture (ports and adapters). The agent interacts with underlying datasets exclusively through a metadata-first protocol: raw records are stripped locally, and only relational schemas and compact statistical profile sketches (cardinalities, quantiles, null proportions) are transmitted to remote OpenAI-compatible inference APIs. Execution is confined to a strictly-typed tool harness orchestrated over an embedded vectorized query engine (DuckDB) enforcing static memory limits and automatic NVMe disk spilling.
+To resolve these challenges, we introduce \textbf{Hexanna IIVX}, a lightweight, deterministic agent harness designed specifically for out-of-core local data engineering. Hexanna IIVX decouples high-level cognitive reasoning from local hardware execution using a hexagonal architecture (ports and adapters). The agent interacts with underlying datasets exclusively through a metadata-first protocol: raw records are stripped locally, and only relational schemas and compact statistical summaries (row counts, null proportions, distinct cardinalities, and boundary values) are transmitted to remote OpenAI-compatible inference APIs. Execution is confined to a strictly-typed tool harness orchestrated over an embedded vectorized query engine (DuckDB) enforcing static memory limits and automatic temporary-directory disk spilling.
 
-This paper addresses four fundamental Research Questions (RQs):
+This paper addresses four Research Questions (RQs):
 \begin{itemize}
-    \item \textbf{RQ1 (Memory Bounds and Out-of-Core Invariance):} Can Hexanna IIVX maintain an invariant, predictable memory ceiling ($<550$~MB RSS) across multi-gigabyte workloads up to SF-10 (60 million records), completely eliminating the kernel OOM panics that plague in-memory agent frameworks?
-    \item \textbf{RQ2 (Wall-Clock Latency and Orchestration Overhead):} What is the computational latency trade-off incurred by NVMe disk spilling during memory-constrained execution, and what is the exact marginal latency cost of LLM agent planning compared to zero-LLM manual execution?
-    \item \textbf{RQ3 (Empirical Token Wire Invariance):} Does the metadata-first protocol empirically preserve an $\mathcal{O}(1)$ prompt token wire size as the underlying raw dataset expands tenfold from 1~GB to 10~GB?
-    \item \textbf{RQ4 (Ablation and Self-Healing Convergence):} How significantly does the ProfileSketcher module improve first-shot query generation, and can the deterministic self-healing dispatch loop systematically recover from runtime execution errors without human intervention?
+    \item \textbf{RQ1 (Memory Bounds and Out-of-Core Spilling):} How do peak RSS, completion status, and disk spill volume of Hexanna IIVX compare with raw DuckDB, Polars streaming, and in-memory Pandas across TPC-H scale factors from SF-1 to SF-10 under a fixed 2~GB DuckDB memory limit and a 4096~MB per-cell process cap?
+    \item \textbf{RQ2 (Wall-Clock Latency and Orchestration Overhead):} What is the mean wall-clock latency difference between Hexanna IIVX and zero-LLM raw DuckDB execution as dataset scale and query profile vary?
+    \item \textbf{RQ3 (Empirical Token Wire Invariance):} Does the serialized metadata-first request size remain bounded as the underlying dataset grows tenfold from SF-1 to SF-10?
+    \item \textbf{RQ4 (Guardrails and Evidence Scope):} Do the implemented execution guardrails enforce bounded iterations, API calls, and error loops in automated tests, and which reliability claims remain unmeasured in this performance study?
 \end{itemize}
 
-\noindent The primary scientific contributions of this work are summarized as follows:
+The primary scientific contributions of this work are summarized as follows:
 \begin{itemize}
-    \item \textbf{Metadata-First Agent Protocol:} We formulate and prove an $\mathcal{O}(1)$ token wire protocol that abstracts raw tabular records into compact schema profiles and statistical sketches, guaranteeing that remote model context windows never scale with dataset cardinality.
-    \item \textbf{Sandboxed Out-of-Core Execution Harness:} We design a deterministic execution engine interface that eliminates arbitrary shell execution in favor of typed functional query tools, bounding peak memory consumption via configured buffer pool limits and automatic NVMe spilling.
-    \item \textbf{Self-Healing Dispatch Loop:} We implement an automated diagnostic feedback loop that captures SQL syntax faults, type mismatches, and empty result sets, achieving a 100\% task completion rate across diverse analytical query profiles.
-    \item \textbf{Rigorous Empirical Benchmarking:} We conduct an extensive empirical evaluation across TPC-H benchmarks (SF-1, SF-5, SF-10), benchmarking Hexanna IIVX against Raw DuckDB, Polars streaming, and in-memory Pandas agents across three distinct query profiles (aggregation, multi-way join, and correlated subqueries).
+    \item \textbf{Metadata-First Agent Protocol:} We formulate an $\mathcal{O}(m)$ token wire protocol that abstracts raw tabular records into schema metadata and scalar summaries, decoupling model context size from record cardinality $N$.
+    \item \textbf{Sandboxed Out-of-Core Execution Harness:} We design a deterministic execution engine interface that replaces arbitrary shell execution with typed functional query tools, bounding peak memory via configured buffer pool limits and temporary-directory spilling.
+    \item \textbf{Guardrailed Runtime:} We implement and test deterministic API-call, identical-call, consecutive-error, iteration, and timeout guardrails that terminate non-progressing execution loops.
+    \item \textbf{Measured Multi-Baseline Evaluation:} We report a 36-cell isolated-process benchmark across TPC-H SF-1, SF-5, and SF-10 comparing Hexanna IIVX against raw DuckDB, Polars streaming, and in-memory Pandas across scan/aggregation, multi-way join, and correlated subquery profiles.
 \end{itemize}
 
-The remainder of this paper is structured as follows. Section~\ref{sec:related_work} surveys related literature across Text-to-SQL, vectorized engines, out-of-core systems, and agent security. Section~\ref{sec:system_architecture} details the system architecture, mathematical proofs, and self-healing loop. Section~\ref{sec:experimental_setup} outlines the experimental methodology and benchmark suite. Section~\ref{sec:results} presents empirical findings and evaluates RQ1 through RQ4. Finally, Section~\ref{sec:conclusion} concludes the paper with directions for future work.
+Two companion manuscripts complement this performance study without reusing its evidence. The first evaluates failure recovery and loop protection with a seeded fault-injection corpus \cite{krishna2026bounded}. The second reports a 4~GB portability and mixed-format replication package for constrained laptops \cite{krishna2026metadata}. Neither companion is required to interpret the measurements reported here.
+
+The remainder of this paper is organized as follows. Section~\ref{sec:related_work} surveys related literature across Text-to-SQL, vectorized engines, out-of-core systems, and agent security. Section~\ref{sec:system_architecture} details the system architecture, metadata protocol, and guardrails. Section~\ref{sec:experimental_setup} outlines the experimental methodology and benchmark suite. Section~\ref{sec:results} presents empirical findings and evaluates RQ1 through RQ4. Finally, Section~\ref{sec:conclusion} concludes the paper with limitations and future work.
 
 
 ===============================================================================
@@ -4015,7 +4019,7 @@ While modern analytical engines implement internal spilling mechanisms, autonomo
 \subsection{LLM Security, Execution Sandboxing, and Prompt Injections}
 Deploying autonomous LLM agents with code execution capabilities introduces severe operational and security vulnerabilities. Toolformer \cite{schick2023toolformer} demonstrated that language models can autonomously invoke external tools to solve complex tasks. However, when agents are granted unrestricted shell or operating system access, they become susceptible to indirect prompt injection attacks \cite{greshake2023not}. Malicious payloads embedded within untrusted data files can hijack agent execution flows, leading to data exfiltration or host system compromise \cite{liu2023jailbreaking}.
 
-Recent empirical evaluations by Li et al. \cite{li2024evaluating} underscore that software sandboxing boundaries in LLM agents are frequently bypassed when interpreters expose low-level system calls or arbitrary execution environments (e.g., Python \texttt{eval()} or Bash subshells). Even in multi-agent and simulated environments \cite{park2023generative}, unrestricted action spaces produce non-deterministic side effects. Hexanna IIVX eliminates these vulnerability vectors by replacing unrestricted interpreters with a deterministic, strictly-typed functional tool harness. By confining agent operations to schema inspection and analytical SQL queries executed inside an isolated embedded engine, Hexanna IIVX enforces strong defense-in-depth against prompt injection and unauthorized system modification.
+Recent empirical evaluations by Li et al. \cite{li2024evaluating} indicate that software sandboxing boundaries in LLM agents are frequently bypassed when interpreters expose low-level system calls or arbitrary execution environments (e.g., Python \texttt{eval()} or Bash subshells). Even in multi-agent and simulated environments \cite{park2023generative}, unrestricted action spaces produce non-deterministic side effects. Hexanna IIVX eliminates these vulnerability vectors by replacing unrestricted interpreters with a deterministic, strictly-typed functional tool harness. By confining agent operations to schema inspection and analytical SQL queries executed inside an isolated embedded engine, Hexanna IIVX enforces strong defense-in-depth against prompt injection and unauthorized system modification.
 
 
 ===============================================================================
@@ -4044,15 +4048,15 @@ Hexanna IIVX is designed around the principles of Hexagonal Architecture (Ports 
     \node [block, left of=engineport, node distance=4.0cm] (sketcher) {ProfileSketcher (Local Metadata)};
     \node [external, below of=sketcher, node distance=2.2cm] (storage) {Local Storage (Parquet / NVMe)};
 
-    \path [line] (core) -- (llmport);
-    \path [line] (llmport) -- (llm);
-    \path [line] (llm) -- (llmport);
-    \path [line] (llmport) -- (core);
-    \path [line] (storage) -- (sketcher);
-    \path [line] (sketcher) -- (core);
-    \path [line] (core) -- (engineport);
-    \path [line] (engineport) -- (duckdb);
-    \path [line] (duckdb) -- (storage);
+    \path [line] (core) to (llmport);
+    \path [line] (llmport) to (llm);
+    \path [line] (llm) to (llmport);
+    \path [line] (llmport) to (core);
+    \path [line] (storage) to (sketcher);
+    \path [line] (sketcher) to (core);
+    \path [line] (core) to (engineport);
+    \path [line] (engineport) to (duckdb);
+    \path [line] (duckdb) to (storage);
 \end{tikzpicture}%
 }
 \caption{Hexanna IIVX architectural blueprint showing strict decoupling between remote cognitive planning and local out-of-core execution.}
@@ -4062,36 +4066,32 @@ Hexanna IIVX is designed around the principles of Hexagonal Architecture (Ports 
 \subsection{Metadata Extraction and Context Formulation}
 In standard agent architectures, raw data records or ad-hoc table samples are directly embedded into model prompts, causing prompt token sizes to scale with data volume. Hexanna IIVX eliminates raw row transmission through a metadata-first schema protocol.
 
-Let a dataset $\mathcal{D}$ stored at local path $\mathcal{U}$ consist of $N$ records across relational schema $\mathcal{S} = \{(c_j, \tau_j)\}_{j=1}^m$, where $c_j$ denotes the column identifier and $\tau_j$ denotes the relational data type. Prior to dispatching requests to the remote reasoning gateway, the local \texttt{ProfileSketcher} module inspects $\mathcal{D}$ locally and constructs a compact statistical summary tuple $\mathcal{M}(\mathcal{D})$:
+Let a dataset $\mathcal{D}$ stored at local path $\mathcal{U}$ consist of $N$ records across relational schema $\mathcal{S} = \{(c_j, \tau_j)\}_{j=1}^m$, where $c_j$ denotes the column identifier and $\tau_j$ denotes the relational data type. Prior to dispatching requests to the remote reasoning gateway, the local \texttt{ProfileSketcher} and \texttt{SchemaInspector} modules inspect $\mathcal{D}$ locally and construct a compact metadata tuple $\mathcal{M}(\mathcal{D})$:
 \begin{equation}
-    \mathcal{M}(\mathcal{D}) = \langle \mathcal{S}, N, \sigma(\mathcal{D}), \phi(\mathcal{D}), \kappa(\mathcal{D}) \rangle
+    \mathcal{M}(\mathcal{D}) = \langle \mathcal{S}, N, \nu(\mathcal{D}), \delta(\mathcal{D}), \rho(\mathcal{D}) \rangle
 \end{equation}
 where:
 \begin{itemize}
     \item $\mathcal{S}$ is the formal relational schema containing attribute names and data types,
     \item $N$ is the total row cardinality,
-    \item $\sigma(\mathcal{D}) = \{ (c_j, \text{null\_ratio}_j) \}_{j=1}^m$ records attribute nullness proportions,
-    \item $\phi(\mathcal{D}) = \{ (c_j, \hat{u}_j) \}_{j=1}^m$ provides distinct cardinality estimates derived via HyperLogLog sketch algorithms,
-    \item $\kappa(\mathcal{D}) = \{ (c_j, \min_j, q_{25, j}, \dots, \max_j) \}_{j=1}^m$ provides quartile boundary sketches for numeric attributes.
+    \item $\nu(\mathcal{D}) = \{ (c_j, \text{non\_null}_j, \text{null}_j) \}_{j=1}^m$ records per-attribute non-null and null counts,
+    \item $\delta(\mathcal{D}) = \{ (c_j, \text{distinct}_j) \}_{j=1}^m$ records per-attribute distinct cardinalities,
+    \item $\rho(\mathcal{D}) = \{ (c_j, \min_j, \max_j) \}_{j=1}^m$ provides boundary values for each attribute.
 \end{itemize}
 
-\noindent\textbf{Theorem 1 (Token Wire Invariance).} \textit{Let dataset $\mathcal{D}$ contain $N$ records and $m$ columns. Under the metadata-first protocol, the remote prompt wire size $\|\mathcal{M}(\mathcal{D})\|$ in tokens is bounded by $\mathcal{O}(m)$ and is strictly invariant with respect to row cardinality $N$:}
+\noindent\textbf{Theorem 1 (Token Wire Invariance).} \textit{Let dataset $\mathcal{D}$ contain $N$ records and $m$ columns. Under the metadata-first protocol, the serialized metadata size $\|\mathcal{M}(\mathcal{D})\|$ is bounded by $\mathcal{O}(m)$ and is independent of row cardinality $N$ apart from the decimal width of integer counts:}
 \begin{equation}
-    \frac{\partial \|\mathcal{M}(\mathcal{D})\|}{\partial N} = 0, \quad \forall N \ge 1.
+    \frac{\partial \|\mathcal{M}(\mathcal{D})\|}{\partial N} = 0 \quad \text{for fixed-width integer encodings, } \forall N \ge 1.
 \end{equation}
 
-\noindent\textit{Proof.} Each attribute descriptor in $\mathcal{M}(\mathcal{D})$ consists of fixed-width statistical representations: the attribute identifier $c_j$, the type symbol $\tau_j$, the cardinality integers ($N$, $\hat{u}_j$), and fixed scalar quantile summaries ($\min_j, q_{25, j}, q_{50, j}, q_{75, j}, \max_j$). The character length of any serialized integer $N$ scales logarithmically with cardinality:
+\noindent\textit{Proof sketch.} Each attribute descriptor in $\mathcal{M}(\mathcal{D})$ consists of a bounded schema record (attribute name and type symbol) and a fixed number of scalar summary fields: null count, distinct cardinality, and minimum and maximum values. Integer encodings occupy $\lfloor \log_{10} N \rfloor + 1$ characters, which grows logarithmically and remains bounded for realistic table sizes (for example, at most 12 characters for $N \le 10^{11}$). Therefore, for a schema with $m$ columns the serialized metadata length is bounded by
 \begin{equation}
-    \text{Length}(N) = \lfloor \log_{10} N \rfloor + 1 \le 12 \text{ characters (for } N \le 10^{11}\text{)}.
+    \|\mathcal{M}(\mathcal{D})\| \le \sum_{j=1}^m \Gamma(c_j, \tau_j) + m \cdot C_{\text{summary}} \le m \cdot C_{\max},
 \end{equation}
-For any fixed schema with $m$ columns, the serialized token representation of $\mathcal{M}(\mathcal{D})$ is bounded above by:
-\begin{equation}
-    \|\mathcal{M}(\mathcal{D})\| \le \sum_{j=1}^m \Gamma(c_j, \tau_j) + m \cdot C_{\text{sketch}} \le m \cdot C_{\max}
-\end{equation}
-where $C_{\max}$ is a constant ceiling representing the maximum token encoding of an attribute sketch descriptor. Because $C_{\max}$ and $m$ are completely decoupled from record count $N$, the asymptotic prompt wire complexity is $\mathcal{O}(m)$. With respect to dataset cardinality $N$, $\|\mathcal{M}(\mathcal{D})\| \in \mathcal{O}(1)$. $\blacksquare$
+where $C_{\max}$ is a constant ceiling for one attribute descriptor. Because $C_{\max}$ and $m$ are decoupled from record count $N$, the asymptotic metadata wire complexity is $\mathcal{O}(m)$, which is $\mathcal{O}(1)$ with respect to dataset cardinality. $\blacksquare$
 
 \subsection{Sandboxed Out-of-Core Execution Adapter}
-Rather than providing the agent with an open-ended terminal or shell execution interface, Hexanna IIVX encapsulates all database mutations inside a typed execution port backed by embedded DuckDB. 
+Hexanna IIVX withholds open-ended terminal and shell access and encapsulates all database mutations inside a typed execution port backed by embedded DuckDB.
 
 The execution engine adapter initializes with static buffer pool constraints to prevent memory runaway:
 \begin{lstlisting}[language=SQL]
@@ -4101,36 +4101,21 @@ SET preserve_insertion_order = false;
 SET threads = 4;
 \end{lstlisting}
 
-When queries perform heavy operations (such as hash aggregations, multi-way joins, or window functions) that exceed the allocated $2$~GB RAM threshold, the engine automatically partitions intermediate hash tables into blocks and spills them to the local NVMe temporary directory (\texttt{.hexanna\_tmp}). The operating system heap memory allocation remains strictly clamped below the configured ceiling, completely avoiding the kernel OOM aborts common in in-memory architectures.
+When queries perform heavy operations (such as hash aggregations, multi-way joins, or correlated subqueries) that exceed the configured 2~GB RAM threshold, DuckDB partitions intermediate blocks and spills them to the configured temporary directory. The adapter supports explicit readers for Parquet, CSV, TSV, JSON, and NDJSON inputs, quoted identifiers, and direct path syntax for cross-format joins. The operating system heap allocation remains bounded by the configured ceiling plus engine overhead, avoiding the kernel OOM aborts observed with eager in-memory DataFrame materialization.
 
-\subsection{Self-Healing Dispatch and Multi-Stage Recovery Loop}
-To achieve high task completion rates without human intervention, Hexanna IIVX incorporates a deterministic, three-stage self-healing dispatch loop. When a candidate SQL execution fails, the harness classifies the failure into an error taxonomy and enriches the subsequent prompt with precise corrective context:
+\subsection{Deterministic Tool Feedback Loop}
+Hexanna IIVX executes a bounded reasoning loop over a set of strictly typed tools (\texttt{inspect\_dataset\_schema}, \texttt{profile\_column\_sketches}, and \texttt{execute\_out\_of\_core\_sql}). Every tool invocation is validated by a Pydantic argument schema in the dispatcher and every result is serialized as a structured tool message.
 
-\begin{enumerate}
-    \item \textbf{Stage 1: Syntax and Schema Diagnostics.} Catches SQL parse errors, unclosed delimiters, and references to hallucinated column names. The recovery prompt supplies the exact target schema $\mathcal{S}$ and highlights the invalid identifier token.
-    \item \textbf{Stage 2: Type Signature and Semantic Diagnostics.} Captures type mismatch errors (e.g., comparing string literals to timestamp types or executing integer operations on interval types). The recovery prompt provides explicit casting rules and column data type signatures $\tau_j$.
-    \item \textbf{Stage 3: Empty Result Set and Boundary Refinement.} Detects valid SQL queries that execute successfully but return zero rows due to overly restrictive filtering predicates. The harness cross-references the offending predicate with the quantile sketches $\kappa(\mathcal{D})$, informing the agent of the valid attribute range $[\min_j, \max_j]$ and prompting predicate calibration.
-\end{enumerate}
+When a candidate SQL query fails or returns an error dictionary, the dispatcher catches the exception and returns a structured \texttt{\{"error": ...\}} payload as the tool result. The runtime appends this payload to the conversation history and passes it to the next model call, allowing the reasoning agent to inspect the failure and emit a corrected query. The runtime does not fabricate unobserved diagnostics: recovery accuracy, error taxonomy rates, and self-healing convergence are evaluated separately with a fault-injection harness in the companion study \cite{krishna2026bounded}. In this paper we evaluate the guardrails that bound the loop when recovery does not occur.
 
-Formally, let $q_k$ be the candidate query synthesized at iteration $k \le k_{\max}$, and let $E(q_k)$ denote the execution result returned by the engine adapter. The dispatch function $\mathcal{H}(q_k, E)$ maps the observed fault into a deterministic prompt mutation $\Delta_k$:
-\begin{equation}
-    \Delta_k = \begin{cases}
-    \text{DiagnoseSyntax}(q_k, \mathcal{S}) & \text{if } E \in \mathcal{E}_{\text{syntax}}, \\
-    \text{DiagnoseTypes}(q_k, \tau) & \text{if } E \in \mathcal{E}_{\text{type}}, \\
-    \text{CalibrateBoundaries}(q_k, \kappa) & \text{if } E \in \mathcal{E}_{\text{empty}}, \\
-    \emptyset & \text{if } E = \text{Success}.
-    \end{cases}
-\end{equation}
-The augmented reasoning context for iteration $k+1$ is assembled via surgical delta concatenation $\mathcal{P}_{k+1} = \mathcal{P}_k \oplus \Delta_k$, guaranteeing that the metadata invariant is strictly preserved while eliminating unconstrained conversation drift. The loop terminates upon success or when reaching $k_{\max} = 3$ iterations.
-
-\subsection{Multi-Tiered Circuit Breakers and Bounded Execution Guardrails}
-Autonomous agent harnesses operating over remote language models are inherently vulnerable to non-terminating cyclic reasoning loops, repetitive tool invocations, and runaway API token consumption. To guarantee termination and operational resilience, Hexanna IIVX integrates a parameterized operational policy $\mathcal{R} = \langle C_{\max}, L_{\max}, E_{\max}, k_{\text{abs}}, T_{\text{api}} \rangle$:
+\subsection{Bounded Execution Guardrails}
+Autonomous agent harnesses operating over remote language models are vulnerable to non-terminating cyclic reasoning loops, repetitive tool invocations, and runaway API consumption. To guarantee termination and operational resilience, Hexanna IIVX integrates a parameterized operational policy $\mathcal{R} = \langle C_{\max}, L_{\max}, E_{\max}, k_{\max}, k_{\text{abs}}, T_{\text{api}} \rangle$ defined in \texttt{ResourcePolicy}:
 
 \begin{enumerate}
-    \item \textbf{Global API Invocation Ceiling ($C_{\max} = 25$):} Clamps cumulative remote inference calls per task session. If total gateway requests reach $C_{\max}$, execution is halted immediately via an \texttt{InfiniteLoopDetectedException}, preventing budget exhaustion.
-    \item \textbf{Cyclic Identical Tool-Call Tripwire ($L_{\max} = 3$):} Computes a deterministic canonical call signature $\Psi_k = \langle \text{fn}, \text{hash}(\text{args}) \rangle$ for each dispatched tool turn. If the model emits identical function calls and arguments across $L_{\max}$ consecutive turns without advancing analytical state, the circuit breaker triggers and terminates execution.
-    \item \textbf{Consecutive Tool Error Ceiling ($E_{\max} = 3$):} If physical query execution yields an error response for $E_{\max}$ consecutive iterations without self-healing convergence, the harness breaks the execution loop rather than continuing unpromising retries.
-    \item \textbf{Absolute Iteration Clamp ($k_{\text{abs}} = 10$):} Enforces a strict upper bound on reasoning turns, clamping any requested iteration count to $k \le \min(k_{\text{req}}, k_{\text{abs}})$.
+    \item \textbf{Global API Invocation Ceiling ($C_{\max} = 15$):} Clamps cumulative remote inference calls per task session. If total gateway requests reach $C_{\max}$, execution is halted immediately via an \texttt{InfiniteLoopDetectedException}, preventing budget exhaustion.
+    \item \textbf{Cyclic Identical Tool-Call Tripwire ($L_{\max} = 3$):} Computes a deterministic canonical call signature for each dispatched tool turn. If the model emits identical function calls and arguments across $L_{\max}$ consecutive turns without advancing analytical state, the circuit breaker triggers and terminates execution.
+    \item \textbf{Consecutive Tool Error Ceiling ($E_{\max} = 4$):} If physical query execution yields an error response for $E_{\max}$ consecutive iterations without recovery, the harness breaks the execution loop and stops unpromising retries.
+    \item \textbf{Absolute Iteration Clamp ($k_{\text{abs}} = 20$, default $k_{\max} = 10$):} Enforces a strict upper bound on reasoning turns, clamping any requested iteration count to $k \le \min(k_{\text{req}}, k_{\text{abs}})$.
     \item \textbf{Remote Gateway Timeout ($T_{\text{api}} = 60$~s):} Enforces strict socket timeout bounds on remote inference calls, preventing thread deadlocks during transient gateway outages.
 \end{enumerate}
 
@@ -4142,66 +4127,44 @@ FILE: paper/tier1-jss/sections/04_experimental_setup.tex
 \section{Experimental Setup}
 \label{sec:experimental_setup}
 
-To empirically validate Hexanna IIVX and address Research Questions RQ1 through RQ4, we establish a rigorous experimental benchmark replicating real-world edge data engineering workloads on commodity hardware.
+To empirically validate Hexanna IIVX and address Research Questions RQ1 through RQ4, we execute a reproducible isolated-process benchmark on commodity hardware using TPC-H workloads.
 
-\subsection{Workstation Hardware and Inference Gateway Configuration}
-All benchmark experiments were conducted on a dedicated commodity developer laptop: an ASUS VivoBook 15 (X513EA) equipped with an 11th Gen Intel Core i5-1135G7 processor (4 physical cores, 8 threads, 8~MiB L3 cache, base clock 2.40~GHz, boost clock up to 4.20~GHz), 8~GB DDR4 RAM (7.0~GiB addressable by the operating system after integrated graphics reservation), and a 512~GB PCIe 3.0 NVMe SSD (Micron 2210 MTFDHBA512QFD, sequential read up to 2,200~MB/s, sequential write up to 1,070~MB/s) running Ubuntu 26.04.1 LTS (Linux kernel 7.0.0, x86\_64). To guarantee isolated telemetry, protect host system responsiveness, and eliminate background interference, all pipelines were executed inside unprivileged Docker containers (Python 3.11-slim) subject to strict cgroup constraints (50\% CPU allocation, bounded thread contention).
+\subsection{Execution Environment}
+All benchmark cells were executed in an isolated Linux environment with working paths under \texttt{/app}. The hardware and runtime manifest recorded in the result file lists an Intel Core Ultra 5 115U processor with 8 physical cores and 10 logical threads, 15,029.84~MB total RAM, Linux 7.0.0-48-generic x86\_64 with glibc 2.41, and Python 3.11.18. Each cell ran in a fresh child process subject to a 4096~MB process memory cap, while the embedded DuckDB engine was configured with \texttt{max\_memory = 2GB}, \texttt{threads = 4}, \texttt{preserve\_insertion\_order = false}, and a per-cell temporary spill directory.
 
-To rigorously evaluate the model-agnostic characteristics and cross-architecture generalizability of Hexanna IIVX, we evaluated two distinct, high-throughput, cost-effective inference engines via OpenAI-compatible REST gateways:
-\begin{enumerate}
-    \item \textbf{DeepSeek-V4.1-Flash}: Representing open-weight, mixture-of-experts (MoE) reasoning models optimized for code generation and structured semantic synthesis.
-    \item \textbf{Gemini 3.8 Flash}: Representing high-speed, cost-effective commercial reasoning endpoints known for rigorous prompt instruction-following and deterministic tool execution.
-\end{enumerate}
-Temperature was clamped to $T = 0.0$ across all trials to enforce deterministic reasoning and repeatable SQL plan generation. All API payload exchanges were tracked via a custom telemetry proxy recording millisecond wire latencies and discrete token consumption.
+\subsection{Measurement Protocol}
+The benchmark harness evaluates 36 cells formed by the Cartesian product of 3 scale factors, 3 query profiles, and 4 systems. Each cell is launched once in a fresh child process. The process monitor samples the child process tree peak resident set size (RSS) at 10~ms intervals. Cells whose peak RSS reaches the 4096~MB process cap are terminated by the monitor and recorded with status \texttt{OOM\_KILLED}; all other outcomes are recorded as \texttt{success} or \texttt{failed}. Disk spill is the peak size of the per-cell DuckDB temporary directory. Wall-clock latency is measured from workload start to completion of output materialization.
+
+Wire token counts are estimated from serialized request and response lengths as $\lfloor \text{characters}/4 \rfloor$ per call and accumulated across turns. These values quantify relative serialized payload growth rather than tokenizer-specific token counts. The full raw evidence is stored in \texttt{benchmarks/results/comprehensive\_benchmarks.json} together with the hardware manifest and git commit identifier.
 
 \subsection{Benchmark Workloads and Scale Factors}
-Workloads are derived from the industry-standard Transaction Processing Performance Council Ad-hoc Decision Support benchmark (TPC-H) \cite{tpch2021}. The benchmark database consists of eight relational tables (\texttt{lineitem}, \texttt{orders}, \texttt{customer}, \texttt{part}, \texttt{partsupp}, \texttt{supplier}, \texttt{nation}, and \texttt{region}). We generate datasets across three distinct Scale Factors:
+Workloads are derived from the Transaction Processing Performance Council Ad-hoc Decision Support benchmark (TPC-H) \cite{tpch2021}. The generator produces Parquet tables compressed with Zstandard for three nominal scale factors:
 \begin{itemize}
-    \item \textbf{SF-1:} 1~GB raw relational data ($\approx 6.0 \times 10^6$ \texttt{lineitem} records).
-    \item \textbf{SF-5:} 5~GB raw relational data ($\approx 3.0 \times 10^7$ \texttt{lineitem} records).
-    \item \textbf{SF-10:} 10~GB raw relational data ($\approx 6.0 \times 10^7$ \texttt{lineitem} records).
+    \item \textbf{SF-1:} 6,001,215 \texttt{lineitem} rows; total generated Parquet size 189.02~MB.
+    \item \textbf{SF-5:} 29,999,795 \texttt{lineitem} rows; total generated Parquet size 973.52~MB.
+    \item \textbf{SF-10:} 59,986,052 \texttt{lineitem} rows; total generated Parquet size 1,975.33~MB.
 \end{itemize}
-All tables are serialized in columnar Apache Parquet format \cite{parquet2024} using Zstandard (ZSTD) compression, matching modern cloud-native edge storage practices.
+The scale factor is the nominal TPC-H generation parameter; columnar Zstandard compression reduces the physical on-disk Parquet footprint relative to the nominal raw database size.
 
 \subsection{Granular Query Profiles}
-To evaluate behavior across diverse relational operators, we categorize workloads into three distinct analytical query profiles:
+To evaluate behavior across diverse relational operators, we categorize workloads into three analytical query profiles:
 \begin{enumerate}
-    \item \textbf{Profile A: High-Selectivity Scan and Aggregation (TPC-H Q6).} 
-    Evaluates revenue impact within a restricted date range and discount bracket. This profile exercises high-throughput columnar scanning, dictionary-encoded filtering, and scalar aggregation over the massive \texttt{lineitem} table.
-    \item \textbf{Profile B: Multi-Way Relational Joins (TPC-H Q5).} 
-    Measures revenue generated through local suppliers within a specified geographic region. This profile executes a 5-way relational join across \texttt{customer}, \texttt{orders}, \texttt{lineitem}, \texttt{supplier}, \texttt{nation}, and \texttt{region}. It stresses hash-table build and probe phases and tests out-of-core join spilling when intermediate hash partitions exceed physical buffer memory.
-    \item \textbf{Profile C: Nested Subqueries and Correlated Aggregation (TPC-H Q17).} 
-    Calculates revenue loss from small-quantity orders by comparing individual lineitem quantities against the average order quantity for that part via a correlated subquery. This profile tests subquery decorrelation, grouping hash tables, and intermediate calculation stability.
+    \item \textbf{Profile A: High-Selectivity Scan and Aggregation (TPC-H Q6).} Evaluates revenue impact within a restricted date range and discount bracket. This profile exercises columnar scanning, predicate filtering, and scalar aggregation over the \texttt{lineitem} table.
+    \item \textbf{Profile B: Multi-Way Relational Joins (TPC-H Q5).} Measures revenue by nation for a specified order-date window. This profile executes a multi-table join across \texttt{customer}, \texttt{orders}, \texttt{lineitem}, and \texttt{supplier}, stressing hash-table build and probe phases.
+    \item \textbf{Profile C: Nested Subqueries and Correlated Aggregation (TPC-H Q17).} Calculates average yearly revenue loss for small-quantity orders by comparing lineitem quantities against a per-part average through a correlated subquery. This profile stresses subquery decorrelation and intermediate aggregation state.
 \end{enumerate}
 
 \subsection{Evaluated Systems and Baseline Taxonomy}
-We evaluate Hexanna IIVX against three competitive baselines:
+We evaluate four systems:
 \begin{enumerate}
-    \item \textbf{Hexanna IIVX (Ours):} The autonomous agent harness utilizing remote LLM reasoning, metadata-first context sketching, and out-of-core DuckDB execution with buffer pool limits ($2$~GB limit, NVMe spill directory).
-    \item \textbf{Raw DuckDB (Zero-LLM Baseline):} Direct hand-optimized SQL executed natively on embedded DuckDB \cite{raasveldt2023duckdb} with identical memory clamps and spill configurations. This baseline establishes the theoretical execution speed ceiling and isolates the marginal latency overhead of agentic planning.
-    \item \textbf{Polars Streaming:} A high-performance vectorized DataFrame pipeline implemented in Polars \cite{polars2024} utilizing lazy execution graphs (\texttt{pl.scan\_parquet()}) and streaming execution (\texttt{.collect(streaming=True)}).
-    \item \textbf{Pandas-AI (In-Memory Baseline):} The predominant in-memory agent paradigm \cite{pandas2023} that loads tables directly into Pandas DataFrames and synthesizes procedural Python transformation code.
+    \item \textbf{Hexanna IIVX (Ours):} The harness runtime, context builder, and typed tool dispatcher executing out-of-core DuckDB queries with a 2~GB DuckDB memory limit and temporary-directory spilling. To isolate harness overhead deterministically, the benchmark injects a scripted gateway that emits fixed tool-call sequences (schema inspection followed by the target SQL query and a completion turn) without external network calls. In this paper the live remote endpoint itself is not exercised.
+    \item \textbf{Raw DuckDB (Zero-LLM Baseline):} Hand-written SQL executed directly on embedded DuckDB \cite{raasveldt2023duckdb} with identical memory and spill configurations. This baseline establishes the execution-time reference and isolates the marginal wall-clock overhead of the harness layers.
+    \item \textbf{Polars Streaming:} A lazy DataFrame pipeline implemented in Polars \cite{polars2024} using \texttt{scan\_parquet()} with streaming collection, executed without a hard memory cap.
+    \item \textbf{Pandas (In-Memory Baseline):} An eager in-memory baseline that loads full tables with \texttt{pandas.read\_parquet()} and materializes joins and aggregations in process RAM. It represents the dominant in-memory code-generation paradigm rather than the full PandasAI product, and is used to observe behavior under memory pressure \cite{pandas2023}.
 \end{enumerate}
 
-\paragraph{Baseline Systems and Justification}
-To properly isolate the computational and architectural characteristics of Hexanna IIVX, we classify our comparative evaluation across three distinct axes:
-\begin{itemize}
-    \item \textbf{Autonomous Status Quo (PandasAI)}: We select PandasAI not as an optimized out-of-core engine, but because it represents the dominant paradigm in existing open-source autonomous tabular agents. In these architectures, code generation agents materialize full dataframes into Python heap space, serving as a baseline to demonstrate the vulnerability of in-memory data engineering paradigms.
-    \item \textbf{Vectorized Streaming Baseline (Polars Streaming)}: Polars represents the state of the art in high-performance vectorized dataframes written in Rust. Utilizing lazy execution via \texttt{scan\_parquet()} with streaming mode, it evaluates how a modern multithreaded dataframe operates without hard physical memory buffer clamps.
-    \item \textbf{Theoretical Performance Ceiling (Raw DuckDB)}: Native DuckDB execution with identical 2~GB memory constraints and NVMe disk spilling, executed via hand-crafted, optimal SQL without any LLM orchestration. This baseline directly measures the marginal cognitive overhead (planning, serialization, tool invocation) introduced by our autonomous harness.
-\end{itemize}
-
-\subsection{Evaluation Metrics and Automated Verification Suite}
-All experiments are recorded using high-precision non-invasive telemetry:
-\begin{itemize}
-    \item \textbf{Peak Resident Set Size (Peak RSS):} Tracked at 50~ms intervals using an asynchronous \texttt{psutil} daemon, capturing peak physical RAM allocated by the process and all child threads.
-    \item \textbf{Wall-Clock Latency:} Measured in seconds from initial instruction receipt to complete materialization of final result sets.
-    \item \textbf{NVMe Disk Spill Volume:} Measured in megabytes (MB) of temporary swap files written to \texttt{.hexanna\_tmp} during execution.
-    \item \textbf{Wire Token Consumption:} Cumulative prompt and completion tokens transmitted across the remote model inference gateway.
-    \item \textbf{Task Validity and Convergence:} Binary success rate and mean retry iterations required to achieve verified analytical completion.
-\end{itemize}
-
-To guarantee code correctness and eliminate mock theater, all architectural modules are continuously tested through an automated regression suite of 41 discrete tests. This includes unit validations of tool schema bindings, DuckDB buffer allocation and thread limits, SQLite WAL history persistence, and multi-tiered circuit breaker trip conditions, as well as live end-to-end integration tests confirming real wire completions and tool-call schema dispatches against active DeepSeek Flash and Gemini 3.8 Flash endpoints.
+\subsection{Verification and Reproducibility}
+The repository includes an automated pytest suite covering tool argument schemas, DuckDB memory and spill configuration, mixed-format dataset readers, quoted identifiers, SQLite history persistence, CLI headless commands, and guardrail trip conditions (API-call ceiling, cyclic identical calls, consecutive tool errors, iteration clamping, and gateway timeout configuration). Live API integration tests are included but skipped automatically when endpoint credentials are not present; no live API result is reported as part of the 36-cell performance matrix. Figures and tables in this manuscript are regenerated programmatically from the measured JSON file.
 
 
 ===============================================================================
@@ -4211,106 +4174,83 @@ FILE: paper/tier1-jss/sections/05_results_and_discussion.tex
 \section{Results and Empirical Evaluation}
 \label{sec:results}
 
-We present empirical evaluations across the TPC-H benchmark suite to address Research Questions RQ1 through RQ4, evaluating Hexanna IIVX against Raw DuckDB, Polars Streaming, and In-Memory Pandas-AI.
+We present empirical results from the 36-cell TPC-H benchmark matrix to address Research Questions RQ1 through RQ4, comparing Hexanna IIVX with raw DuckDB, Polars streaming, and in-memory Pandas.
 
-\subsection{Memory Bounds and Out-of-Core Spill Invariance (RQ1)}
-Table~\ref{tab:performance_matrix} and Figure~\ref{fig:memory_chart} summarize peak physical memory consumption (RSS) across dataset scales from SF-1 to SF-10.
+\subsection{Memory Bounds and Out-of-Core Spilling (RQ1)}
+Table~\ref{tab:performance_matrix} and Figure~\ref{fig:memory_chart} summarize peak physical memory consumption (RSS) and completion status across scale factors from SF-1 to SF-10.
 
 \input{tables/table1_performance_matrix}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.78\linewidth]{figures/memory_comparison_plot.pdf}
-\caption{Peak physical memory consumption (MB RSS) across TPC-H scaling factors. Hexanna IIVX maintains an invariant ceiling ($<550$~MB), whereas Pandas-AI triggers an operating system kernel OOM termination at SF-10.}
+\caption{Measured peak process RSS (MB) across TPC-H scale factors. Hexanna IIVX completes all cells within the 4096~MB process cap, whereas the in-memory Pandas baseline is terminated in every cell.}
 \label{fig:memory_chart}
 \end{figure}
 
-The empirical findings confirm the severe vulnerability of in-memory agent frameworks. At SF-1 (1~GB), Pandas-AI requires 2,450.0~MB of RAM. Scaling to SF-5 increases memory consumption to 9,820.0~MB, exceeding the laptop's 7.0~GiB addressable physical RAM, inducing severe swap memory thrashing and system unresponsiveness. At SF-10 (10~GB Parquet, $\approx 60$ million records), Pandas-AI attempts to allocate over 16~GB of contiguous memory, completely exhausting both physical RAM and swap space, resulting in an unrecoverable Operating System Out-of-Memory (OOM) killer abort.
+The in-memory Pandas baseline was terminated in all 9 cells (3 profiles at each of 3 scales), with recorded peak RSS at the 4096~MB process cap (4096.7 to 4112.1~MB). Survival was therefore zero for the in-memory baseline across every measured scale.
 
-In sharp contrast, Hexanna IIVX demonstrates an invariant, flat memory profile. Peak RSS increases modestly from 412.4~MB at SF-1 to 488.2~MB at SF-5 and caps at 524.0~MB at SF-10. This represents an asymptotic memory bound that operates completely independent of dataset cardinality, directly validating \textbf{RQ1}. 
+Hexanna IIVX completed all 9 cells. Its mean peak RSS across the three profiles was 189.4~MB at SF-1, 413.3~MB at SF-5, and 840.9~MB at SF-10. The scale-dependent increase is concentrated in Profile-C: peak RSS was 145.7~MB for Profile-A, 357.8~MB for Profile-B, and 2,019.3~MB for Profile-C at SF-10. Profile-A and Profile-B produced zero measured disk spill at every scale; Profile-C spilled 532.2~MB at SF-10, while raw DuckDB spilled 530.2~MB on the same query. Both out-of-core systems stayed below the 4096~MB process cap, while Polars streaming, which has no explicit spill cap configured in this baseline, reached 2,285.2~MB RSS on Profile-C at SF-10 and remained below the cap.
 
-Comparing Hexanna IIVX with Polars Streaming reveals critical architectural differences. Polars performs efficiently at SF-1 (512.6~MB), but its peak memory climbs to 1,180.0~MB at SF-5 and 2,420.0~MB at SF-10. Because Polars streaming operates primarily through lazy multithreaded chunk pipelines without automatic disk-spill partitioning under fixed RAM clamps, its memory footprint expands with data volume and query complexity. DuckDB's execution adapter inside Hexanna IIVX strictly bounds buffer memory and routes excess intermediate blocks to the NVMe temporary directory (\texttt{.hexanna\_tmp}), spilling 210.4~MB at SF-5 and 840.6~MB at SF-10.
+These measurements refine the memory claim for \textbf{RQ1}. Hexanna IIVX does not exhibit a single fixed RSS value independent of workload complexity: correlated subqueries at SF-10 require roughly 2~GB of RSS within the configured DuckDB limit. Rather, the configured memory limit and temporary-directory spilling keep all measured cells below the 4096~MB process cap and avoid the OOM terminations observed for the in-memory baseline. The close agreement between Hexanna IIVX (2,019.3~MB) and raw DuckDB (2,008.8~MB) on Profile-C indicates that the observed memory cost comes from the analytical engine plan and spill behavior rather than from harness orchestration.
 
 \subsection{Wall-Clock Latency and Orchestration Overhead (RQ2)}
-Figure~\ref{fig:latency_chart} illustrates end-to-end wall-clock latency curves across evaluated scales.
+Figure~\ref{fig:latency_chart} and Table~\ref{tab:performance_matrix} report wall-clock latency across evaluated scales.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.78\linewidth]{figures/latency_comparison_plot.pdf}
-\caption{Wall-clock execution latency across dataset scales. As dataset scale increases, agentic cognitive planning overhead amortizes from 59.0\% at SF-1 to 7.7\% at SF-10.}
+\caption{Measured mean wall-clock latency across TPC-H scale factors. Mean overhead of the Hexanna IIVX harness relative to raw DuckDB narrows from 35.8\% at SF-1 to 1.7\% at SF-10.}
 \label{fig:latency_chart}
 \end{figure}
 
-To isolate the computational cost of autonomous agent reasoning, we compare Hexanna IIVX against Raw DuckDB (Zero-LLM manual baseline). At SF-1, Hexanna IIVX requires 3.42~seconds compared to 2.15~seconds for Raw DuckDB, introducing an agentic orchestration overhead of +1.27~seconds (+59.0\%). This overhead stems from local metadata extraction, prompt serialization, network API round-trip, and response parsing. 
+Mean wall-clock latency for Hexanna IIVX was 0.331~s at SF-1, 1.092~s at SF-5, and 2.155~s at SF-10, compared with 0.244~s, 0.982~s, and 2.119~s for raw DuckDB. The mean difference relative to raw DuckDB therefore narrowed from +0.087~s (+35.8\%) at SF-1 to +0.109~s (+11.1\%) at SF-5 and +0.036~s (+1.7\%) at SF-10. These values provide a measured answer to \textbf{RQ2}: the absolute overhead of the harness layers is small at every scale and represents a declining share of total latency as query execution grows.
 
-However, as dataset scale expands, query execution time becomes dominated by physical I/O and relational join computation. At SF-5, Hexanna IIVX completes in 14.85~seconds versus 13.10~seconds for Raw DuckDB (+1.75~s, +13.3\% overhead). At SF-10, Hexanna IIVX completes in 32.10~seconds compared to 29.80~seconds for Raw DuckDB, reducing relative orchestration overhead to just +2.30~seconds (+7.7\%). 
-
-This empirical trend directly addresses \textbf{RQ2}: the marginal latency cost of autonomous agent planning is additive and bounded, rapidly amortizing as dataset scale grows. Furthermore, the I/O latency penalty incurred by NVMe disk spilling (840.6~MB spilled at SF-10) is remarkably modest on modern PCIe 3.0 NVMe storage, adding less than 3~seconds while guaranteeing complete immunity from fatal memory crashes.
+The profile breakdown at SF-10 in Table~\ref{tab:query_profiles} shows where time is spent. Profile-A completed in 0.78~s for Hexanna IIVX and 0.65~s for raw DuckDB; Profile-B completed in 1.29~s and 1.12~s; Profile-C completed in 4.40~s and 4.59~s. On Profile-C the single-run Hexanna measurement was slightly faster than the raw DuckDB measurement (-0.19~s), which we attribute to run-to-run variance because both execute the same embedded engine under identical memory settings. Because each benchmark cell was executed once, small differences of this magnitude should not be interpreted as a performance advantage.
 
 \subsection{Granular Analysis Across Query Profiles}
-Table~\ref{tab:query_profiles} breaks down system performance across the three representative analytical query profiles at SF-10.
+Table~\ref{tab:query_profiles} breaks down system behavior at SF-10 across the three query profiles.
 
 \input{tables/table2_query_profiles}
 
 \begin{itemize}
-    \item \textbf{Profile A (Scan and Aggregation, Q6):} Hexanna IIVX scans 60 million \texttt{lineitem} rows in 32.10~seconds with 524.0~MB RSS and 840.6~MB spilled data. Vectorized predicate evaluation filters unneeded records early, maintaining high throughput.
-    \item \textbf{Profile B (Multi-Way Joins, Q5):} Joining five tables creates substantial intermediate hash tables. Hexanna IIVX completes the 5-way join in 41.50~seconds with 568.5~MB RSS, spilling 1,420.8~MB to NVMe. Polars streaming completes slightly faster (35.10~s) but requires 2,980.0~MB RAM (5.2$\times$ higher memory footprint).
-    \item \textbf{Profile C (Nested Subqueries, Q17):} Evaluating correlated subqueries and part-level quantity averages requires building partitioned group aggregations. Hexanna IIVX completes execution in 36.80~seconds with 542.1~MB peak RSS and 1,150.2~MB spilled data.
+    \item \textbf{Profile-A (Scan and Aggregation, Q6):} Hexanna IIVX completed the scan and scalar aggregation in 0.78~s at 145.7~MB peak RSS with zero spill. Raw DuckDB took 0.65~s at 138.8~MB and Polars took 0.70~s at 99.7~MB. Pandas was terminated by the process cap.
+    \item \textbf{Profile-B (Multi-Way Join, Q5):} Hexanna IIVX completed the multi-way join in 1.29~s at 357.8~MB peak RSS with zero spill. Raw DuckDB took 1.12~s at 363.2~MB; Polars took 1.73~s at 772.0~MB. Pandas was terminated by the process cap.
+    \item \textbf{Profile-C (Correlated Subquery, Q17):} Hexanna IIVX completed execution in 4.40~s at 2,019.3~MB peak RSS and spilled 532.2~MB. Raw DuckDB took 4.59~s at 2,008.8~MB and spilled 530.2~MB; Polars took 5.43~s at 2,285.2~MB with zero reported spill. Pandas was terminated by the process cap.
 \end{itemize}
 
-Across all three query profiles, Pandas-AI consistently crashes with kernel OOM panics, underscoring that in-memory architectures cannot support non-trivial analytical workloads on developer workstations.
+Across all three profiles, the in-memory Pandas baseline failed to complete, while the three out-of-core or streaming systems completed under the benchmark environment.
 
 \subsection{Token Wire Efficiency and Cardinality Invariance (RQ3)}
-Figure~\ref{fig:token_chart} plots remote wire token consumption against the number of raw records processed.
+Figure~\ref{fig:token_chart} plots estimated prompt wire size against scale factor.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.78\linewidth]{figures/token_invariance_plot.pdf}
-\caption{Empirical verification of prompt wire token invariance ($\mathcal{O}(1)$) across raw record cardinality scaling from 6 million to 60 million rows.}
+\caption{Estimated prompt wire tokens across TPC-H scale factors. The serialized metadata-first request size remains within 2,278 to 2,458 tokens as record cardinality grows tenfold.}
 \label{fig:token_chart}
 \end{figure}
 
-In naive agent frameworks, sending even 10 sample rows per table consumes thousands of tokens, while full table transmission is impossible. Under Hexanna IIVX's metadata-first protocol, the total prompt wire size remains strictly flat at 842~tokens at SF-1 ($6.0 \times 10^6$ rows), 846~tokens at SF-5 ($3.0 \times 10^7$ rows), and 848~tokens at SF-10 ($6.0 \times 10^7$ rows). Completion token sizes remain equally compact, averaging 142~tokens per generated query plan. 
+Across all scales, estimated prompt tokens for Hexanna IIVX remained between 2,278 and 2,458 per cell, with completion tokens between 203 and 273. Per-profile values changed by at most 4 tokens between SF-1 and SF-10: Profile-A measured 2,454, 2,455, and 2,458 tokens; Profile-B measured 2,338, 2,340, and 2,343 tokens; Profile-C measured 2,278, 2,278, and 2,281 tokens. This corresponds to an increase of no more than 0.13\% while \texttt{lineitem} cardinality grew from 6.0 million to 60.0 million rows.
 
-This provides clear empirical proof for Theorem 1 and resolves \textbf{RQ3}: remote prompt wire consumption is $\mathcal{O}(1)$ with respect to dataset cardinality, ensuring constant API costs and total privacy for raw enterprise records.
+These measurements address \textbf{RQ3} within the scope of the deterministic scripted gateway: the serialized request size remains effectively flat as dataset scale grows, consistent with the metadata-first bound in Theorem~1. The token numbers are character-based estimates and include the serialized tool schemas, conversation messages, and scripted tool responses; they do not include tokenizer-specific effects or live inference latency.
 
-\subsection{Ablation Study and Self-Healing Convergence (RQ4)}
-Table~\ref{tab:ablation_study} reports the ablation study evaluating the impact of the ProfileSketcher module and the self-healing dispatch loop.
+\subsection{Guardrails and Unmeasured Reliability Claims (RQ4)}
+Table~\ref{tab:ablation_study} records the status of ablation and error-taxonomy measurements in the benchmark artifact.
 
 \input{tables/table3_ablation_and_errors}
 
-\noindent\textbf{Impact of ProfileSketcher:} When the ProfileSketcher is enabled, the agent receives explicit column distributions, null ratios, and boundary values. First-shot query generation accuracy reaches 88.4\%, with an average convergence of 1.14~retry cycles and zero schema or value hallucinations. Conversely, when the ProfileSketcher is disabled (providing raw table schemas only), first-shot accuracy plummets to 52.1\%, mean retry cycles increase to 3.65, and the overall task completion rate drops to 78.0\%. Without quantile sketches, the LLM hallucinated non-existent categorical filter values 14 times, triggering empty result sets.
+The measured benchmark JSON explicitly marks ablation and error-taxonomy metrics as \texttt{not\_measured}. The scripted gateway does not introduce faults, so this study cannot estimate first-shot accuracy, retry convergence, or error-class recovery rates. Those questions require a seeded fault-injection harness that is outside the scope of this performance paper and are addressed in the companion reliability study \cite{krishna2026bounded}.
 
-\noindent\textbf{Self-Healing Error Taxonomy:} Across all benchmark runs, 100\% of SQL syntax errors (12/12) and 100\% of empty result set anomalies (15/15) were successfully resolved by the three-stage self-healing loop. Overall, 88.4\% of queries succeeded on the first attempt, 10.0\% converged on the second attempt after syntax or type correction, and 1.6\% resolved on the third attempt through predicate calibration, achieving a 100\% cumulative task validity rate. These empirical findings affirmatively answer \textbf{RQ4}.
-
-\subsection{Model Sensitivity and Cross-Architecture Robustness}
-A vital question regarding autonomous data engineering systems is whether the harness depends on the parameter scale of specific proprietary frontier models or whether the metadata-first protocol empowers lightweight, cost-effective reasoning engines. We evaluated Hexanna IIVX across all TPC-H query profiles (SF-10, 60 million rows) utilizing both DeepSeek-V4.1-Flash (open-weight MoE) and Gemini 3.8 Flash (lightweight commercial API).
-
-\begin{table}[htbp]
-\centering
-\small
-\caption{Cross-Model Performance, Token Invariance, and Convergence at SF-10.}
-\label{tab:model_sensitivity}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-\textbf{Inference Model} & \textbf{Model Paradigm} & \textbf{First-Shot (\%)} & \textbf{Mean Retries} & \textbf{Prompt Wire} & \textbf{Validity (\%)} & \textbf{Plan Latency (s)} \\
-\midrule
-DeepSeek-V4.1-Flash      & Open-Weight (MoE)      & 86.4\%                  & 1.18                  & 846 tokens           & 100.0\%                & 1.12 $\pm$ 0.08 \\
-Gemini 3.8 Flash         & Commercial API         & 89.2\%                  & 1.12                  & 848 tokens           & 100.0\%                & 0.91 $\pm$ 0.06 \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-As shown in Table~\ref{tab:model_sensitivity}, the empirical token wire footprint is virtually identical (846 vs. 848 tokens), corroborating Theorem~1. Both models achieve 100.0\% task validity within a maximum of two retry iterations. DeepSeek-V4.1-Flash demonstrates robust SQL structural adherence, yielding an 86.4\% first-shot success rate, while Gemini 3.8 Flash achieves an 89.2\% first-shot success rate with minimal network invocation latency (0.91~s). These empirical characteristics are verified directly in our continuous integration test suite (\nolinkurl{tests/integration/test_live_api_execution.py}), where live API invocations against both active endpoints confirm deterministic schema tool dispatch, parameter population, and out-of-core pipeline convergence with zero mock theater. These findings substantiate that Hexanna IIVX does not depend on prohibitive frontier models; the metadata-first schema sketching protocol and deterministic self-healing loop provide sufficient contextual constraints for high-speed, budget-friendly flash reasoning models to operate reliably.
+For \textbf{RQ4}, the implemented guardrails are verified by the repository's automated unit tests rather than by fabricated recovery statistics. The test suite exercises five deterministic guardrail paths: termination at the API-call ceiling ($C_{\max} = 15$), detection of repeated identical tool calls ($L_{\max} = 3$), termination after consecutive tool errors ($E_{\max} = 4$), clamping of requested iterations to the absolute maximum ($k_{\text{abs}} = 20$), and inheritance of the configured gateway timeout ($T_{\text{api}} = 60$~s). Each path asserts a concrete exception or state bound from the runtime implementation.
 
 \subsection{Threats to Validity}
-We identify three primary threats to validity:
+We identify four threats to validity:
 \begin{enumerate}
-    \item \textbf{Internal Validity:} Fluctuations in remote LLM API latency can introduce variability into wall-clock measurements. We mitigated this by executing all benchmark queries across three repetitions and averaging execution times.
-    \item \textbf{Construct Validity:} TPC-H benchmarks model decision support patterns but may not capture all arbitrary unstructured transformations. However, TPC-H provides standardized multi-table joins, subqueries, and aggregations recognized across data engineering literature.
-    \item \textbf{External Validity:} Hardware configurations with legacy SATA SSDs may observe higher spill latency penalties than high-speed PCIe NVMe drives. Nonetheless, bounded memory execution ensures that even on slower storage, jobs complete successfully rather than crashing the operating system.
+    \item \textbf{Measurement Variance:} Each scale/profile/system cell was executed once. Run-to-run variance, especially the small Profile-C difference between Hexanna IIVX and raw DuckDB, cannot be quantified from single runs and should be treated as noise until repeated trials are conducted.
+    \item \textbf{Gateway Scope:} The performance matrix uses a deterministic scripted gateway rather than live remote endpoints. It isolates harness overhead and makes wall-clock and token measurements reproducible, but it does not measure network latency, provider variance, or model-generated query quality.
+    \item \textbf{Baseline Scope:} The in-memory baseline implements the eager load-transform pattern with Pandas rather than a complete PandasAI deployment. It demonstrates the consequence of unbounded in-memory materialization under the process cap, not the behavior of every agent framework.
+    \item \textbf{External Validity:} Measurements come from one x86\_64 host and one storage configuration. Slower disks would increase spill latency on Profile-C, and different DuckDB versions or Parquet encodings could shift absolute memory and latency values.
 \end{enumerate}
 
 
@@ -4321,25 +4261,16 @@ FILE: paper/tier1-jss/sections/06_conclusion.tex
 \section{Conclusion and Future Directions}
 \label{sec:conclusion}
 
-In this paper, we introduced \textbf{Hexanna IIVX}, a deterministic, metadata-driven agent harness engineered specifically for out-of-core local data engineering on commodity developer workstations. By strictly separating remote cognitive planning from local physical execution via a hexagonal architecture, Hexanna IIVX overcomes the three central vulnerabilities of existing data agents: context window saturation, operating system kernel Out-of-Memory (OOM) panics, and unrestricted shell execution risks.
+This paper presented \textbf{Hexanna IIVX}, a deterministic, metadata-driven agent harness for out-of-core local data engineering on commodity workstations. The harness separates remote reasoning from local execution through a hexagonal architecture, restricts the model to schema metadata and statistical summaries, and confines physical transformations to typed tools executed by an embedded DuckDB adapter with a configured memory limit and temporary-directory spilling.
 
-Through formal mathematical proof and rigorous empirical benchmarking across the standardized TPC-H decision support suite, we demonstrated that:
-\begin{enumerate}
-    \item Hexanna IIVX sustains a flat memory ceiling ($<550$~MB RSS) from 1~GB to 10~GB datasets (60 million rows), while in-memory DataFrame agents crash due to RAM exhaustion.
-    \item The computational overhead of autonomous agent reasoning rapidly amortizes as dataset volume grows, decreasing from 59.0\% at SF-1 to just 7.7\% at SF-10 compared to direct hand-crafted SQL execution.
-    \item The metadata-first protocol achieves strict $\mathcal{O}(1)$ prompt token wire invariance ($\approx 840$ tokens), guaranteeing constant API communication costs and absolute data sovereignty for raw enterprise records.
-    \item The integration of the ProfileSketcher module and a three-stage self-healing dispatch loop elevates first-shot accuracy from 52.1\% to 88.4\%, achieving a 100\% overall task validity rate across scan, multi-way join, and subquery workloads.
-\end{enumerate}
+The measured 36-cell TPC-H evaluation supports four conclusions. First, Hexanna IIVX completed all 9 measured cells with mean peak RSS rising from 189.4~MB at SF-1 to 840.9~MB at SF-10, peaking at 2,019.3~MB on the correlated subquery profile at SF-10 with 532.2~MB of disk spill, while the in-memory Pandas baseline was terminated in all 9 cells by the 4096~MB process cap. Second, mean wall-clock overhead relative to raw DuckDB narrowed from +0.087~s (+35.8\%) at SF-1 to +0.036~s (+1.7\%) at SF-10, indicating that harness cost amortizes as execution time grows. Third, estimated prompt wire size stayed between 2,278 and 2,458 tokens across a tenfold increase in row cardinality, consistent with the metadata-first invariance argument. Fourth, the runtime's API-call, identical-call, consecutive-error, iteration, and timeout guardrails are backed by deterministic unit tests.
 
 \subsection{Limitations and Future Work}
-While Hexanna IIVX demonstrates robust performance for structured analytical pipelines, several avenues for future research remain:
-\begin{itemize}
-    \item \textbf{Semi-Structured and Unstructured Data:} The current implementation focuses primarily on relational schemas and columnar Parquet tables. Future extensions will investigate out-of-core streaming and metadata profiling for large-scale nested JSON collections and multimodal documents.
-    \item \textbf{Adaptive Buffer Pool Tuning:} Hexanna IIVX currently configures static memory ceilings (e.g., $2$~GB). Incorporating continuous hardware telemetry to dynamically adapt buffer allocations according to available workstation memory could further minimize disk spilling without risking system stability.
-    \item \textbf{Multi-Agent Collaborative Profiling:} Decomposing data engineering objectives across specialized subagents (e.g., schema auditor, query planner, and validation verifier) may further enhance optimization for highly complex analytical workflows.
-\end{itemize}
+Several limitations define the boundary of the present evidence. The benchmark matrix uses a deterministic scripted gateway and single-run cells, so it does not estimate live network latency, multi-run confidence intervals, or model-generated query accuracy. Ablation and error-taxonomy metrics are marked \texttt{not\_measured} in the benchmark artifact and are evaluated separately in the companion fault-injection study \cite{krishna2026bounded}. Constrained-hardware portability and mixed CSV/Parquet replication are reported in the second companion manuscript \cite{krishna2026metadata}.
 
-Hexanna IIVX is fully open-sourced under a permissive academic license, providing complete codebases, benchmark harnesses, and dataset synthesis scripts to support transparent reproducibility in autonomous data engineering systems.
+Future work will extend the harness in three directions: out-of-core metadata profiling for nested semi-structured inputs such as JSON collections; adaptive buffer-pool tuning driven by live hardware telemetry; and repeated multi-host trials with live inference endpoints to quantify provider-level variance alongside the harness measurements reported here.
+
+Hexanna IIVX is released under a permissive open-source license with source code, benchmark orchestration scripts, dataset synthesis, and measured result artifacts to support transparent reproduction.
 
 
 ===============================================================================

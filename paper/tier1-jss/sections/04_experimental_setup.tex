@@ -1,63 +1,41 @@
 \section{Experimental Setup}
 \label{sec:experimental_setup}
 
-To empirically validate Hexanna IIVX and address Research Questions RQ1 through RQ4, we establish a rigorous experimental benchmark replicating real-world edge data engineering workloads on commodity hardware.
+To empirically validate Hexanna IIVX and address Research Questions RQ1 through RQ4, we execute a reproducible isolated-process benchmark on commodity hardware using TPC-H workloads.
 
-\subsection{Workstation Hardware and Inference Gateway Configuration}
-All benchmark experiments were conducted on a dedicated commodity developer laptop: an ASUS VivoBook 15 (X513EA) equipped with an 11th Gen Intel Core i5-1135G7 processor (4 physical cores, 8 threads, 8~MiB L3 cache, base clock 2.40~GHz, boost clock up to 4.20~GHz), 8~GB DDR4 RAM (7.0~GiB addressable by the operating system after integrated graphics reservation), and a 512~GB PCIe 3.0 NVMe SSD (Micron 2210 MTFDHBA512QFD, sequential read up to 2,200~MB/s, sequential write up to 1,070~MB/s) running Ubuntu 26.04.1 LTS (Linux kernel 7.0.0, x86\_64). To guarantee isolated telemetry, protect host system responsiveness, and eliminate background interference, all pipelines were executed inside unprivileged Docker containers (Python 3.11-slim) subject to strict cgroup constraints (50\% CPU allocation, bounded thread contention).
+\subsection{Execution Environment}
+All benchmark cells were executed in an isolated Linux environment with working paths under \texttt{/app}. The hardware and runtime manifest recorded in the result file lists an Intel Core Ultra 5 115U processor with 8 physical cores and 10 logical threads, 15,029.84~MB total RAM, Linux 7.0.0-48-generic x86\_64 with glibc 2.41, and Python 3.11.18. Each cell ran in a fresh child process subject to a 4096~MB process memory cap, while the embedded DuckDB engine was configured with \texttt{max\_memory = 2GB}, \texttt{threads = 4}, \texttt{preserve\_insertion\_order = false}, and a per-cell temporary spill directory.
 
-To rigorously evaluate the model-agnostic characteristics and cross-architecture generalizability of Hexanna IIVX, we evaluated two distinct, high-throughput, cost-effective inference engines via OpenAI-compatible REST gateways:
-\begin{enumerate}
-    \item \textbf{DeepSeek-V4.1-Flash}: Representing open-weight, mixture-of-experts (MoE) reasoning models optimized for code generation and structured semantic synthesis.
-    \item \textbf{Gemini 3.8 Flash}: Representing high-speed, cost-effective commercial reasoning endpoints known for rigorous prompt instruction-following and deterministic tool execution.
-\end{enumerate}
-Temperature was clamped to $T = 0.0$ across all trials to enforce deterministic reasoning and repeatable SQL plan generation. All API payload exchanges were tracked via a custom telemetry proxy recording millisecond wire latencies and discrete token consumption.
+\subsection{Measurement Protocol}
+The benchmark harness evaluates 36 cells formed by the Cartesian product of 3 scale factors, 3 query profiles, and 4 systems. Each cell is launched once in a fresh child process. The process monitor samples the child process tree peak resident set size (RSS) at 10~ms intervals. Cells whose peak RSS reaches the 4096~MB process cap are terminated by the monitor and recorded with status \texttt{OOM\_KILLED}; all other outcomes are recorded as \texttt{success} or \texttt{failed}. Disk spill is the peak size of the per-cell DuckDB temporary directory. Wall-clock latency is measured from workload start to completion of output materialization.
+
+Wire token counts are estimated from serialized request and response lengths as $\lfloor \text{characters}/4 \rfloor$ per call and accumulated across turns. These values quantify relative serialized payload growth rather than tokenizer-specific token counts. The full raw evidence is stored in \texttt{benchmarks/results/comprehensive\_benchmarks.json} together with the hardware manifest and git commit identifier.
 
 \subsection{Benchmark Workloads and Scale Factors}
-Workloads are derived from the industry-standard Transaction Processing Performance Council Ad-hoc Decision Support benchmark (TPC-H) \cite{tpch2021}. The benchmark database consists of eight relational tables (\texttt{lineitem}, \texttt{orders}, \texttt{customer}, \texttt{part}, \texttt{partsupp}, \texttt{supplier}, \texttt{nation}, and \texttt{region}). We generate datasets across three distinct Scale Factors:
+Workloads are derived from the Transaction Processing Performance Council Ad-hoc Decision Support benchmark (TPC-H) \cite{tpch2021}. The generator produces Parquet tables compressed with Zstandard for three nominal scale factors:
 \begin{itemize}
-    \item \textbf{SF-1:} 1~GB raw relational data ($\approx 6.0 \times 10^6$ \texttt{lineitem} records).
-    \item \textbf{SF-5:} 5~GB raw relational data ($\approx 3.0 \times 10^7$ \texttt{lineitem} records).
-    \item \textbf{SF-10:} 10~GB raw relational data ($\approx 6.0 \times 10^7$ \texttt{lineitem} records).
+    \item \textbf{SF-1:} 6,001,215 \texttt{lineitem} rows; total generated Parquet size 189.02~MB.
+    \item \textbf{SF-5:} 29,999,795 \texttt{lineitem} rows; total generated Parquet size 973.52~MB.
+    \item \textbf{SF-10:} 59,986,052 \texttt{lineitem} rows; total generated Parquet size 1,975.33~MB.
 \end{itemize}
-All tables are serialized in columnar Apache Parquet format \cite{parquet2024} using Zstandard (ZSTD) compression, matching modern cloud-native edge storage practices.
+The scale factor is the nominal TPC-H generation parameter; columnar Zstandard compression reduces the physical on-disk Parquet footprint relative to the nominal raw database size.
 
 \subsection{Granular Query Profiles}
-To evaluate behavior across diverse relational operators, we categorize workloads into three distinct analytical query profiles:
+To evaluate behavior across diverse relational operators, we categorize workloads into three analytical query profiles:
 \begin{enumerate}
-    \item \textbf{Profile A: High-Selectivity Scan and Aggregation (TPC-H Q6).} 
-    Evaluates revenue impact within a restricted date range and discount bracket. This profile exercises high-throughput columnar scanning, dictionary-encoded filtering, and scalar aggregation over the massive \texttt{lineitem} table.
-    \item \textbf{Profile B: Multi-Way Relational Joins (TPC-H Q5).} 
-    Measures revenue generated through local suppliers within a specified geographic region. This profile executes a 5-way relational join across \texttt{customer}, \texttt{orders}, \texttt{lineitem}, \texttt{supplier}, \texttt{nation}, and \texttt{region}. It stresses hash-table build and probe phases and tests out-of-core join spilling when intermediate hash partitions exceed physical buffer memory.
-    \item \textbf{Profile C: Nested Subqueries and Correlated Aggregation (TPC-H Q17).} 
-    Calculates revenue loss from small-quantity orders by comparing individual lineitem quantities against the average order quantity for that part via a correlated subquery. This profile tests subquery decorrelation, grouping hash tables, and intermediate calculation stability.
+    \item \textbf{Profile A: High-Selectivity Scan and Aggregation (TPC-H Q6).} Evaluates revenue impact within a restricted date range and discount bracket. This profile exercises columnar scanning, predicate filtering, and scalar aggregation over the \texttt{lineitem} table.
+    \item \textbf{Profile B: Multi-Way Relational Joins (TPC-H Q5).} Measures revenue by nation for a specified order-date window. This profile executes a multi-table join across \texttt{customer}, \texttt{orders}, \texttt{lineitem}, and \texttt{supplier}, stressing hash-table build and probe phases.
+    \item \textbf{Profile C: Nested Subqueries and Correlated Aggregation (TPC-H Q17).} Calculates average yearly revenue loss for small-quantity orders by comparing lineitem quantities against a per-part average through a correlated subquery. This profile stresses subquery decorrelation and intermediate aggregation state.
 \end{enumerate}
 
 \subsection{Evaluated Systems and Baseline Taxonomy}
-We evaluate Hexanna IIVX against three competitive baselines:
+We evaluate four systems:
 \begin{enumerate}
-    \item \textbf{Hexanna IIVX (Ours):} The autonomous agent harness utilizing remote LLM reasoning, metadata-first context sketching, and out-of-core DuckDB execution with buffer pool limits ($2$~GB limit, NVMe spill directory).
-    \item \textbf{Raw DuckDB (Zero-LLM Baseline):} Direct hand-optimized SQL executed natively on embedded DuckDB \cite{raasveldt2023duckdb} with identical memory clamps and spill configurations. This baseline establishes the theoretical execution speed ceiling and isolates the marginal latency overhead of agentic planning.
-    \item \textbf{Polars Streaming:} A high-performance vectorized DataFrame pipeline implemented in Polars \cite{polars2024} utilizing lazy execution graphs (\texttt{pl.scan\_parquet()}) and streaming execution (\texttt{.collect(streaming=True)}).
-    \item \textbf{Pandas-AI (In-Memory Baseline):} The predominant in-memory agent paradigm \cite{pandas2023} that loads tables directly into Pandas DataFrames and synthesizes procedural Python transformation code.
+    \item \textbf{Hexanna IIVX (Ours):} The harness runtime, context builder, and typed tool dispatcher executing out-of-core DuckDB queries with a 2~GB DuckDB memory limit and temporary-directory spilling. To isolate harness overhead deterministically, the benchmark injects a scripted gateway that emits fixed tool-call sequences (schema inspection followed by the target SQL query and a completion turn) without external network calls. In this paper the live remote endpoint itself is not exercised.
+    \item \textbf{Raw DuckDB (Zero-LLM Baseline):} Hand-written SQL executed directly on embedded DuckDB \cite{raasveldt2023duckdb} with identical memory and spill configurations. This baseline establishes the execution-time reference and isolates the marginal wall-clock overhead of the harness layers.
+    \item \textbf{Polars Streaming:} A lazy DataFrame pipeline implemented in Polars \cite{polars2024} using \texttt{scan\_parquet()} with streaming collection, executed without a hard memory cap.
+    \item \textbf{Pandas (In-Memory Baseline):} An eager in-memory baseline that loads full tables with \texttt{pandas.read\_parquet()} and materializes joins and aggregations in process RAM. It represents the dominant in-memory code-generation paradigm rather than the full PandasAI product, and is used to observe behavior under memory pressure \cite{pandas2023}.
 \end{enumerate}
 
-\paragraph{Baseline Systems and Justification}
-To properly isolate the computational and architectural characteristics of Hexanna IIVX, we classify our comparative evaluation across three distinct axes:
-\begin{itemize}
-    \item \textbf{Autonomous Status Quo (PandasAI)}: We select PandasAI not as an optimized out-of-core engine, but because it represents the dominant paradigm in existing open-source autonomous tabular agents. In these architectures, code generation agents materialize full dataframes into Python heap space, serving as a baseline to demonstrate the vulnerability of in-memory data engineering paradigms.
-    \item \textbf{Vectorized Streaming Baseline (Polars Streaming)}: Polars represents the state of the art in high-performance vectorized dataframes written in Rust. Utilizing lazy execution via \texttt{scan\_parquet()} with streaming mode, it evaluates how a modern multithreaded dataframe operates without hard physical memory buffer clamps.
-    \item \textbf{Theoretical Performance Ceiling (Raw DuckDB)}: Native DuckDB execution with identical 2~GB memory constraints and NVMe disk spilling, executed via hand-crafted, optimal SQL without any LLM orchestration. This baseline directly measures the marginal cognitive overhead (planning, serialization, tool invocation) introduced by our autonomous harness.
-\end{itemize}
-
-\subsection{Evaluation Metrics and Automated Verification Suite}
-All experiments are recorded using high-precision non-invasive telemetry:
-\begin{itemize}
-    \item \textbf{Peak Resident Set Size (Peak RSS):} Tracked at 50~ms intervals using an asynchronous \texttt{psutil} daemon, capturing peak physical RAM allocated by the process and all child threads.
-    \item \textbf{Wall-Clock Latency:} Measured in seconds from initial instruction receipt to complete materialization of final result sets.
-    \item \textbf{NVMe Disk Spill Volume:} Measured in megabytes (MB) of temporary swap files written to \texttt{.hexanna\_tmp} during execution.
-    \item \textbf{Wire Token Consumption:} Cumulative prompt and completion tokens transmitted across the remote model inference gateway.
-    \item \textbf{Task Validity and Convergence:} Binary success rate and mean retry iterations required to achieve verified analytical completion.
-\end{itemize}
-
-To guarantee code correctness and eliminate mock theater, all architectural modules are continuously tested through an automated regression suite of 41 discrete tests. This includes unit validations of tool schema bindings, DuckDB buffer allocation and thread limits, SQLite WAL history persistence, and multi-tiered circuit breaker trip conditions, as well as live end-to-end integration tests confirming real wire completions and tool-call schema dispatches against active DeepSeek Flash and Gemini 3.8 Flash endpoints.
+\subsection{Verification and Reproducibility}
+The repository includes an automated pytest suite covering tool argument schemas, DuckDB memory and spill configuration, mixed-format dataset readers, quoted identifiers, SQLite history persistence, CLI headless commands, and guardrail trip conditions (API-call ceiling, cyclic identical calls, consecutive tool errors, iteration clamping, and gateway timeout configuration). Live API integration tests are included but skipped automatically when endpoint credentials are not present; no live API result is reported as part of the 36-cell performance matrix. Figures and tables in this manuscript are regenerated programmatically from the measured JSON file.

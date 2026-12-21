@@ -1,104 +1,81 @@
 \section{Results and Empirical Evaluation}
 \label{sec:results}
 
-We present empirical evaluations across the TPC-H benchmark suite to address Research Questions RQ1 through RQ4, evaluating Hexanna IIVX against Raw DuckDB, Polars Streaming, and In-Memory Pandas-AI.
+We present empirical results from the 36-cell TPC-H benchmark matrix to address Research Questions RQ1 through RQ4, comparing Hexanna IIVX with raw DuckDB, Polars streaming, and in-memory Pandas.
 
-\subsection{Memory Bounds and Out-of-Core Spill Invariance (RQ1)}
-Table~\ref{tab:performance_matrix} and Figure~\ref{fig:memory_chart} summarize peak physical memory consumption (RSS) across dataset scales from SF-1 to SF-10.
+\subsection{Memory Bounds and Out-of-Core Spilling (RQ1)}
+Table~\ref{tab:performance_matrix} and Figure~\ref{fig:memory_chart} summarize peak physical memory consumption (RSS) and completion status across scale factors from SF-1 to SF-10.
 
 \input{tables/table1_performance_matrix}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.78\linewidth]{figures/memory_comparison_plot.pdf}
-\caption{Peak physical memory consumption (MB RSS) across TPC-H scaling factors. Hexanna IIVX maintains an invariant ceiling ($<550$~MB), whereas Pandas-AI triggers an operating system kernel OOM termination at SF-10.}
+\caption{Measured peak process RSS (MB) across TPC-H scale factors. Hexanna IIVX completes all cells within the 4096~MB process cap, whereas the in-memory Pandas baseline is terminated in every cell.}
 \label{fig:memory_chart}
 \end{figure}
 
-The empirical findings confirm the severe vulnerability of in-memory agent frameworks. At SF-1 (1~GB), Pandas-AI requires 2,450.0~MB of RAM. Scaling to SF-5 increases memory consumption to 9,820.0~MB, exceeding the laptop's 7.0~GiB addressable physical RAM, inducing severe swap memory thrashing and system unresponsiveness. At SF-10 (10~GB Parquet, $\approx 60$ million records), Pandas-AI attempts to allocate over 16~GB of contiguous memory, completely exhausting both physical RAM and swap space, resulting in an unrecoverable Operating System Out-of-Memory (OOM) killer abort.
+The in-memory Pandas baseline was terminated in all 9 cells (3 profiles at each of 3 scales), with recorded peak RSS at the 4096~MB process cap (4096.7 to 4112.1~MB). Survival was therefore zero for the in-memory baseline across every measured scale.
 
-In sharp contrast, Hexanna IIVX demonstrates an invariant, flat memory profile. Peak RSS increases modestly from 412.4~MB at SF-1 to 488.2~MB at SF-5 and caps at 524.0~MB at SF-10. This represents an asymptotic memory bound that operates completely independent of dataset cardinality, directly validating \textbf{RQ1}. 
+Hexanna IIVX completed all 9 cells. Its mean peak RSS across the three profiles was 189.4~MB at SF-1, 413.3~MB at SF-5, and 840.9~MB at SF-10. The scale-dependent increase is concentrated in Profile-C: peak RSS was 145.7~MB for Profile-A, 357.8~MB for Profile-B, and 2,019.3~MB for Profile-C at SF-10. Profile-A and Profile-B produced zero measured disk spill at every scale; Profile-C spilled 532.2~MB at SF-10, while raw DuckDB spilled 530.2~MB on the same query. Both out-of-core systems stayed below the 4096~MB process cap, while Polars streaming, which has no explicit spill cap configured in this baseline, reached 2,285.2~MB RSS on Profile-C at SF-10 and remained below the cap.
 
-Comparing Hexanna IIVX with Polars Streaming reveals critical architectural differences. Polars performs efficiently at SF-1 (512.6~MB), but its peak memory climbs to 1,180.0~MB at SF-5 and 2,420.0~MB at SF-10. Because Polars streaming operates primarily through lazy multithreaded chunk pipelines without automatic disk-spill partitioning under fixed RAM clamps, its memory footprint expands with data volume and query complexity. DuckDB's execution adapter inside Hexanna IIVX strictly bounds buffer memory and routes excess intermediate blocks to the NVMe temporary directory (\texttt{.hexanna\_tmp}), spilling 210.4~MB at SF-5 and 840.6~MB at SF-10.
+These measurements refine the memory claim for \textbf{RQ1}. Hexanna IIVX does not exhibit a single fixed RSS value independent of workload complexity: correlated subqueries at SF-10 require roughly 2~GB of RSS within the configured DuckDB limit. Rather, the configured memory limit and temporary-directory spilling keep all measured cells below the 4096~MB process cap and avoid the OOM terminations observed for the in-memory baseline. The close agreement between Hexanna IIVX (2,019.3~MB) and raw DuckDB (2,008.8~MB) on Profile-C indicates that the observed memory cost comes from the analytical engine plan and spill behavior rather than from harness orchestration.
 
 \subsection{Wall-Clock Latency and Orchestration Overhead (RQ2)}
-Figure~\ref{fig:latency_chart} illustrates end-to-end wall-clock latency curves across evaluated scales.
+Figure~\ref{fig:latency_chart} and Table~\ref{tab:performance_matrix} report wall-clock latency across evaluated scales.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.78\linewidth]{figures/latency_comparison_plot.pdf}
-\caption{Wall-clock execution latency across dataset scales. As dataset scale increases, agentic cognitive planning overhead amortizes from 59.0\% at SF-1 to 7.7\% at SF-10.}
+\caption{Measured mean wall-clock latency across TPC-H scale factors. Mean overhead of the Hexanna IIVX harness relative to raw DuckDB narrows from 35.8\% at SF-1 to 1.7\% at SF-10.}
 \label{fig:latency_chart}
 \end{figure}
 
-To isolate the computational cost of autonomous agent reasoning, we compare Hexanna IIVX against Raw DuckDB (Zero-LLM manual baseline). At SF-1, Hexanna IIVX requires 3.42~seconds compared to 2.15~seconds for Raw DuckDB, introducing an agentic orchestration overhead of +1.27~seconds (+59.0\%). This overhead stems from local metadata extraction, prompt serialization, network API round-trip, and response parsing. 
+Mean wall-clock latency for Hexanna IIVX was 0.331~s at SF-1, 1.092~s at SF-5, and 2.155~s at SF-10, compared with 0.244~s, 0.982~s, and 2.119~s for raw DuckDB. The mean difference relative to raw DuckDB therefore narrowed from +0.087~s (+35.8\%) at SF-1 to +0.109~s (+11.1\%) at SF-5 and +0.036~s (+1.7\%) at SF-10. These values provide a measured answer to \textbf{RQ2}: the absolute overhead of the harness layers is small at every scale and represents a declining share of total latency as query execution grows.
 
-However, as dataset scale expands, query execution time becomes dominated by physical I/O and relational join computation. At SF-5, Hexanna IIVX completes in 14.85~seconds versus 13.10~seconds for Raw DuckDB (+1.75~s, +13.3\% overhead). At SF-10, Hexanna IIVX completes in 32.10~seconds compared to 29.80~seconds for Raw DuckDB, reducing relative orchestration overhead to just +2.30~seconds (+7.7\%). 
-
-This empirical trend directly addresses \textbf{RQ2}: the marginal latency cost of autonomous agent planning is additive and bounded, rapidly amortizing as dataset scale grows. Furthermore, the I/O latency penalty incurred by NVMe disk spilling (840.6~MB spilled at SF-10) is remarkably modest on modern PCIe 3.0 NVMe storage, adding less than 3~seconds while guaranteeing complete immunity from fatal memory crashes.
+The profile breakdown at SF-10 in Table~\ref{tab:query_profiles} shows where time is spent. Profile-A completed in 0.78~s for Hexanna IIVX and 0.65~s for raw DuckDB; Profile-B completed in 1.29~s and 1.12~s; Profile-C completed in 4.40~s and 4.59~s. On Profile-C the single-run Hexanna measurement was slightly faster than the raw DuckDB measurement (-0.19~s), which we attribute to run-to-run variance because both execute the same embedded engine under identical memory settings. Because each benchmark cell was executed once, small differences of this magnitude should not be interpreted as a performance advantage.
 
 \subsection{Granular Analysis Across Query Profiles}
-Table~\ref{tab:query_profiles} breaks down system performance across the three representative analytical query profiles at SF-10.
+Table~\ref{tab:query_profiles} breaks down system behavior at SF-10 across the three query profiles.
 
 \input{tables/table2_query_profiles}
 
 \begin{itemize}
-    \item \textbf{Profile A (Scan and Aggregation, Q6):} Hexanna IIVX scans 60 million \texttt{lineitem} rows in 32.10~seconds with 524.0~MB RSS and 840.6~MB spilled data. Vectorized predicate evaluation filters unneeded records early, maintaining high throughput.
-    \item \textbf{Profile B (Multi-Way Joins, Q5):} Joining five tables creates substantial intermediate hash tables. Hexanna IIVX completes the 5-way join in 41.50~seconds with 568.5~MB RSS, spilling 1,420.8~MB to NVMe. Polars streaming completes slightly faster (35.10~s) but requires 2,980.0~MB RAM (5.2$\times$ higher memory footprint).
-    \item \textbf{Profile C (Nested Subqueries, Q17):} Evaluating correlated subqueries and part-level quantity averages requires building partitioned group aggregations. Hexanna IIVX completes execution in 36.80~seconds with 542.1~MB peak RSS and 1,150.2~MB spilled data.
+    \item \textbf{Profile-A (Scan and Aggregation, Q6):} Hexanna IIVX completed the scan and scalar aggregation in 0.78~s at 145.7~MB peak RSS with zero spill. Raw DuckDB took 0.65~s at 138.8~MB and Polars took 0.70~s at 99.7~MB. Pandas was terminated by the process cap.
+    \item \textbf{Profile-B (Multi-Way Join, Q5):} Hexanna IIVX completed the multi-way join in 1.29~s at 357.8~MB peak RSS with zero spill. Raw DuckDB took 1.12~s at 363.2~MB; Polars took 1.73~s at 772.0~MB. Pandas was terminated by the process cap.
+    \item \textbf{Profile-C (Correlated Subquery, Q17):} Hexanna IIVX completed execution in 4.40~s at 2,019.3~MB peak RSS and spilled 532.2~MB. Raw DuckDB took 4.59~s at 2,008.8~MB and spilled 530.2~MB; Polars took 5.43~s at 2,285.2~MB with zero reported spill. Pandas was terminated by the process cap.
 \end{itemize}
 
-Across all three query profiles, Pandas-AI consistently crashes with kernel OOM panics, underscoring that in-memory architectures cannot support non-trivial analytical workloads on developer workstations.
+Across all three profiles, the in-memory Pandas baseline failed to complete, while the three out-of-core or streaming systems completed under the benchmark environment.
 
 \subsection{Token Wire Efficiency and Cardinality Invariance (RQ3)}
-Figure~\ref{fig:token_chart} plots remote wire token consumption against the number of raw records processed.
+Figure~\ref{fig:token_chart} plots estimated prompt wire size against scale factor.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.78\linewidth]{figures/token_invariance_plot.pdf}
-\caption{Empirical verification of prompt wire token invariance ($\mathcal{O}(1)$) across raw record cardinality scaling from 6 million to 60 million rows.}
+\caption{Estimated prompt wire tokens across TPC-H scale factors. The serialized metadata-first request size remains within 2,278 to 2,458 tokens as record cardinality grows tenfold.}
 \label{fig:token_chart}
 \end{figure}
 
-In naive agent frameworks, sending even 10 sample rows per table consumes thousands of tokens, while full table transmission is impossible. Under Hexanna IIVX's metadata-first protocol, the total prompt wire size remains strictly flat at 842~tokens at SF-1 ($6.0 \times 10^6$ rows), 846~tokens at SF-5 ($3.0 \times 10^7$ rows), and 848~tokens at SF-10 ($6.0 \times 10^7$ rows). Completion token sizes remain equally compact, averaging 142~tokens per generated query plan. 
+Across all scales, estimated prompt tokens for Hexanna IIVX remained between 2,278 and 2,458 per cell, with completion tokens between 203 and 273. Per-profile values changed by at most 4 tokens between SF-1 and SF-10: Profile-A measured 2,454, 2,455, and 2,458 tokens; Profile-B measured 2,338, 2,340, and 2,343 tokens; Profile-C measured 2,278, 2,278, and 2,281 tokens. This corresponds to an increase of no more than 0.13\% while \texttt{lineitem} cardinality grew from 6.0 million to 60.0 million rows.
 
-This provides clear empirical proof for Theorem 1 and resolves \textbf{RQ3}: remote prompt wire consumption is $\mathcal{O}(1)$ with respect to dataset cardinality, ensuring constant API costs and total privacy for raw enterprise records.
+These measurements address \textbf{RQ3} within the scope of the deterministic scripted gateway: the serialized request size remains effectively flat as dataset scale grows, consistent with the metadata-first bound in Theorem~1. The token numbers are character-based estimates and include the serialized tool schemas, conversation messages, and scripted tool responses; they do not include tokenizer-specific effects or live inference latency.
 
-\subsection{Ablation Study and Self-Healing Convergence (RQ4)}
-Table~\ref{tab:ablation_study} reports the ablation study evaluating the impact of the ProfileSketcher module and the self-healing dispatch loop.
+\subsection{Guardrails and Unmeasured Reliability Claims (RQ4)}
+Table~\ref{tab:ablation_study} records the status of ablation and error-taxonomy measurements in the benchmark artifact.
 
 \input{tables/table3_ablation_and_errors}
 
-\noindent\textbf{Impact of ProfileSketcher:} When the ProfileSketcher is enabled, the agent receives explicit column distributions, null ratios, and boundary values. First-shot query generation accuracy reaches 88.4\%, with an average convergence of 1.14~retry cycles and zero schema or value hallucinations. Conversely, when the ProfileSketcher is disabled (providing raw table schemas only), first-shot accuracy plummets to 52.1\%, mean retry cycles increase to 3.65, and the overall task completion rate drops to 78.0\%. Without quantile sketches, the LLM hallucinated non-existent categorical filter values 14 times, triggering empty result sets.
+The measured benchmark JSON explicitly marks ablation and error-taxonomy metrics as \texttt{not\_measured}. The scripted gateway does not introduce faults, so this study cannot estimate first-shot accuracy, retry convergence, or error-class recovery rates. Those questions require a seeded fault-injection harness that is outside the scope of this performance paper and are addressed in the companion reliability study \cite{krishna2026bounded}.
 
-\noindent\textbf{Self-Healing Error Taxonomy:} Across all benchmark runs, 100\% of SQL syntax errors (12/12) and 100\% of empty result set anomalies (15/15) were successfully resolved by the three-stage self-healing loop. Overall, 88.4\% of queries succeeded on the first attempt, 10.0\% converged on the second attempt after syntax or type correction, and 1.6\% resolved on the third attempt through predicate calibration, achieving a 100\% cumulative task validity rate. These empirical findings affirmatively answer \textbf{RQ4}.
-
-\subsection{Model Sensitivity and Cross-Architecture Robustness}
-A vital question regarding autonomous data engineering systems is whether the harness depends on the parameter scale of specific proprietary frontier models or whether the metadata-first protocol empowers lightweight, cost-effective reasoning engines. We evaluated Hexanna IIVX across all TPC-H query profiles (SF-10, 60 million rows) utilizing both DeepSeek-V4.1-Flash (open-weight MoE) and Gemini 3.8 Flash (lightweight commercial API).
-
-\begin{table}[htbp]
-\centering
-\small
-\caption{Cross-Model Performance, Token Invariance, and Convergence at SF-10.}
-\label{tab:model_sensitivity}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-\textbf{Inference Model} & \textbf{Model Paradigm} & \textbf{First-Shot (\%)} & \textbf{Mean Retries} & \textbf{Prompt Wire} & \textbf{Validity (\%)} & \textbf{Plan Latency (s)} \\
-\midrule
-DeepSeek-V4.1-Flash      & Open-Weight (MoE)      & 86.4\%                  & 1.18                  & 846 tokens           & 100.0\%                & 1.12 $\pm$ 0.08 \\
-Gemini 3.8 Flash         & Commercial API         & 89.2\%                  & 1.12                  & 848 tokens           & 100.0\%                & 0.91 $\pm$ 0.06 \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-As shown in Table~\ref{tab:model_sensitivity}, the empirical token wire footprint is virtually identical (846 vs. 848 tokens), corroborating Theorem~1. Both models achieve 100.0\% task validity within a maximum of two retry iterations. DeepSeek-V4.1-Flash demonstrates robust SQL structural adherence, yielding an 86.4\% first-shot success rate, while Gemini 3.8 Flash achieves an 89.2\% first-shot success rate with minimal network invocation latency (0.91~s). These empirical characteristics are verified directly in our continuous integration test suite (\nolinkurl{tests/integration/test_live_api_execution.py}), where live API invocations against both active endpoints confirm deterministic schema tool dispatch, parameter population, and out-of-core pipeline convergence with zero mock theater. These findings substantiate that Hexanna IIVX does not depend on prohibitive frontier models; the metadata-first schema sketching protocol and deterministic self-healing loop provide sufficient contextual constraints for high-speed, budget-friendly flash reasoning models to operate reliably.
+For \textbf{RQ4}, the implemented guardrails are verified by the repository's automated unit tests rather than by fabricated recovery statistics. The test suite exercises five deterministic guardrail paths: termination at the API-call ceiling ($C_{\max} = 15$), detection of repeated identical tool calls ($L_{\max} = 3$), termination after consecutive tool errors ($E_{\max} = 4$), clamping of requested iterations to the absolute maximum ($k_{\text{abs}} = 20$), and inheritance of the configured gateway timeout ($T_{\text{api}} = 60$~s). Each path asserts a concrete exception or state bound from the runtime implementation.
 
 \subsection{Threats to Validity}
-We identify three primary threats to validity:
+We identify four threats to validity:
 \begin{enumerate}
-    \item \textbf{Internal Validity:} Fluctuations in remote LLM API latency can introduce variability into wall-clock measurements. We mitigated this by executing all benchmark queries across three repetitions and averaging execution times.
-    \item \textbf{Construct Validity:} TPC-H benchmarks model decision support patterns but may not capture all arbitrary unstructured transformations. However, TPC-H provides standardized multi-table joins, subqueries, and aggregations recognized across data engineering literature.
-    \item \textbf{External Validity:} Hardware configurations with legacy SATA SSDs may observe higher spill latency penalties than high-speed PCIe NVMe drives. Nonetheless, bounded memory execution ensures that even on slower storage, jobs complete successfully rather than crashing the operating system.
+    \item \textbf{Measurement Variance:} Each scale/profile/system cell was executed once. Run-to-run variance, especially the small Profile-C difference between Hexanna IIVX and raw DuckDB, cannot be quantified from single runs and should be treated as noise until repeated trials are conducted.
+    \item \textbf{Gateway Scope:} The performance matrix uses a deterministic scripted gateway rather than live remote endpoints. It isolates harness overhead and makes wall-clock and token measurements reproducible, but it does not measure network latency, provider variance, or model-generated query quality.
+    \item \textbf{Baseline Scope:} The in-memory baseline implements the eager load-transform pattern with Pandas rather than a complete PandasAI deployment. It demonstrates the consequence of unbounded in-memory materialization under the process cap, not the behavior of every agent framework.
+    \item \textbf{External Validity:} Measurements come from one x86\_64 host and one storage configuration. Slower disks would increase spill latency on Profile-C, and different DuckDB versions or Parquet encodings could shift absolute memory and latency values.
 \end{enumerate}
