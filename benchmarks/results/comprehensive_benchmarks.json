@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "timestamp": 1797843453.4255009,
-    "data_dir": "/app/benchmarks/data",
+    "timestamp": 1797867457.692756,
+    "data_dir": "benchmarks/data",
     "profiles": [
       "Profile-A (Scan/Agg)",
       "Profile-B (Multi-Join)",
@@ -20,7 +20,8 @@
     ],
     "memory_limit": "2GB",
     "process_memory_cap_mb": 4096,
-    "worker_timeout_sec": 600.0,
+    "worker_timeout_sec": 900.0,
+    "repetitions": 3,
     "hardware": {
       "cpu_model": "Intel(R) Core(TM) Ultra 5 115U",
       "cpu_cores_physical": 8,
@@ -28,15 +29,15 @@
       "total_ram_mb": 15029.84,
       "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.41",
       "python_version": "3.11.18",
-      "git_commit": "c1a2179214cc11cf6d3631e52a9f7965b02eb992"
+      "git_commit": "fe2ff0e9b0adc6dcaeb035f906af1d17105f1fc7"
     },
-    "protocol": "Each system/profile/scale cell runs in an isolated child process. Peak RSS is sampled from the child process tree at 10 ms intervals. Cells exceeding process_memory_cap_mb are killed and reported as OOM_KILLED. Disk spill is the peak size of the per-cell DuckDB temp directory."
+    "protocol": "Each system/profile/scale/repetition cell runs in an isolated child process. Peak RSS is sampled from the child process tree at 10 ms intervals. Cells exceeding process_memory_cap_mb are killed and reported as OOM_KILLED. Disk spill is the peak size of the per-cell DuckDB temp directory. Aggregates report mean, sample standard deviation, and 95% t-based confidence interval across repetitions."
   },
   "datasets": [
     {
       "scale_factor": 1.0,
       "scale_label": "SF-1 (1 GB)",
-      "data_dir": "/app/benchmarks/data/sf1",
+      "data_dir": "benchmarks/data/sf1",
       "lineitem_rows": 6001215,
       "total_parquet_mb": 189.0176,
       "total_parquet_bytes": 198199369
@@ -44,7 +45,7 @@
     {
       "scale_factor": 5.0,
       "scale_label": "SF-5 (5 GB)",
-      "data_dir": "/app/benchmarks/data/sf5",
+      "data_dir": "benchmarks/data/sf5",
       "lineitem_rows": 29999795,
       "total_parquet_mb": 973.521,
       "total_parquet_bytes": 1020810778
@@ -52,7 +53,7 @@
     {
       "scale_factor": 10.0,
       "scale_label": "SF-10 (10 GB)",
-      "data_dir": "/app/benchmarks/data/sf10",
+      "data_dir": "benchmarks/data/sf10",
       "lineitem_rows": 59986052,
       "total_parquet_mb": 1975.3272,
       "total_parquet_bytes": 2071280720
@@ -67,10 +68,11 @@
       "system_key": "hexanna",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 126.92,
-      "wall_clock_sec": 0.228,
-      "prompt_tokens": 2454,
-      "completion_tokens": 203,
+      "repetition": 1,
+      "peak_rss_mb": 128.06,
+      "wall_clock_sec": 0.2373,
+      "prompt_tokens": 2445,
+      "completion_tokens": 200,
       "disk_spill_mb": 0.0,
       "status": "success",
       "output_rows": 1,
@@ -84,8 +86,9 @@
       "system_key": "raw_duckdb",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 118.93,
-      "wall_clock_sec": 0.1544,
+      "repetition": 1,
+      "peak_rss_mb": 123.75,
+      "wall_clock_sec": 0.1549,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -100,8 +103,9 @@
       "system_key": "polars",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 88.26,
-      "wall_clock_sec": 0.2759,
+      "repetition": 1,
+      "peak_rss_mb": 88.77,
+      "wall_clock_sec": 0.4527,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -116,8 +120,9 @@
       "system_key": "pandas",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 4097.33,
-      "wall_clock_sec": 5.8772,
+      "repetition": 1,
+      "peak_rss_mb": 4102.65,
+      "wall_clock_sec": 6.2628,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -132,10 +137,11 @@
       "system_key": "hexanna",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 162.89,
-      "wall_clock_sec": 0.2792,
-      "prompt_tokens": 2338,
-      "completion_tokens": 271,
+      "repetition": 1,
+      "peak_rss_mb": 168.7,
+      "wall_clock_sec": 0.3798,
+      "prompt_tokens": 2329,
+      "completion_tokens": 265,
       "disk_spill_mb": 0.0,
       "status": "success",
       "output_rows": 1,
@@ -149,8 +155,9 @@
       "system_key": "raw_duckdb",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 150.06,
-      "wall_clock_sec": 0.1961,
+      "repetition": 1,
+      "peak_rss_mb": 153.77,
+      "wall_clock_sec": 0.2055,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -165,8 +172,9 @@
       "system_key": "polars",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 154.0,
-      "wall_clock_sec": 0.2676,
+      "repetition": 1,
+      "peak_rss_mb": 157.82,
+      "wall_clock_sec": 0.3402,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -181,8 +189,9 @@
       "system_key": "pandas",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 4098.47,
-      "wall_clock_sec": 6.1425,
+      "repetition": 1,
+      "peak_rss_mb": 4100.75,
+      "wall_clock_sec": 6.5675,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -197,10 +206,11 @@
       "system_key": "hexanna",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 278.49,
-      "wall_clock_sec": 0.4847,
-      "prompt_tokens": 2278,
-      "completion_tokens": 230,
+      "repetition": 1,
+      "peak_rss_mb": 291.07,
+      "wall_clock_sec": 0.4634,
+      "prompt_tokens": 2269,
+      "completion_tokens": 225,
       "disk_spill_mb": 0.0,
       "status": "success",
       "output_rows": 1,
@@ -214,8 +224,9 @@
       "system_key": "raw_duckdb",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 316.4,
-      "wall_clock_sec": 0.3801,
+      "repetition": 1,
+      "peak_rss_mb": 271.47,
+      "wall_clock_sec": 0.3603,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -230,8 +241,9 @@
       "system_key": "polars",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 511.55,
-      "wall_clock_sec": 0.543,
+      "repetition": 1,
+      "peak_rss_mb": 505.22,
+      "wall_clock_sec": 0.5153,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -246,8 +258,423 @@
       "system_key": "pandas",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 4099.91,
-      "wall_clock_sec": 6.943,
+      "repetition": 1,
+      "peak_rss_mb": 4102.38,
+      "wall_clock_sec": 7.0839,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 125.55,
+      "wall_clock_sec": 0.2468,
+      "prompt_tokens": 2445,
+      "completion_tokens": 200,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 110.95,
+      "wall_clock_sec": 0.1559,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 88.31,
+      "wall_clock_sec": 0.1952,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 4102.88,
+      "wall_clock_sec": 7.6995,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 156.17,
+      "wall_clock_sec": 0.2887,
+      "prompt_tokens": 2329,
+      "completion_tokens": 265,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 145.86,
+      "wall_clock_sec": 0.206,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 157.99,
+      "wall_clock_sec": 0.2372,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 25
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 4100.81,
+      "wall_clock_sec": 6.6718,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 278.59,
+      "wall_clock_sec": 0.4107,
+      "prompt_tokens": 2269,
+      "completion_tokens": 225,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 289.57,
+      "wall_clock_sec": 0.3605,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 506.28,
+      "wall_clock_sec": 0.5046,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 4098.53,
+      "wall_clock_sec": 6.5806,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 126.81,
+      "wall_clock_sec": 0.2261,
+      "prompt_tokens": 2445,
+      "completion_tokens": 200,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 118.69,
+      "wall_clock_sec": 0.1535,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 89.25,
+      "wall_clock_sec": 0.1947,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 4103.3,
+      "wall_clock_sec": 6.7265,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 158.14,
+      "wall_clock_sec": 0.2776,
+      "prompt_tokens": 2329,
+      "completion_tokens": 265,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 159.96,
+      "wall_clock_sec": 0.2267,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 158.31,
+      "wall_clock_sec": 0.2583,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 25
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 4101.56,
+      "wall_clock_sec": 6.6182,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 276.89,
+      "wall_clock_sec": 0.4325,
+      "prompt_tokens": 2269,
+      "completion_tokens": 225,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 265.33,
+      "wall_clock_sec": 0.3824,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 525.77,
+      "wall_clock_sec": 0.5369,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "rows": 6001215,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 4100.26,
+      "wall_clock_sec": 7.4706,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -262,10 +689,11 @@
       "system_key": "hexanna",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 134.06,
-      "wall_clock_sec": 0.411,
-      "prompt_tokens": 2455,
-      "completion_tokens": 203,
+      "repetition": 1,
+      "peak_rss_mb": 135.61,
+      "wall_clock_sec": 0.4239,
+      "prompt_tokens": 2445,
+      "completion_tokens": 200,
       "disk_spill_mb": 0.0,
       "status": "success",
       "output_rows": 1,
@@ -279,8 +707,9 @@
       "system_key": "raw_duckdb",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 130.99,
-      "wall_clock_sec": 0.3214,
+      "repetition": 1,
+      "peak_rss_mb": 126.7,
+      "wall_clock_sec": 0.35,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -295,8 +724,9 @@
       "system_key": "polars",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 96.07,
-      "wall_clock_sec": 0.3734,
+      "repetition": 1,
+      "peak_rss_mb": 91.1,
+      "wall_clock_sec": 0.3603,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -311,8 +741,9 @@
       "system_key": "pandas",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 4112.14,
-      "wall_clock_sec": 5.6583,
+      "repetition": 1,
+      "peak_rss_mb": 4115.15,
+      "wall_clock_sec": 5.809,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -327,10 +758,11 @@
       "system_key": "hexanna",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 280.41,
-      "wall_clock_sec": 0.9478,
-      "prompt_tokens": 2340,
-      "completion_tokens": 271,
+      "repetition": 1,
+      "peak_rss_mb": 284.95,
+      "wall_clock_sec": 0.8955,
+      "prompt_tokens": 2329,
+      "completion_tokens": 265,
       "disk_spill_mb": 0.0,
       "status": "success",
       "output_rows": 1,
@@ -344,8 +776,9 @@
       "system_key": "raw_duckdb",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 270.09,
-      "wall_clock_sec": 0.8274,
+      "repetition": 1,
+      "peak_rss_mb": 258.1,
+      "wall_clock_sec": 0.8101,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -360,8 +793,9 @@
       "system_key": "polars",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 452.4,
-      "wall_clock_sec": 0.9271,
+      "repetition": 1,
+      "peak_rss_mb": 451.66,
+      "wall_clock_sec": 0.9362,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -376,8 +810,9 @@
       "system_key": "pandas",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 4096.7,
-      "wall_clock_sec": 6.2798,
+      "repetition": 1,
+      "peak_rss_mb": 4103.68,
+      "wall_clock_sec": 6.7082,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -392,10 +827,11 @@
       "system_key": "hexanna",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 825.57,
-      "wall_clock_sec": 1.9158,
-      "prompt_tokens": 2278,
-      "completion_tokens": 230,
+      "repetition": 1,
+      "peak_rss_mb": 824.9,
+      "wall_clock_sec": 1.8381,
+      "prompt_tokens": 2270,
+      "completion_tokens": 225,
       "disk_spill_mb": 0.0,
       "status": "success",
       "output_rows": 1,
@@ -409,8 +845,9 @@
       "system_key": "raw_duckdb",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 951.22,
-      "wall_clock_sec": 1.7977,
+      "repetition": 1,
+      "peak_rss_mb": 824.65,
+      "wall_clock_sec": 1.9692,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -425,8 +862,9 @@
       "system_key": "polars",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 1448.16,
-      "wall_clock_sec": 2.59,
+      "repetition": 1,
+      "peak_rss_mb": 1428.41,
+      "wall_clock_sec": 2.6082,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -441,8 +879,423 @@
       "system_key": "pandas",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 4105.58,
-      "wall_clock_sec": 5.1134,
+      "repetition": 1,
+      "peak_rss_mb": 4100.83,
+      "wall_clock_sec": 13.1029,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 135.68,
+      "wall_clock_sec": 0.5251,
+      "prompt_tokens": 2445,
+      "completion_tokens": 200,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 128.61,
+      "wall_clock_sec": 0.3764,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 89.04,
+      "wall_clock_sec": 0.5541,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 4117.87,
+      "wall_clock_sec": 5.845,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 285.16,
+      "wall_clock_sec": 0.8808,
+      "prompt_tokens": 2329,
+      "completion_tokens": 265,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 269.87,
+      "wall_clock_sec": 0.8035,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 445.93,
+      "wall_clock_sec": 0.9783,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 25
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 4123.01,
+      "wall_clock_sec": 6.9147,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 823.16,
+      "wall_clock_sec": 1.7905,
+      "prompt_tokens": 2270,
+      "completion_tokens": 225,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 818.74,
+      "wall_clock_sec": 1.9967,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 1431.07,
+      "wall_clock_sec": 2.6045,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 4107.09,
+      "wall_clock_sec": 6.1095,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 133.75,
+      "wall_clock_sec": 0.4333,
+      "prompt_tokens": 2445,
+      "completion_tokens": 200,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 127.19,
+      "wall_clock_sec": 0.353,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 94.31,
+      "wall_clock_sec": 0.3904,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 4121.73,
+      "wall_clock_sec": 6.046,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 282.62,
+      "wall_clock_sec": 0.874,
+      "prompt_tokens": 2329,
+      "completion_tokens": 265,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 251.77,
+      "wall_clock_sec": 0.8152,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 497.91,
+      "wall_clock_sec": 0.9433,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 25
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 4110.7,
+      "wall_clock_sec": 6.8652,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 829.4,
+      "wall_clock_sec": 1.8304,
+      "prompt_tokens": 2270,
+      "completion_tokens": 225,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 813.79,
+      "wall_clock_sec": 1.9764,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 1431.03,
+      "wall_clock_sec": 2.592,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "rows": 29999795,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 4107.89,
+      "wall_clock_sec": 5.9172,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -457,10 +1310,11 @@
       "system_key": "hexanna",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 145.7,
-      "wall_clock_sec": 0.7813,
-      "prompt_tokens": 2458,
-      "completion_tokens": 203,
+      "repetition": 1,
+      "peak_rss_mb": 141.64,
+      "wall_clock_sec": 0.7339,
+      "prompt_tokens": 2448,
+      "completion_tokens": 201,
       "disk_spill_mb": 0.0,
       "status": "success",
       "output_rows": 1,
@@ -474,8 +1328,9 @@
       "system_key": "raw_duckdb",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 138.81,
-      "wall_clock_sec": 0.6514,
+      "repetition": 1,
+      "peak_rss_mb": 131.69,
+      "wall_clock_sec": 0.6146,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -490,8 +1345,9 @@
       "system_key": "polars",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 99.69,
-      "wall_clock_sec": 0.7046,
+      "repetition": 1,
+      "peak_rss_mb": 93.18,
+      "wall_clock_sec": 0.6365,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -506,8 +1362,9 @@
       "system_key": "pandas",
       "profile": "Profile-A (Scan/Agg)",
       "profile_key": "a",
-      "peak_rss_mb": 4097.68,
-      "wall_clock_sec": 14.5434,
+      "repetition": 1,
+      "peak_rss_mb": 4106.39,
+      "wall_clock_sec": 5.8505,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -522,10 +1379,11 @@
       "system_key": "hexanna",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 357.76,
-      "wall_clock_sec": 1.2863,
-      "prompt_tokens": 2343,
-      "completion_tokens": 273,
+      "repetition": 1,
+      "peak_rss_mb": 375.66,
+      "wall_clock_sec": 1.7064,
+      "prompt_tokens": 2333,
+      "completion_tokens": 266,
       "disk_spill_mb": 0.0,
       "status": "success",
       "output_rows": 1,
@@ -539,8 +1397,9 @@
       "system_key": "raw_duckdb",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 363.17,
-      "wall_clock_sec": 1.1182,
+      "repetition": 1,
+      "peak_rss_mb": 360.91,
+      "wall_clock_sec": 1.7064,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -555,8 +1414,9 @@
       "system_key": "polars",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 771.98,
-      "wall_clock_sec": 1.7281,
+      "repetition": 1,
+      "peak_rss_mb": 708.11,
+      "wall_clock_sec": 1.7772,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -571,8 +1431,9 @@
       "system_key": "pandas",
       "profile": "Profile-B (Multi-Join)",
       "profile_key": "b",
-      "peak_rss_mb": 4096.93,
-      "wall_clock_sec": 6.6965,
+      "repetition": 1,
+      "peak_rss_mb": 4101.61,
+      "wall_clock_sec": 6.5974,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -587,11 +1448,12 @@
       "system_key": "hexanna",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 2019.28,
-      "wall_clock_sec": 4.3984,
-      "prompt_tokens": 2281,
-      "completion_tokens": 232,
-      "disk_spill_mb": 532.16,
+      "repetition": 1,
+      "peak_rss_mb": 1974.93,
+      "wall_clock_sec": 4.7622,
+      "prompt_tokens": 2273,
+      "completion_tokens": 226,
+      "disk_spill_mb": 843.47,
       "status": "success",
       "output_rows": 1,
       "iterations": 3
@@ -604,11 +1466,12 @@
       "system_key": "raw_duckdb",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 2008.79,
-      "wall_clock_sec": 4.5881,
+      "repetition": 1,
+      "peak_rss_mb": 2020.43,
+      "wall_clock_sec": 4.454,
       "prompt_tokens": 0,
       "completion_tokens": 0,
-      "disk_spill_mb": 530.19,
+      "disk_spill_mb": 497.44,
       "status": "success",
       "output_rows": 1
     },
@@ -620,8 +1483,9 @@
       "system_key": "polars",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 2285.23,
-      "wall_clock_sec": 5.4298,
+      "repetition": 1,
+      "peak_rss_mb": 2238.66,
+      "wall_clock_sec": 5.238,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
@@ -636,13 +1500,1915 @@
       "system_key": "pandas",
       "profile": "Profile-C (Subquery/Window)",
       "profile_key": "c",
-      "peak_rss_mb": 4104.57,
-      "wall_clock_sec": 5.3871,
+      "repetition": 1,
+      "peak_rss_mb": 4126.7,
+      "wall_clock_sec": 17.1065,
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "disk_spill_mb": 0.0,
       "status": "OOM_KILLED",
       "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 138.77,
+      "wall_clock_sec": 0.9164,
+      "prompt_tokens": 2448,
+      "completion_tokens": 201,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 131.85,
+      "wall_clock_sec": 0.5833,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 94.39,
+      "wall_clock_sec": 0.8812,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 2,
+      "peak_rss_mb": 4116.53,
+      "wall_clock_sec": 6.1446,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 372.27,
+      "wall_clock_sec": 1.7936,
+      "prompt_tokens": 2333,
+      "completion_tokens": 266,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 357.39,
+      "wall_clock_sec": 1.7458,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 718.43,
+      "wall_clock_sec": 1.8794,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 25
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 2,
+      "peak_rss_mb": 4105.48,
+      "wall_clock_sec": 18.0552,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 2014.26,
+      "wall_clock_sec": 3.7709,
+      "prompt_tokens": 2273,
+      "completion_tokens": 226,
+      "disk_spill_mb": 524.34,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 1989.44,
+      "wall_clock_sec": 4.5763,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 531.12,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 2239.67,
+      "wall_clock_sec": 5.4511,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 2,
+      "peak_rss_mb": 4101.19,
+      "wall_clock_sec": 6.0173,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 141.58,
+      "wall_clock_sec": 0.762,
+      "prompt_tokens": 2448,
+      "completion_tokens": 201,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 129.49,
+      "wall_clock_sec": 0.6311,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 94.99,
+      "wall_clock_sec": 0.6585,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "repetition": 3,
+      "peak_rss_mb": 4102.16,
+      "wall_clock_sec": 21.7798,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 381.66,
+      "wall_clock_sec": 1.8098,
+      "prompt_tokens": 2333,
+      "completion_tokens": 266,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 362.79,
+      "wall_clock_sec": 1.7836,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 729.01,
+      "wall_clock_sec": 1.897,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 25
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "repetition": 3,
+      "peak_rss_mb": 4107.23,
+      "wall_clock_sec": 16.3922,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 2021.7,
+      "wall_clock_sec": 4.0917,
+      "prompt_tokens": 2273,
+      "completion_tokens": 226,
+      "disk_spill_mb": 514.03,
+      "status": "success",
+      "output_rows": 1,
+      "iterations": 3
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 1975.01,
+      "wall_clock_sec": 4.6558,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 588.84,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 2235.17,
+      "wall_clock_sec": 5.3677,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "success",
+      "output_rows": 1
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "rows": 59986052,
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "repetition": 3,
+      "peak_rss_mb": 4121.22,
+      "wall_clock_sec": 12.484,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "disk_spill_mb": 0.0,
+      "status": "OOM_KILLED",
+      "error": "Worker terminated by monitor: OOM_KILLED"
+    }
+  ],
+  "aggregates": [
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 126.8067,
+        "std": 1.255,
+        "ci95": 3.1179,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.2367,
+        "std": 0.0104,
+        "ci95": 0.0257,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 2445.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 200.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "runs": 3,
+      "successes": 0,
+      "failures": 3,
+      "statuses": {
+        "OOM_KILLED": 3
+      },
+      "peak_rss_mb": {
+        "mean": 4102.9433,
+        "std": 0.3296,
+        "ci95": 0.8188,
+        "n": 3
+      },
+      "wall_clock_sec": null,
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": null,
+      "completion_tokens": null
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 88.7767,
+        "std": 0.47,
+        "ci95": 1.1677,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.2809,
+        "std": 0.1488,
+        "ci95": 0.3697,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 117.7967,
+        "std": 6.4466,
+        "ci95": 16.0155,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.1548,
+        "std": 0.0012,
+        "ci95": 0.003,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 161.0033,
+        "std": 6.7379,
+        "ci95": 16.7392,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.3154,
+        "std": 0.0561,
+        "ci95": 0.1393,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 2329.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 265.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "runs": 3,
+      "successes": 0,
+      "failures": 3,
+      "statuses": {
+        "OOM_KILLED": 3
+      },
+      "peak_rss_mb": {
+        "mean": 4101.04,
+        "std": 0.4513,
+        "ci95": 1.1213,
+        "n": 3
+      },
+      "wall_clock_sec": null,
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": null,
+      "completion_tokens": null
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 158.04,
+        "std": 0.2488,
+        "ci95": 0.6181,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.2786,
+        "std": 0.0544,
+        "ci95": 0.1352,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 153.1967,
+        "std": 7.0675,
+        "ci95": 17.558,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.2127,
+        "std": 0.0121,
+        "ci95": 0.0301,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 282.1833,
+        "std": 7.7429,
+        "ci95": 19.2359,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.4355,
+        "std": 0.0265,
+        "ci95": 0.0658,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 2269.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 225.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "runs": 3,
+      "successes": 0,
+      "failures": 3,
+      "statuses": {
+        "OOM_KILLED": 3
+      },
+      "peak_rss_mb": {
+        "mean": 4100.39,
+        "std": 1.9283,
+        "ci95": 4.7905,
+        "n": 3
+      },
+      "wall_clock_sec": null,
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": null,
+      "completion_tokens": null
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 512.4233,
+        "std": 11.5707,
+        "ci95": 28.7455,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.5189,
+        "std": 0.0165,
+        "ci95": 0.0409,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 1.0,
+      "scale_label": "SF-1 (1 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 275.4567,
+        "std": 12.6022,
+        "ci95": 31.308,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.3677,
+        "std": 0.0127,
+        "ci95": 0.0316,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 135.0133,
+        "std": 1.0946,
+        "ci95": 2.7195,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.4608,
+        "std": 0.0559,
+        "ci95": 0.1389,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 2445.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 200.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "runs": 3,
+      "successes": 0,
+      "failures": 3,
+      "statuses": {
+        "OOM_KILLED": 3
+      },
+      "peak_rss_mb": {
+        "mean": 4118.25,
+        "std": 3.3064,
+        "ci95": 8.2143,
+        "n": 3
+      },
+      "wall_clock_sec": null,
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": null,
+      "completion_tokens": null
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 91.4833,
+        "std": 2.6558,
+        "ci95": 6.598,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.4349,
+        "std": 0.1043,
+        "ci95": 0.2591,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 127.5,
+        "std": 0.992,
+        "ci95": 2.4645,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.3598,
+        "std": 0.0145,
+        "ci95": 0.0359,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 284.2433,
+        "std": 1.4098,
+        "ci95": 3.5023,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.8834,
+        "std": 0.011,
+        "ci95": 0.0273,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 2329.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 265.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "runs": 3,
+      "successes": 0,
+      "failures": 3,
+      "statuses": {
+        "OOM_KILLED": 3
+      },
+      "peak_rss_mb": {
+        "mean": 4112.4633,
+        "std": 9.7849,
+        "ci95": 24.309,
+        "n": 3
+      },
+      "wall_clock_sec": null,
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": null,
+      "completion_tokens": null
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 465.1667,
+        "std": 28.5009,
+        "ci95": 70.8059,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.9526,
+        "std": 0.0225,
+        "ci95": 0.056,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 259.9133,
+        "std": 9.1852,
+        "ci95": 22.8192,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.8096,
+        "std": 0.0059,
+        "ci95": 0.0146,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 825.82,
+        "std": 3.2201,
+        "ci95": 7.9999,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 1.8197,
+        "std": 0.0256,
+        "ci95": 0.0635,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 2270.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 225.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "runs": 3,
+      "successes": 0,
+      "failures": 3,
+      "statuses": {
+        "OOM_KILLED": 3
+      },
+      "peak_rss_mb": {
+        "mean": 4105.27,
+        "std": 3.8659,
+        "ci95": 9.6042,
+        "n": 3
+      },
+      "wall_clock_sec": null,
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": null,
+      "completion_tokens": null
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 1430.17,
+        "std": 1.5243,
+        "ci95": 3.787,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 2.6016,
+        "std": 0.0085,
+        "ci95": 0.0211,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 5.0,
+      "scale_label": "SF-5 (5 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 819.06,
+        "std": 5.4371,
+        "ci95": 13.5075,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 1.9808,
+        "std": 0.0143,
+        "ci95": 0.0354,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 140.6633,
+        "std": 1.6399,
+        "ci95": 4.0742,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.8041,
+        "std": 0.0983,
+        "ci95": 0.2441,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 2448.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 201.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "runs": 3,
+      "successes": 0,
+      "failures": 3,
+      "statuses": {
+        "OOM_KILLED": 3
+      },
+      "peak_rss_mb": {
+        "mean": 4108.36,
+        "std": 7.3848,
+        "ci95": 18.3463,
+        "n": 3
+      },
+      "wall_clock_sec": null,
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": null,
+      "completion_tokens": null
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 94.1867,
+        "std": 0.922,
+        "ci95": 2.2905,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.7254,
+        "std": 0.1354,
+        "ci95": 0.3363,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-A (Scan/Agg)",
+      "profile_key": "a",
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 131.01,
+        "std": 1.3188,
+        "ci95": 3.2763,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 0.6097,
+        "std": 0.0243,
+        "ci95": 0.0603,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 376.53,
+        "std": 4.7551,
+        "ci95": 11.8132,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 1.7699,
+        "std": 0.0556,
+        "ci95": 0.1382,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 2333.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 266.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "runs": 3,
+      "successes": 0,
+      "failures": 3,
+      "statuses": {
+        "OOM_KILLED": 3
+      },
+      "peak_rss_mb": {
+        "mean": 4104.7733,
+        "std": 2.8759,
+        "ci95": 7.1446,
+        "n": 3
+      },
+      "wall_clock_sec": null,
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": null,
+      "completion_tokens": null
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 718.5167,
+        "std": 10.4503,
+        "ci95": 25.962,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 1.8512,
+        "std": 0.0647,
+        "ci95": 0.1607,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-B (Multi-Join)",
+      "profile_key": "b",
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 360.3633,
+        "std": 2.7412,
+        "ci95": 6.81,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 1.7453,
+        "std": 0.0386,
+        "ci95": 0.0959,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Hexanna IIVX",
+      "system_key": "hexanna",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 2003.63,
+        "std": 25.1318,
+        "ci95": 62.4358,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 4.2083,
+        "std": 0.5058,
+        "ci95": 1.2566,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 627.28,
+        "std": 187.297,
+        "ci95": 465.3091,
+        "n": 3,
+        "max": 843.47
+      },
+      "prompt_tokens": {
+        "mean": 2273.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 226.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Pandas (In-Memory)",
+      "system_key": "pandas",
+      "runs": 3,
+      "successes": 0,
+      "failures": 3,
+      "statuses": {
+        "OOM_KILLED": 3
+      },
+      "peak_rss_mb": {
+        "mean": 4116.37,
+        "std": 13.4288,
+        "ci95": 33.3616,
+        "n": 3
+      },
+      "wall_clock_sec": null,
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": null,
+      "completion_tokens": null
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Polars Streaming",
+      "system_key": "polars",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 2237.8333,
+        "std": 2.3612,
+        "ci95": 5.8659,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 5.3523,
+        "std": 0.1074,
+        "ci95": 0.2668,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3,
+        "max": 0.0
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
+    },
+    {
+      "scale_factor": 10.0,
+      "scale_label": "SF-10 (10 GB)",
+      "profile": "Profile-C (Subquery/Window)",
+      "profile_key": "c",
+      "system": "Raw DuckDB (Zero-LLM)",
+      "system_key": "raw_duckdb",
+      "runs": 3,
+      "successes": 3,
+      "failures": 0,
+      "statuses": {
+        "success": 3
+      },
+      "peak_rss_mb": {
+        "mean": 1994.96,
+        "std": 23.2077,
+        "ci95": 57.6558,
+        "n": 3
+      },
+      "wall_clock_sec": {
+        "mean": 4.562,
+        "std": 0.1017,
+        "ci95": 0.2525,
+        "n": 3
+      },
+      "disk_spill_mb": {
+        "mean": 539.1333,
+        "std": 46.2239,
+        "ci95": 114.8358,
+        "n": 3,
+        "max": 588.84
+      },
+      "prompt_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      },
+      "completion_tokens": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95": 0.0,
+        "n": 3
+      }
     }
   ],
   "ablation": {

@@ -21,8 +21,8 @@ Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 a
 
 ## Shared Assets
 
-- Measured performance evidence (Tier 1): `benchmarks/results/comprehensive_benchmarks.json`
-- Measured reliability evidence (Tier 2): `benchmarks/results/reliability_benchmarks.json`
+- Measured performance evidence (Tier 1): `benchmarks/results/comprehensive_benchmarks.json` (36 cells x 3 repetitions, 108 runs)
+- Measured reliability evidence (Tier 2): `benchmarks/results/reliability_benchmarks.json` (48 seeded replay episodes) and `benchmarks/results/reliability_live_benchmarks.json` (48 live OpenCode Go episodes)
 - Measured portability evidence (Tier 3): `benchmarks/results/portability_benchmarks.json` and `benchmarks/results/portability_expected_outputs.json`
 - Benchmark harness: `benchmarks/orchestrator.py`, `benchmarks/worker.py`, `benchmarks/profiling/process_runner.py`
 - Reference corpus: `reference/q1/`, `reference/q2/`, `reference/q3/`

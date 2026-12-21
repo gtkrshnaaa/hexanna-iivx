@@ -211,13 +211,20 @@ The pre-push hook blocks `devv` and `main` pushes when the listing is stale, mis
 bash benchmarks/run_benchmarks.sh
 ```
 
-The benchmark suite executes every system/profile/scale cell in an isolated child process and records measured peak RSS, wall-clock latency, DuckDB temp-directory spill, token counts, and exit status into `benchmarks/results/comprehensive_benchmarks.json`. Plots and LaTeX tables are generated only from that measured JSON file.
+The benchmark suite executes every system/profile/scale/repetition cell in an isolated child process and records measured peak RSS, wall-clock latency, DuckDB temp-directory spill, token counts, and exit status into `benchmarks/results/comprehensive_benchmarks.json`. Per-cell aggregates report run counts, status counts, RSS mean and standard deviation, latency mean and 95% t-based confidence interval, and spill maximum. Plots and LaTeX tables are generated only from that measured JSON file.
 
 Configuration through environment variables:
 
 - `HEXANNA_BENCH_SCALES`: comma-separated TPC-H scale factors (default `1`).
 - `HEXANNA_BENCH_MEMORY_CAP_MB`: per-process RSS ceiling before a cell is classified as OOM killed (default `4096`).
+- `HEXANNA_BENCH_REPETITIONS`: repeated trials per cell (default `1`; the Tier 1 manuscript uses `3`).
 - `HEXANNA_BENCH_DATA` and `HEXANNA_BENCH_OUTPUT`: override data and result paths.
+
+For the repeated-trial matrix reported in the Tier 1 manuscript:
+
+```bash
+HEXANNA_BENCH_SCALES=1,5,10 HEXANNA_BENCH_REPETITIONS=3 bash benchmarks/run_benchmarks.sh
+```
 
 ## Research Publication and Citation
 

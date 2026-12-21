@@ -6,7 +6,7 @@ This directory documents evidence shared across the three manuscript tiers. It c
 
 | Asset | Path | Producer |
 |-------|------|----------|
-| Measured benchmark JSON | `benchmarks/results/comprehensive_benchmarks.json` | `benchmarks/orchestrator.py` |
+| Measured benchmark JSON | `benchmarks/results/comprehensive_benchmarks.json` | `benchmarks/orchestrator.py` (repeated-trial aggregates) |
 | Isolated benchmark worker | `benchmarks/worker.py` | Executed once per system/profile/scale cell |
 | Process monitor | `benchmarks/profiling/process_runner.py` | Samples peak RSS and temp-directory spill |
 | Regenerated plots | `paper/tier1-jss/figures/*.pdf` | `benchmarks/analysis/generate_latex_plots.py` |
@@ -19,10 +19,10 @@ This directory documents evidence shared across the three manuscript tiers. It c
 
 ## Measurement Contract
 
-- Every benchmark cell executes in a fresh child process.
+- Every benchmark cell executes in a fresh child process; Tier 1 repeats each cell three times.
 - Peak RSS is sampled at 10 ms intervals and cells exceeding the configured memory cap are killed and recorded as `OOM_KILLED`.
 - Disk spill is the peak size of the per-cell DuckDB temp directory.
-- Tier 1 ablation and error-taxonomy fields remain `not_measured`; Tier 2 reports measured fault-injection recovery with deterministic replay profiles and marks live model endpoints `not_measured`; Tier 3 verifies every portability output against an independent Python oracle.
+- Tier 1 ablation and error-taxonomy fields remain `not_measured`; Tier 2 reports measured fault-injection recovery with deterministic replay profiles and live OpenCode Go models; Tier 3 verifies every portability output against an independent Python oracle.
 
 ## Tier Boundaries
 

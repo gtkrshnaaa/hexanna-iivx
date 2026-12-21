@@ -23,7 +23,7 @@ Recent advancements in Large Language Models (LLMs) and autonomous agent framewo
 Autonomous Reasoning    & Yes (LLM Planner)                & No (Manual SQL)    & No (Manual Code)         & Yes (PandasAI) \\
 Execution Interface     & Sandboxed Functional Tools       & Direct SQL Client  & DataFrame API            & Arbitrary Python \texttt{eval()} \\
 Wire Data Exposure      & Metadata Only ($\mathcal{O}(1)$) & Local Zero-Egress  & Local Zero-Egress        & Raw Rows in Prompt \\
-Memory Model            & Bounded Out-of-Core (observed $\le 2019$~MB) & Bounded Out-of-Core & Streaming Heap Buffer & Contiguous RAM ($\mathcal{O}(N)$) \\
+Memory Model            & Bounded Out-of-Core (observed $\le 2022$~MB) & Bounded Out-of-Core & Streaming Heap Buffer & Contiguous RAM ($\mathcal{O}(N)$) \\
 Disk Spilling Buffer    & Configurable Temp Directory      & Configurable Temp  & Limited Spill Support    & None (OOM Crash) \\
 Tool Error Feedback     & Structured Tool Result Loop      & None               & None                     & Naive Text Reprompt \\ \bottomrule
 \end{tabular}%
@@ -35,7 +35,7 @@ To resolve these challenges, we introduce \textbf{Hexanna IIVX}, a lightweight, 
 This paper addresses four Research Questions (RQs):
 \begin{itemize}
     \item \textbf{RQ1 (Memory Bounds and Out-of-Core Spilling):} How do peak RSS, completion status, and disk spill volume of Hexanna IIVX compare with raw DuckDB, Polars streaming, and in-memory Pandas across TPC-H scale factors from SF-1 to SF-10 under a fixed 2~GB DuckDB memory limit and a 4096~MB per-cell process cap?
-    \item \textbf{RQ2 (Wall-Clock Latency and Orchestration Overhead):} What is the mean wall-clock latency difference between Hexanna IIVX and zero-LLM raw DuckDB execution as dataset scale and query profile vary?
+    \item \textbf{RQ2 (Wall-Clock Latency and Orchestration Overhead):} What is the mean wall-clock latency difference between Hexanna IIVX and zero-LLM raw DuckDB execution across repeated trials as dataset scale and query profile vary?
     \item \textbf{RQ3 (Empirical Token Wire Invariance):} Does the serialized metadata-first request size remain bounded as the underlying dataset grows tenfold from SF-1 to SF-10?
     \item \textbf{RQ4 (Guardrails and Evidence Scope):} Do the implemented execution guardrails enforce bounded iterations, API calls, and error loops in automated tests, and which reliability claims remain unmeasured in this performance study?
 \end{itemize}
@@ -45,7 +45,7 @@ The primary scientific contributions of this work are summarized as follows:
     \item \textbf{Metadata-First Agent Protocol:} We formulate an $\mathcal{O}(m)$ token wire protocol that abstracts raw tabular records into schema metadata and scalar summaries, decoupling model context size from record cardinality $N$.
     \item \textbf{Sandboxed Out-of-Core Execution Harness:} We design a deterministic execution engine interface that replaces arbitrary shell execution with typed functional query tools, bounding peak memory via configured buffer pool limits and temporary-directory spilling.
     \item \textbf{Guardrailed Runtime:} We implement and test deterministic API-call, identical-call, consecutive-error, iteration, and timeout guardrails that terminate non-progressing execution loops.
-    \item \textbf{Measured Multi-Baseline Evaluation:} We report a 36-cell isolated-process benchmark across TPC-H SF-1, SF-5, and SF-10 comparing Hexanna IIVX against raw DuckDB, Polars streaming, and in-memory Pandas across scan/aggregation, multi-way join, and correlated subquery profiles.
+    \item \textbf{Measured Multi-Baseline Evaluation:} We report a 108-run repeated-trial benchmark (36 isolated-process cells repeated three times) across TPC-H SF-1, SF-5, and SF-10 comparing Hexanna IIVX against raw DuckDB, Polars streaming, and in-memory Pandas, with means, standard deviations, and 95\% confidence intervals.
 \end{itemize}
 
 Two companion manuscripts complement this performance study without reusing its evidence. The first evaluates failure recovery and loop protection with a seeded fault-injection corpus \cite{krishna2026bounded}. The second reports a 4~GB portability and mixed-format replication package for constrained laptops \cite{krishna2026metadata}. Neither companion is required to interpret the measurements reported here.

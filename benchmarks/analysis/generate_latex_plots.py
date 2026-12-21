@@ -123,6 +123,13 @@ def format_num(value: Optional[float], digits: int = 1, missing: str = "N/A") ->
     return f"{value:.{digits}f}"
 
 
+def max_metric(records: List[Dict[str, Any]], key: str, include_failures: bool = False) -> Optional[float]:
+    values = metric_values(records, key, include_failures=include_failures)
+    if not values:
+        return None
+    return max(values)
+
+
 def format_metric_with_dispersion(
     records: List[Dict[str, Any]],
     key: str,
@@ -280,6 +287,7 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
     os.makedirs(output_tables_dir, exist_ok=True)
     experiments = results.get("experiments", [])
     systems = ordered_systems(experiments)
+    repetitions = int(results.get("metadata", {}).get("repetitions", 1))
 
     # Table 1: per scale and system aggregate
     rows: List[str] = []
@@ -297,7 +305,7 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
             latency = format_metric_with_dispersion(
                 records, "wall_clock_sec", digits=2, mode="ci95"
             )
-            spill = mean_metric(records, "disk_spill_mb", include_failures=True)
+            spill = max_metric(records, "disk_spill_mb", include_failures=True)
             latency_mean = mean_metric(records, "wall_clock_sec")
             overhead = "N/A"
             if latency_mean is not None and raw_latency is not None and system != "Raw DuckDB (Zero-LLM)":
@@ -320,12 +328,12 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
     with open(table1_path, "w", encoding="utf-8") as handle:
         handle.write(
             "\\begin{table*}[t]\n\\centering\n\\small\n"
-            "\\caption{Measured Evaluation Across TPC-H Scaling Factors.}\n"
+            f"\\caption{{Measured Evaluation Across TPC-H Scaling Factors (mean of {repetitions} repetitions; RSS is mean $\\pm$ SD, latency is mean $\\pm$ 95\\% CI, spill is the maximum per cell).}}\n"
             "\\label{tab:performance_matrix}\n"
             "\\resizebox{\\linewidth}{!}{%\n"
             "\\begin{tabular}{@{}llrrrrr@{}}\n\\toprule\n"
             "\\textbf{Workload Scale} & \\textbf{Evaluated System} & \\textbf{Peak RSS (MB, mean $\\pm$ SD)} & "
-            "\\textbf{Latency (s, mean $\\pm$ 95\\% CI)} & \\textbf{Overhead vs Raw} & \\textbf{Spill (MB)} & "
+            "\\textbf{Latency (s, mean $\\pm$ 95\\% CI)} & \\textbf{Overhead vs Raw} & \\textbf{Spill Max (MB)} & "
             "\\textbf{Task Status} \\\\ \\midrule\n"
             + "\n".join(rows)
             + "\n\\bottomrule\n\\end{tabular}%\n}\n\\end{table*}\n"
@@ -358,7 +366,7 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
             latency = format_metric_with_dispersion(
                 records, "wall_clock_sec", digits=2, mode="ci95"
             )
-            spill = mean_metric(records, "disk_spill_mb", include_failures=True)
+            spill = max_metric(records, "disk_spill_mb", include_failures=True)
             label = f"\\textbf{{{profile}}}" if system_index == 0 else ""
             table2_rows.append(
                 f"{label} & {latex_escape(system)} & {peak_rss} & "
@@ -372,12 +380,12 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
     with open(table2_path, "w", encoding="utf-8") as handle:
         handle.write(
             "\\begin{table*}[t]\n\\centering\n\\small\n"
-            f"\\caption{{Measured Profile Breakdown at SF-{target_scale:g}.}}\n"
+            f"\\caption{{Measured Profile Breakdown at SF-{target_scale:g} (mean of {repetitions} repetitions; spill is the maximum per cell).}}\n"
             "\\label{tab:query_profiles}\n"
             "\\resizebox{\\linewidth}{!}{%\n"
             "\\begin{tabular}{@{}llrrrr@{}}\n\\toprule\n"
             "\\textbf{Query Profile} & \\textbf{System Under Test} & \\textbf{Peak RSS (MB, mean $\\pm$ SD)} & "
-            "\\textbf{Wall Latency (s, mean $\\pm$ 95\\% CI)} & \\textbf{Disk Spill (MB)} & \\textbf{Execution Result} \\\\ \\midrule\n"
+            "\\textbf{Wall Latency (s, mean $\\pm$ 95\\% CI)} & \\textbf{Disk Spill Max (MB)} & \\textbf{Execution Result} \\\\ \\midrule\n"
             + "\n".join(table2_rows)
             + "\n\\bottomrule\n\\end{tabular}%\n}\n\\end{table*}\n"
         )

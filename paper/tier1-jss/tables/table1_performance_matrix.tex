@@ -1,26 +1,26 @@
 \begin{table*}[t]
 \centering
 \small
-\caption{Measured Evaluation Across TPC-H Scaling Factors.}
+\caption{Measured Evaluation Across TPC-H Scaling Factors (mean of 3 repetitions; RSS is mean $\pm$ SD, latency is mean $\pm$ 95\% CI, spill is the maximum per cell).}
 \label{tab:performance_matrix}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}llrrrrr@{}}
 \toprule
-\textbf{Workload Scale} & \textbf{Evaluated System} & \textbf{Peak RSS (MB)} & \textbf{Latency (s)} & \textbf{Overhead vs Raw} & \textbf{Spill (MB)} & \textbf{Task Status} \\ \midrule
-\textbf{SF-1} (1 GB) & Hexanna IIVX & 189.4 & 0.33 & +0.09 s (+35.8\%) & 0.0 & Success (100\%) \\
- & Raw DuckDB (Zero-LLM) & 195.1 & 0.24 & Baseline (0.00 s) & 0.0 & Success (100\%) \\
- & Polars Streaming & 251.3 & 0.36 & +0.12 s (+48.7\%) & 0.0 & Success (100\%) \\
- & Pandas (In-Memory) & 4098.6 & N/A & N/A & 0.0 & OOM killed \\
+\textbf{Workload Scale} & \textbf{Evaluated System} & \textbf{Peak RSS (MB, mean $\pm$ SD)} & \textbf{Latency (s, mean $\pm$ 95\% CI)} & \textbf{Overhead vs Raw} & \textbf{Spill Max (MB)} & \textbf{Task Status} \\ \midrule
+\textbf{SF-1} (1 GB) & Hexanna IIVX & 190.0 $\pm$ 70.9 & 0.33 $\pm$ 0.06 & +0.08 s (+34.3\%) & 0.0 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 182.2 $\pm$ 72.1 & 0.25 $\pm$ 0.06 & Baseline (0.00 s) & 0.0 & Success (100\%) \\
+ & Polars Streaming & 253.1 $\pm$ 196.9 & 0.36 $\pm$ 0.09 & +0.11 s (+46.7\%) & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4101.5 $\pm$ 1.5 & N/A & N/A & 0.0 & OOM killed \\
 \midrule
-\textbf{SF-5} (5 GB) & Hexanna IIVX & 413.3 & 1.09 & +0.11 s (+11.1\%) & 0.0 & Success (100\%) \\
- & Raw DuckDB (Zero-LLM) & 450.8 & 0.98 & Baseline (0.00 s) & 0.0 & Success (100\%) \\
- & Polars Streaming & 665.5 & 1.30 & +0.31 s (+32.0\%) & 0.0 & Success (100\%) \\
- & Pandas (In-Memory) & 4104.8 & N/A & N/A & 0.0 & OOM killed \\
+\textbf{SF-5} (5 GB) & Hexanna IIVX & 415.0 $\pm$ 314.8 & 1.05 $\pm$ 0.39 & +0.00 s (+0.4\%) & 0.0 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 402.2 $\pm$ 317.9 & 1.05 $\pm$ 0.47 & Baseline (0.00 s) & 0.0 & Success (100\%) \\
+ & Polars Streaming & 662.3 $\pm$ 598.4 & 1.33 $\pm$ 0.64 & +0.28 s (+26.6\%) & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4112.0 $\pm$ 7.9 & N/A & N/A & 0.0 & OOM killed \\
 \midrule
-\textbf{SF-10} (10 GB) & Hexanna IIVX & 840.9 & 2.16 & +0.04 s (+1.7\%) & 177.4 & Success (100\%) \\
- & Raw DuckDB (Zero-LLM) & 836.9 & 2.12 & Baseline (0.00 s) & 176.7 & Success (100\%) \\
- & Polars Streaming & 1052.3 & 2.62 & +0.50 s (+23.7\%) & 0.0 & Success (100\%) \\
- & Pandas (In-Memory) & 4099.7 & N/A & N/A & 0.0 & OOM killed \\
+\textbf{SF-10} (10 GB) & Hexanna IIVX & 840.3 $\pm$ 878.6 & 2.26 $\pm$ 1.01 & -0.04 s (-1.9\%) & 843.5 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 828.8 $\pm$ 880.3 & 2.31 $\pm$ 1.15 & Baseline (0.00 s) & 588.8 & Success (100\%) \\
+ & Polars Streaming & 1016.8 $\pm$ 954.8 & 2.64 $\pm$ 1.37 & +0.34 s (+14.6\%) & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4109.8 $\pm$ 9.3 & N/A & N/A & 0.0 & OOM killed \\
 \bottomrule
 \end{tabular}%
 }
