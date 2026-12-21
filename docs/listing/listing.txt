@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 117
+Files: 121
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -2108,6 +2108,1025 @@ def main() -> None:
         memory_cap_mb=args.memory_cap_mb,
         timeout_sec=args.timeout_sec,
     )
+
+
+if __name__ == "__main__":
+    main()
+
+
+===============================================================================
+FILE: benchmarks/portability/dataset.py
+===============================================================================
+
+"""Deterministic mixed CSV/Parquet dataset generation and independent oracle."""
+
+import csv
+import hashlib
+import json
+import os
+from collections import defaultdict
+from datetime import date, timedelta
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Any, Dict, List, Tuple
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+DEFAULT_SEED = 20261221
+DEFAULT_CUSTOMERS = 6000
+DEFAULT_ORDERS = 120000
+DEFAULT_ITEMS_PER_ORDER = 4
+
+SEGMENTS = ("consumer", "smb", "enterprise")
+REGIONS = ("north", "south", "east", "west")
+STATUSES = ("paid", "pending", "cancelled", "refunded")
+CATEGORIES = ("electronics", "home", "books", "apparel")
+BASE_ORDER_DATE = date(2024, 1, 1)
+FILTER_START = date(2024, 3, 1)
+FILTER_END = date(2024, 7, 1)
+
+WORKLOAD_IDS = (
+    "csv_aggregation",
+    "parquet_aggregation",
+    "three_table_mixed_join",
+    "filtered_mixed_aggregation",
+)
+
+MONEY_COLUMNS = {
+    "csv_aggregation": {"total_amount"},
+    "parquet_aggregation": {"gross_value"},
+    "three_table_mixed_join": {"revenue"},
+    "filtered_mixed_aggregation": {"revenue"},
+}
+
+
+def _sha256(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _order_date(order_index: int, seed: int) -> date:
+    return BASE_ORDER_DATE + timedelta(days=(order_index * 13 + seed) % 366)
+
+
+def _money(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def generate_mixed_dataset(
+    target_dir: str,
+    seed: int = DEFAULT_SEED,
+    customers: int = DEFAULT_CUSTOMERS,
+    orders: int = DEFAULT_ORDERS,
+    items_per_order: int = DEFAULT_ITEMS_PER_ORDER,
+) -> Dict[str, Any]:
+    os.makedirs(target_dir, exist_ok=True)
+    customers_path = os.path.join(target_dir, "customers.csv")
+    orders_path = os.path.join(target_dir, "orders.csv")
+    items_path = os.path.join(target_dir, "line_items.parquet")
+
+    with open(customers_path, "w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle, lineterminator="\n")
+        writer.writerow(["customer_id", "segment", "region", "signup_date"])
+        for index in range(customers):
+            customer_id = index + 1
+            segment = SEGMENTS[(index * 5 + seed) % len(SEGMENTS)]
+            region = REGIONS[(index * 11 + seed) % len(REGIONS)]
+            signup_date = date(2023, 1, 1) + timedelta(days=(index * 3 + seed) % 365)
+            writer.writerow([customer_id, segment, region, signup_date.isoformat()])
+
+    order_dates: List[date] = []
+    with open(orders_path, "w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle, lineterminator="\n")
+        writer.writerow(["order_id", "customer_id", "order_date", "status", "amount"])
+        for index in range(orders):
+            order_id = index + 1
+            customer_id = 1 + ((index * 37 + seed) % customers)
+            order_date = _order_date(index, seed)
+            order_dates.append(order_date)
+            status = STATUSES[(index * 7 + seed) % len(STATUSES)]
+            amount = Decimal(5 + ((index * 17 + seed) % 99500)) / Decimal(100)
+            writer.writerow(
+                [order_id, customer_id, order_date.isoformat(), status, f"{_money(amount):.2f}"]
+            )
+
+    item_ids: List[int] = []
+    order_ids: List[int] = []
+    categories: List[str] = []
+    quantities: List[int] = []
+    unit_prices: List[float] = []
+    ship_dates: List[date] = []
+    for item_index in range(orders * items_per_order):
+        order_id = 1 + (item_index // items_per_order)
+        item_ids.append(item_index + 1)
+        order_ids.append(order_id)
+        categories.append(CATEGORIES[(item_index * 7 + seed) % len(CATEGORIES)])
+        quantities.append(1 + ((item_index * 19 + seed) % 5))
+        price = Decimal(5 + ((item_index * 23 + seed) % 49500)) / Decimal(100)
+        unit_prices.append(float(_money(price)))
+        ship_dates.append(order_dates[order_id - 1] + timedelta(days=item_index % 5))
+
+    table = pa.table(
+        {
+            "item_id": pa.array(item_ids, type=pa.int64()),
+            "order_id": pa.array(order_ids, type=pa.int64()),
+            "product_category": pa.array(categories, type=pa.string()),
+            "quantity": pa.array(quantities, type=pa.int32()),
+            "unit_price": pa.array(unit_prices, type=pa.float64()),
+            "ship_date": pa.array(ship_dates, type=pa.date32()),
+        }
+    )
+    pq.write_table(table, items_path, compression="zstd")
+
+    files = []
+    for path, file_format, row_count in (
+        (customers_path, "csv", customers),
+        (orders_path, "csv", orders),
+        (items_path, "parquet", orders * items_per_order),
+    ):
+        files.append(
+            {
+                "name": os.path.basename(path),
+                "path": path,
+                "format": file_format,
+                "rows": row_count,
+                "size_bytes": os.path.getsize(path),
+                "size_mb": round(os.path.getsize(path) / (1024 * 1024), 3),
+                "sha256": _sha256(path),
+            }
+        )
+    return {
+        "seed": seed,
+        "customers_rows": customers,
+        "orders_rows": orders,
+        "line_items_rows": orders * items_per_order,
+        "items_per_order": items_per_order,
+        "files": files,
+        "total_bytes": sum(item["size_bytes"] for item in files),
+        "total_size_mb": round(sum(item["size_bytes"] for item in files) / (1024 * 1024), 3),
+        "order_dates": order_dates,
+    }
+
+
+def dataset_manifest(dataset_info: Dict[str, Any]) -> Dict[str, Any]:
+    manifest = {key: value for key, value in dataset_info.items() if key not in ("order_dates", "files")}
+    manifest["files"] = [
+        {key: value for key, value in item.items() if key != "path"}
+        for item in dataset_info["files"]
+    ]
+    return manifest
+
+
+def build_queries(data_dir: str) -> Dict[str, str]:
+    customers = os.path.join(data_dir, "customers.csv").replace("'", "''")
+    orders = os.path.join(data_dir, "orders.csv").replace("'", "''")
+    items = os.path.join(data_dir, "line_items.parquet").replace("'", "''")
+    return {
+        "csv_aggregation": (
+            f"SELECT status, COUNT(*) AS order_count, "
+            f"ROUND(SUM(CAST(amount AS DECIMAL(12,2))), 2) AS total_amount "
+            f"FROM read_csv_auto('{orders}', header=true) "
+            f"GROUP BY status ORDER BY status"
+        ),
+        "parquet_aggregation": (
+            f"SELECT product_category, COUNT(*) AS item_count, "
+            f"SUM(quantity) AS total_quantity, "
+            f"ROUND(SUM(quantity * CAST(unit_price AS DECIMAL(12,2))), 2) AS gross_value "
+            f"FROM read_parquet('{items}') "
+            f"GROUP BY product_category ORDER BY product_category"
+        ),
+        "three_table_mixed_join": (
+            f"SELECT c.segment, COUNT(*) AS line_count, "
+            f"ROUND(SUM(l.quantity * CAST(l.unit_price AS DECIMAL(12,2))), 2) AS revenue "
+            f"FROM read_csv_auto('{orders}', header=true) o "
+            f"JOIN read_parquet('{items}') l ON l.order_id = o.order_id "
+            f"JOIN read_csv_auto('{customers}', header=true) c ON c.customer_id = o.customer_id "
+            f"GROUP BY c.segment ORDER BY c.segment"
+        ),
+        "filtered_mixed_aggregation": (
+            f"SELECT c.region, l.product_category, COUNT(*) AS line_count, "
+            f"SUM(l.quantity) AS total_units, "
+            f"ROUND(SUM(l.quantity * CAST(l.unit_price AS DECIMAL(12,2))), 2) AS revenue "
+            f"FROM read_csv_auto('{orders}', header=true) o "
+            f"JOIN read_parquet('{items}') l ON l.order_id = o.order_id "
+            f"JOIN read_csv_auto('{customers}', header=true) c ON c.customer_id = o.customer_id "
+            f"WHERE o.status = 'paid' AND o.order_date >= DATE '{FILTER_START.isoformat()}' "
+            f"AND o.order_date < DATE '{FILTER_END.isoformat()}' "
+            f"GROUP BY c.region, l.product_category ORDER BY c.region, l.product_category"
+        ),
+    }
+
+
+def normalize_rows(workload_id: str, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    money_columns = MONEY_COLUMNS[workload_id]
+    normalized = []
+    for row in rows:
+        item: Dict[str, Any] = {}
+        for key in sorted(row.keys()):
+            value = row[key]
+            if key in money_columns:
+                item[key] = f"{_money(Decimal(str(value))):.2f}"
+            elif isinstance(value, bool):
+                item[key] = value
+            elif isinstance(value, int):
+                item[key] = value
+            elif isinstance(value, float):
+                item[key] = int(value) if value.is_integer() else float(value)
+            elif isinstance(value, Decimal):
+                item[key] = int(value) if value == value.to_integral_value() else float(value)
+            else:
+                item[key] = str(value)
+        normalized.append(item)
+    return normalized
+
+
+def rows_digest(rows: List[Dict[str, Any]]) -> str:
+    payload = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def compute_expected_outputs(dataset_info: Dict[str, Any], data_dir: str) -> Dict[str, Any]:
+    customers: Dict[int, Tuple[str, str]] = {}
+    with open(os.path.join(data_dir, "customers.csv"), "r", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            customers[int(row["customer_id"])] = (row["segment"], row["region"])
+
+    w1: Dict[str, List[Any]] = defaultdict(lambda: [0, Decimal("0")])
+    order_meta: Dict[int, Tuple[int, str, str]] = {}
+    with open(os.path.join(data_dir, "orders.csv"), "r", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            order_id = int(row["order_id"])
+            customer_id = int(row["customer_id"])
+            status = row["status"]
+            order_date = row["order_date"]
+            amount = Decimal(row["amount"])
+            bucket = w1[status]
+            bucket[0] += 1
+            bucket[1] += amount
+            order_meta[order_id] = (customer_id, status, order_date)
+
+    w1_rows = [
+        {"status": status, "order_count": values[0], "total_amount": _money(values[1])}
+        for status, values in sorted(w1.items())
+    ]
+
+    w2: Dict[str, List[Any]] = defaultdict(lambda: [0, 0, Decimal("0")])
+    w3: Dict[str, List[Any]] = defaultdict(lambda: [0, Decimal("0")])
+    w4: Dict[Tuple[str, str], List[Any]] = defaultdict(lambda: [0, 0, Decimal("0")])
+    parquet_file = pq.ParquetFile(os.path.join(data_dir, "line_items.parquet"))
+    for batch in parquet_file.iter_batches(batch_size=50000):
+        records = batch.to_pylist()
+        for record in records:
+            order_id = int(record["order_id"])
+            category = record["product_category"]
+            quantity = int(record["quantity"])
+            price = Decimal(f"{float(record['unit_price']):.2f}")
+            line_value = Decimal(quantity) * price
+            bucket = w2[category]
+            bucket[0] += 1
+            bucket[1] += quantity
+            bucket[2] += line_value
+            customer_id, status, order_date = order_meta[order_id]
+            segment, region = customers[customer_id]
+            join_bucket = w3[segment]
+            join_bucket[0] += 1
+            join_bucket[1] += line_value
+            if status == "paid" and FILTER_START.isoformat() <= order_date < FILTER_END.isoformat():
+                filtered_bucket = w4[(region, category)]
+                filtered_bucket[0] += 1
+                filtered_bucket[1] += quantity
+                filtered_bucket[2] += line_value
+
+    w2_rows = [
+        {
+            "product_category": category,
+            "item_count": values[0],
+            "total_quantity": values[1],
+            "gross_value": _money(values[2]),
+        }
+        for category, values in sorted(w2.items())
+    ]
+    w3_rows = [
+        {"segment": segment, "line_count": values[0], "revenue": _money(values[1])}
+        for segment, values in sorted(w3.items())
+    ]
+    w4_rows = [
+        {
+            "region": region,
+            "product_category": category,
+            "line_count": values[0],
+            "total_units": values[1],
+            "revenue": _money(values[2]),
+        }
+        for (region, category), values in sorted(w4.items())
+    ]
+
+    workload_rows = {
+        "csv_aggregation": normalize_rows("csv_aggregation", w1_rows),
+        "parquet_aggregation": normalize_rows("parquet_aggregation", w2_rows),
+        "three_table_mixed_join": normalize_rows("three_table_mixed_join", w3_rows),
+        "filtered_mixed_aggregation": normalize_rows("filtered_mixed_aggregation", w4_rows),
+    }
+    expected = {
+        "dataset": dataset_manifest(dataset_info),
+        "workloads": {
+            workload_id: {
+                "rows": workload_rows[workload_id],
+                "row_count": len(workload_rows[workload_id]),
+                "digest": rows_digest(workload_rows[workload_id]),
+            }
+            for workload_id in WORKLOAD_IDS
+        },
+    }
+    return expected
+
+
+def write_expected_outputs(expected: Dict[str, Any], output_path: str) -> None:
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    temp_path = output_path + ".tmp"
+    with open(temp_path, "w", encoding="utf-8") as handle:
+        json.dump(expected, handle, indent=2)
+        handle.write("\n")
+    os.replace(temp_path, output_path)
+
+
+===============================================================================
+FILE: benchmarks/portability/runner.py
+===============================================================================
+
+"""Run the Tier 3 mixed-format portability and replication study."""
+
+import argparse
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any, Dict, List, Optional
+
+import psutil
+import pyarrow.parquet as pq
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+SRC_DIR = os.path.join(REPO_ROOT, "src")
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
+
+from hexanna.adapters.engine.duckdb_adapter import DuckDBAdapter
+from hexanna.harness.dispatcher import ToolDispatcher
+from hexanna.tools.out_of_core_sql import OutOfCoreSQLTool
+from hexanna.tools.profile_sketcher import ProfileSketcherTool
+from hexanna.tools.schema_inspector import SchemaInspectorTool
+from benchmarks.orchestrator import collect_hardware_manifest
+from benchmarks.portability.dataset import (
+    DEFAULT_CUSTOMERS,
+    DEFAULT_ITEMS_PER_ORDER,
+    DEFAULT_ORDERS,
+    DEFAULT_SEED,
+    WORKLOAD_IDS,
+    build_queries,
+    compute_expected_outputs,
+    dataset_manifest,
+    generate_mixed_dataset,
+    normalize_rows,
+    rows_digest,
+    write_expected_outputs,
+)
+
+PROFILE_COLUMNS = {
+    "customers.csv": "segment",
+    "orders.csv": "status",
+    "line_items.parquet": "product_category",
+}
+
+WORKLOAD_DESCRIPTIONS = {
+    "csv_aggregation": "CSV-only scan and aggregation over orders.csv",
+    "parquet_aggregation": "Parquet-only scan and aggregation over line_items.parquet",
+    "three_table_mixed_join": "Three-table cross-format join over CSV and Parquet inputs",
+    "filtered_mixed_aggregation": "Filtered cross-format join with date and status predicates",
+}
+
+
+def _directory_size_bytes(path: str) -> int:
+    total = 0
+    if not os.path.isdir(path):
+        return 0
+    for root, _dirs, files in os.walk(path):
+        for filename in files:
+            try:
+                total += os.path.getsize(os.path.join(root, filename))
+            except OSError:
+                continue
+    return total
+
+
+def _parse_worker_payload(stdout: str) -> Optional[Dict[str, Any]]:
+    for line in reversed((stdout or "").strip().splitlines()):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            parsed = json.loads(line)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
+def _kill_process_group(proc: subprocess.Popen) -> None:
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+
+def _read_cgroup_limits() -> Dict[str, Any]:
+    memory_limit_mb = None
+    for path in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                raw = handle.read().strip()
+        except OSError:
+            continue
+        if raw == "max":
+            break
+        try:
+            value = int(raw)
+        except ValueError:
+            continue
+        if value < (1 << 50):
+            memory_limit_mb = round(value / (1024 * 1024), 2)
+        break
+    cpu_max = None
+    try:
+        with open("/sys/fs/cgroup/cpu.max", "r", encoding="utf-8") as handle:
+            cpu_max = handle.read().strip()
+    except OSError:
+        pass
+    return {"memory_limit_mb": memory_limit_mb, "cpu_max": cpu_max}
+
+
+def _run_isolated_workload(
+    workload_id: str,
+    data_dir: str,
+    output_path: str,
+    temp_dir: str,
+    memory_limit: str,
+    process_cap_mb: int,
+    timeout_sec: float,
+    threads: int,
+) -> Dict[str, Any]:
+    os.makedirs(temp_dir, exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    env = os.environ.copy()
+    env["HEXANNA_TEMP_DIR"] = temp_dir
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONPATH"] = f"{SRC_DIR}:{REPO_ROOT}" + (
+        f":{env['PYTHONPATH']}" if env.get("PYTHONPATH") else ""
+    )
+    cmd = [
+        sys.executable,
+        "-m",
+        "benchmarks.portability.workload_worker",
+        "--workload",
+        workload_id,
+        "--data-dir",
+        data_dir,
+        "--output",
+        output_path,
+        "--memory-limit",
+        memory_limit,
+        "--threads",
+        str(threads),
+    ]
+    started = time.perf_counter()
+    proc = subprocess.Popen(
+        cmd,
+        cwd=REPO_ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    peak_rss_mb = 0.0
+    peak_spill_mb = 0.0
+    killed_reason = None
+    last_spill_check = 0.0
+    try:
+        ps_proc = psutil.Process(proc.pid)
+    except psutil.NoSuchProcess:
+        ps_proc = None
+    while proc.poll() is None:
+        elapsed = time.perf_counter() - started
+        if ps_proc is not None:
+            try:
+                rss_mb = ps_proc.memory_info().rss / (1024 * 1024)
+                peak_rss_mb = max(peak_rss_mb, rss_mb)
+                if rss_mb > process_cap_mb:
+                    killed_reason = "OOM_KILLED"
+                    _kill_process_group(proc)
+                    break
+            except psutil.NoSuchProcess:
+                ps_proc = None
+        if elapsed > timeout_sec:
+            killed_reason = "timeout"
+            _kill_process_group(proc)
+            break
+        if elapsed - last_spill_check >= 0.05:
+            peak_spill_mb = max(
+                peak_spill_mb, _directory_size_bytes(temp_dir) / (1024 * 1024)
+            )
+            last_spill_check = elapsed
+        time.sleep(0.01)
+    try:
+        stdout, stderr = proc.communicate(timeout=10)
+    except subprocess.TimeoutExpired:
+        _kill_process_group(proc)
+        stdout, stderr = proc.communicate(timeout=10)
+    wall_clock_sec = time.perf_counter() - started
+    payload = _parse_worker_payload(stdout)
+    shutil.rmtree(temp_dir, ignore_errors=True)
+
+    status = "failed"
+    error = None
+    if killed_reason is not None:
+        status = killed_reason
+        error = f"Worker terminated by monitor: {killed_reason}"
+    elif payload is None:
+        error = (stderr or stdout or "worker produced no JSON payload").strip()[-500:]
+    else:
+        status = payload.get("status", "failed")
+        error = payload.get("error")
+
+    return {
+        "status": status,
+        "error": error,
+        "peak_rss_mb": round(peak_rss_mb, 2),
+        "wall_clock_sec": round(wall_clock_sec, 4),
+        "disk_spill_mb": round(peak_spill_mb, 2),
+        "output_path": output_path,
+        "output_exists": os.path.exists(output_path),
+        "output_size_bytes": os.path.getsize(output_path) if os.path.exists(output_path) else 0,
+        "rows_written": payload.get("rows_written") if payload else None,
+        "iterations": payload.get("iterations") if payload else None,
+        "api_calls": payload.get("api_calls") if payload else None,
+        "prompt_tokens": payload.get("prompt_tokens", 0) if payload else 0,
+        "completion_tokens": payload.get("completion_tokens", 0) if payload else 0,
+        "worker_wall_sec": payload.get("worker_wall_sec") if payload else None,
+        "exit_code": proc.returncode,
+    }
+
+
+def _measure_metadata(data_dir: str, memory_limit: str, work_dir: str, threads: int) -> List[Dict[str, Any]]:
+    engine = DuckDBAdapter(
+        memory_limit=memory_limit,
+        temp_directory=os.path.join(work_dir, "metadata_tmp"),
+        threads=threads,
+    )
+    inspector = SchemaInspectorTool(engine)
+    sketcher = ProfileSketcherTool(engine)
+    records: List[Dict[str, Any]] = []
+    try:
+        for filename in ("customers.csv", "orders.csv", "line_items.parquet"):
+            path = os.path.join(data_dir, filename)
+            started = time.perf_counter()
+            schema = inspector.execute(path)
+            schema_ms = (time.perf_counter() - started) * 1000.0
+            schema_payload = json.dumps(schema, sort_keys=True)
+            column = PROFILE_COLUMNS[filename]
+            started = time.perf_counter()
+            profile = sketcher.execute(path, column)
+            profile_ms = (time.perf_counter() - started) * 1000.0
+            profile_payload = json.dumps(profile, sort_keys=True)
+            records.append(
+                {
+                    "file": filename,
+                    "format": filename.rsplit(".", 1)[-1],
+                    "rows": schema["total_rows"],
+                    "columns": schema["total_columns"],
+                    "size_mb": schema["size_mb"],
+                    "inspect_wall_ms": round(schema_ms, 3),
+                    "schema_bytes": len(schema_payload),
+                    "schema_token_estimate": max(1, len(schema_payload) // 4),
+                    "schema": schema,
+                    "profile_column": column,
+                    "profile_wall_ms": round(profile_ms, 3),
+                    "profile_bytes": len(profile_payload),
+                    "profile_token_estimate": max(1, len(profile_payload) // 4),
+                    "profile": profile,
+                }
+            )
+    finally:
+        engine.close()
+    return records
+
+
+def _run_failure_probes(data_dir: str, work_dir: str, memory_limit: str, threads: int) -> List[Dict[str, Any]]:
+    engine = DuckDBAdapter(
+        memory_limit=memory_limit,
+        temp_directory=os.path.join(work_dir, "probe_tmp"),
+        threads=threads,
+    )
+    dispatcher = ToolDispatcher(
+        [
+            SchemaInspectorTool(engine),
+            OutOfCoreSQLTool(engine),
+            ProfileSketcherTool(engine),
+        ]
+    )
+    orders = os.path.join(data_dir, "orders.csv").replace("'", "''")
+    probes: List[Dict[str, Any]] = []
+    try:
+        missing = os.path.join(work_dir, "missing_orders.csv")
+        missing_result = dispatcher.dispatch("inspect_dataset_schema", {"file_path": missing})
+        probes.append(
+            {
+                "probe": "missing_dataset_path",
+                "error_present": "error" in missing_result,
+                "error_class": missing_result.get("error_class"),
+                "recovery_hint_present": bool(missing_result.get("recovery_hint")),
+                "error": missing_result.get("error"),
+            }
+        )
+        wrong_query = f"SELECT missing_column FROM read_csv_auto('{orders}', header=true)"
+        wrong_result = dispatcher.dispatch(
+            "execute_out_of_core_sql",
+            {
+                "query": wrong_query,
+                "output_path": os.path.join(work_dir, "probe_wrong.parquet"),
+            },
+        )
+        probes.append(
+            {
+                "probe": "wrong_column_query",
+                "error_present": "error" in wrong_result,
+                "error_class": wrong_result.get("error_class"),
+                "recovery_hint_present": bool(wrong_result.get("recovery_hint")),
+                "error": wrong_result.get("error"),
+            }
+        )
+        corrected_query = (
+            f"SELECT COUNT(*) AS row_count FROM read_csv_auto('{orders}', header=true)"
+        )
+        corrected_output = os.path.join(work_dir, "probe_corrected.parquet")
+        corrected_result = dispatcher.dispatch(
+            "execute_out_of_core_sql",
+            {"query": corrected_query, "output_path": corrected_output},
+        )
+        probes.append(
+            {
+                "probe": "corrected_query_after_schema_error",
+                "status": corrected_result.get("status"),
+                "rows_written": corrected_result.get("rows_written"),
+                "output_exists": os.path.exists(corrected_output),
+                "error": corrected_result.get("error"),
+            }
+        )
+    finally:
+        engine.close()
+    return probes
+
+
+def run_study(
+    output_path: str,
+    expected_output_path: str,
+    work_root: Optional[str] = None,
+    memory_limit: str = "256MB",
+    process_cap_mb: int = 4096,
+    timeout_sec: float = 300.0,
+    threads: int = 2,
+    seed: int = DEFAULT_SEED,
+    customers_rows: int = DEFAULT_CUSTOMERS,
+    orders_rows: int = DEFAULT_ORDERS,
+    items_per_order: int = DEFAULT_ITEMS_PER_ORDER,
+) -> Dict[str, Any]:
+    started_at = time.time()
+    temp_context = None
+    if work_root is None:
+        temp_context = tempfile.TemporaryDirectory(prefix="hexanna_portability_")
+        work_root = temp_context.name
+    os.makedirs(work_root, exist_ok=True)
+    try:
+        dataset_dir = os.path.join(work_root, "dataset")
+        dataset_info = generate_mixed_dataset(
+            dataset_dir,
+            seed=seed,
+            customers=customers_rows,
+            orders=orders_rows,
+            items_per_order=items_per_order,
+        )
+        expected = compute_expected_outputs(dataset_info, dataset_dir)
+        write_expected_outputs(expected, expected_output_path)
+
+        metadata_inspections = _measure_metadata(dataset_dir, memory_limit, work_root, threads)
+        queries = build_queries(dataset_dir)
+        workload_results: List[Dict[str, Any]] = []
+        for workload_id in WORKLOAD_IDS:
+            output_file = os.path.join(work_root, "outputs", f"{workload_id}.parquet")
+            measured = _run_isolated_workload(
+                workload_id,
+                dataset_dir,
+                output_file,
+                os.path.join(work_root, "tmp", workload_id),
+                memory_limit,
+                process_cap_mb,
+                timeout_sec,
+                threads,
+            )
+            actual_rows: List[Dict[str, Any]] = []
+            if measured["output_exists"]:
+                try:
+                    actual_rows = pq.read_table(output_file).to_pylist()
+                except Exception:
+                    actual_rows = []
+            normalized = normalize_rows(workload_id, actual_rows)
+            actual_digest = rows_digest(normalized)
+            expected_entry = expected["workloads"][workload_id]
+            verification = {
+                "expected_row_count": expected_entry["row_count"],
+                "actual_row_count": len(normalized),
+                "expected_digest": expected_entry["digest"],
+                "actual_digest": actual_digest,
+                "row_count_match": len(normalized) == expected_entry["row_count"],
+                "digest_match": actual_digest == expected_entry["digest"],
+            }
+            verified = bool(
+                measured["status"] == "success"
+                and measured["output_exists"]
+                and verification["row_count_match"]
+                and verification["digest_match"]
+            )
+            workload_results.append(
+                {
+                    "workload_id": workload_id,
+                    "description": WORKLOAD_DESCRIPTIONS[workload_id],
+                    "query": queries[workload_id],
+                    **measured,
+                    "verification": verification,
+                    "verified": verified,
+                }
+            )
+
+        failure_probes = _run_failure_probes(dataset_dir, work_root, memory_limit, threads)
+        hardware = collect_hardware_manifest()
+        results: Dict[str, Any] = {
+            "metadata": {
+                "timestamp": started_at,
+                "git_commit": hardware.get("git_commit"),
+                "hardware": hardware,
+                "cgroup_limits": _read_cgroup_limits(),
+                "protocol": (
+                    "Deterministic mixed CSV/Parquet dataset generated from a fixed seed. Each workload "
+                    "executes in a fresh child process through the real HexannaRuntime and typed DuckDB "
+                    "tools driven by a deterministic replay gateway. Output artifacts are verified "
+                    "against an independent Python oracle stored in portability_expected_outputs.json. "
+                    "No live model endpoint is called."
+                ),
+                "dataset": dataset_manifest(dataset_info),
+                "memory_limit": memory_limit,
+                "threads": threads,
+                "process_cap_mb": process_cap_mb,
+                "expected_outputs_file": os.path.basename(expected_output_path),
+                "expected_outputs_sha256": __import__("hashlib").sha256(
+                    open(expected_output_path, "rb").read()
+                ).hexdigest(),
+                "workloads": list(WORKLOAD_IDS),
+                "live_model_endpoints": {
+                    "status": "not_measured",
+                    "reason": "Portability study measures local execution with a deterministic replay gateway.",
+                },
+            },
+            "metadata_inspections": metadata_inspections,
+            "workloads": workload_results,
+            "failure_probes": failure_probes,
+        }
+        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+        temp_path = output_path + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as handle:
+            json.dump(results, handle, indent=2)
+            handle.write("\n")
+        os.replace(temp_path, output_path)
+        return results
+    finally:
+        if temp_context is not None:
+            temp_context.cleanup()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the Tier 3 mixed-format portability study.")
+    parser.add_argument(
+        "--output",
+        default=os.path.join(REPO_ROOT, "benchmarks", "results", "portability_benchmarks.json"),
+    )
+    parser.add_argument(
+        "--expected-output",
+        default=os.path.join(REPO_ROOT, "benchmarks", "results", "portability_expected_outputs.json"),
+    )
+    parser.add_argument("--work-root", default=None)
+    parser.add_argument("--memory-limit", default="256MB")
+    parser.add_argument("--process-cap-mb", type=int, default=4096)
+    parser.add_argument("--timeout-sec", type=float, default=300.0)
+    parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--customers-rows", type=int, default=DEFAULT_CUSTOMERS)
+    parser.add_argument("--orders-rows", type=int, default=DEFAULT_ORDERS)
+    parser.add_argument("--items-per-order", type=int, default=DEFAULT_ITEMS_PER_ORDER)
+    args = parser.parse_args()
+    results = run_study(
+        args.output,
+        args.expected_output,
+        work_root=args.work_root,
+        memory_limit=args.memory_limit,
+        process_cap_mb=args.process_cap_mb,
+        timeout_sec=args.timeout_sec,
+        threads=args.threads,
+        seed=args.seed,
+        customers_rows=args.customers_rows,
+        orders_rows=args.orders_rows,
+        items_per_order=args.items_per_order,
+    )
+    print(f"[*] Wrote portability results to {args.output}")
+    for item in results["workloads"]:
+        print(
+            f"[*] {item['workload_id']}: status={item['status']} "
+            f"rss={item['peak_rss_mb']}MB wall={item['wall_clock_sec']}s "
+            f"verified={item['verified']}"
+        )
+    print(f"[*] Expected outputs written to {args.expected_output}")
+
+
+if __name__ == "__main__":
+    main()
+
+
+===============================================================================
+FILE: benchmarks/portability/workload_worker.py
+===============================================================================
+
+"""Execute one mixed-format portability workload through the real runtime."""
+
+import argparse
+import json
+import os
+import sys
+import time
+from typing import Any, Dict, List
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+SRC_DIR = os.path.join(REPO_ROOT, "src")
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
+
+from hexanna.adapters.engine.duckdb_adapter import DuckDBAdapter
+from hexanna.adapters.llm.replay_gateway import ReplayGateway
+from hexanna.harness.runtime import HexannaRuntime
+from hexanna.tools.out_of_core_sql import OutOfCoreSQLTool
+from hexanna.tools.profile_sketcher import ProfileSketcherTool
+from hexanna.tools.schema_inspector import SchemaInspectorTool
+from benchmarks.portability.dataset import build_queries
+
+
+def _primary_file(data_dir: str, workload_id: str) -> str:
+    if workload_id == "parquet_aggregation":
+        return os.path.join(data_dir, "line_items.parquet")
+    return os.path.join(data_dir, "orders.csv")
+
+
+def run_workload(
+    workload_id: str,
+    data_dir: str,
+    output_path: str,
+    memory_limit: str,
+    threads: int = 2,
+) -> Dict[str, Any]:
+    query = build_queries(data_dir)[workload_id]
+    primary = _primary_file(data_dir, workload_id)
+    turns: List[Dict[str, Any]] = [
+        {
+            "content": "Inspect the primary dataset schema.",
+            "tool_calls": [
+                {
+                    "id": "call_inspect",
+                    "name": "inspect_dataset_schema",
+                    "arguments": {"file_path": primary},
+                }
+            ],
+        },
+        {
+            "content": "Execute the metadata-first out-of-core transformation.",
+            "tool_calls": [
+                {
+                    "id": "call_sql",
+                    "name": "execute_out_of_core_sql",
+                    "arguments": {"query": query, "output_path": output_path},
+                }
+            ],
+        },
+        {"content": "Workload complete.", "tool_calls": []},
+    ]
+    if os.path.exists(output_path):
+        os.remove(output_path)
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+
+    engine = DuckDBAdapter(
+        memory_limit=memory_limit,
+        temp_directory=os.path.join(os.path.dirname(output_path), "duckdb_tmp"),
+        threads=threads,
+    )
+    gateway = ReplayGateway(
+        turns,
+        model_profile="portability-replay",
+        objective=f"Portability workload {workload_id}",
+    )
+    runtime = HexannaRuntime(
+        llm_gateway=gateway,
+        tools=[
+            SchemaInspectorTool(engine),
+            OutOfCoreSQLTool(engine),
+            ProfileSketcherTool(engine),
+        ],
+    )
+    started = time.perf_counter()
+    try:
+        state = runtime.run(
+            f"Run mixed-format workload {workload_id}",
+            max_iterations=10,
+            session_id=f"portability-{workload_id}",
+        )
+    finally:
+        elapsed = time.perf_counter() - started
+        engine.close()
+
+    error_steps = [
+        step["output"]
+        for step in state.history
+        if isinstance(step.get("output"), dict) and "error" in step["output"]
+    ]
+    sql_steps = [
+        step["output"]
+        for step in state.history
+        if isinstance(step.get("output"), dict)
+        and step.get("tool") == "execute_out_of_core_sql"
+        and "error" not in step["output"]
+    ]
+    status = "success"
+    error = None
+    if error_steps or not state.completed or not sql_steps:
+        status = "failed"
+        error = error_steps[0].get("error") if error_steps else "workload did not complete"
+
+    result = sql_steps[-1] if sql_steps else {}
+    return {
+        "status": status,
+        "error": error,
+        "workload_id": workload_id,
+        "output_path": output_path,
+        "output_exists": os.path.exists(output_path),
+        "output_size_bytes": os.path.getsize(output_path) if os.path.exists(output_path) else 0,
+        "rows_written": result.get("rows_written"),
+        "iterations": state.iteration,
+        "api_calls": state.api_calls,
+        "prompt_tokens": gateway.prompt_tokens,
+        "completion_tokens": gateway.completion_tokens,
+        "worker_wall_sec": round(elapsed, 4),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Execute one portability workload cell.")
+    parser.add_argument("--workload", required=True)
+    parser.add_argument("--data-dir", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--memory-limit", default="256MB")
+    parser.add_argument("--threads", type=int, default=2)
+    args = parser.parse_args()
+    try:
+        payload = run_workload(
+            args.workload,
+            args.data_dir,
+            args.output,
+            args.memory_limit,
+            threads=args.threads,
+        )
+    except BaseException as exc:  # noqa: BLE001 - status is serialized for the parent monitor
+        payload = {
+            "status": "failed",
+            "error": f"{type(exc).__name__}: {exc}",
+            "workload_id": args.workload,
+        }
+    print(json.dumps(payload), flush=True)
+    sys.exit(0)
 
 
 if __name__ == "__main__":
@@ -10728,6 +11747,112 @@ def test_inspect_cli_accepts_csv_and_memory_flag(mixed_inputs):
     payload = json.loads(proc.stdout)
     assert payload["total_rows"] == 4
     assert payload["columns"][0]["name"] == "order id"
+
+
+===============================================================================
+FILE: tests/unit/test_portability_study.py
+===============================================================================
+
+import json
+import os
+
+from benchmarks.portability.dataset import (
+    generate_mixed_dataset,
+    dataset_manifest,
+)
+from benchmarks.portability.runner import run_study
+
+
+def test_mixed_dataset_generation_is_deterministic(tmp_path):
+    first = dataset_manifest(
+        generate_mixed_dataset(
+            str(tmp_path / "first"), customers=40, orders=200, items_per_order=4
+        )
+    )
+    second = dataset_manifest(
+        generate_mixed_dataset(
+            str(tmp_path / "second"), customers=40, orders=200, items_per_order=4
+        )
+    )
+    assert first["files"] == second["files"]
+    assert [item["name"] for item in first["files"]] == [
+        "customers.csv",
+        "orders.csv",
+        "line_items.parquet",
+    ]
+    assert first["orders_rows"] == 200
+    assert first["line_items_rows"] == 800
+    for item in first["files"]:
+        assert len(item["sha256"]) == 64
+        assert item["size_bytes"] > 0
+
+
+def test_portability_study_verifies_mixed_format_workloads(tmp_path):
+    output_path = tmp_path / "portability.json"
+    expected_path = tmp_path / "expected.json"
+    results = run_study(
+        str(output_path),
+        str(expected_path),
+        work_root=str(tmp_path / "work"),
+        memory_limit="256MB",
+        customers_rows=40,
+        orders_rows=200,
+        items_per_order=4,
+    )
+    assert output_path.exists()
+    assert expected_path.exists()
+    loaded = json.loads(output_path.read_text(encoding="utf-8"))
+    expected = json.loads(expected_path.read_text(encoding="utf-8"))
+
+    assert loaded["metadata"]["process_cap_mb"] == 4096
+    assert loaded["metadata"]["memory_limit"] == "256MB"
+    assert loaded["metadata"]["live_model_endpoints"]["status"] == "not_measured"
+    assert loaded["metadata"]["dataset"]["orders_rows"] == 200
+    assert loaded["metadata"]["dataset"]["line_items_rows"] == 800
+    assert len(loaded["metadata"]["dataset"]["files"]) == 3
+
+    assert len(loaded["metadata_inspections"]) == 3
+    formats = {item["file"]: item["format"] for item in loaded["metadata_inspections"]}
+    assert formats == {
+        "customers.csv": "csv",
+        "orders.csv": "csv",
+        "line_items.parquet": "parquet",
+    }
+    for item in loaded["metadata_inspections"]:
+        assert item["rows"] > 0
+        assert item["schema_bytes"] > 0
+        assert item["schema_token_estimate"] > 0
+        assert item["profile_bytes"] > 0
+        assert item["profile_token_estimate"] > 0
+
+    assert list(expected["workloads"].keys()) == [
+        "csv_aggregation",
+        "parquet_aggregation",
+        "three_table_mixed_join",
+        "filtered_mixed_aggregation",
+    ]
+    assert len(loaded["workloads"]) == 4
+    for item in loaded["workloads"]:
+        assert item["status"] == "success", item
+        assert item["verified"] is True, item
+        assert item["verification"]["digest_match"] is True
+        assert item["verification"]["expected_row_count"] > 0
+        assert item["output_exists"] is True
+        assert item["peak_rss_mb"] > 0
+        assert item["peak_rss_mb"] < 4096
+        assert item["wall_clock_sec"] > 0
+        assert item["prompt_tokens"] > 0
+        expected_entry = expected["workloads"][item["workload_id"]]
+        assert item["verification"]["actual_digest"] == expected_entry["digest"]
+
+    probes = {item["probe"]: item for item in loaded["failure_probes"]}
+    assert probes["missing_dataset_path"]["error_present"] is True
+    assert probes["missing_dataset_path"]["recovery_hint_present"] is True
+    assert probes["wrong_column_query"]["error_present"] is True
+    assert probes["wrong_column_query"]["error_class"] == "schema"
+    assert probes["corrected_query_after_schema_error"]["status"] == "success"
+    assert probes["corrected_query_after_schema_error"]["rows_written"] == 1
+    assert probes["corrected_query_after_schema_error"]["output_exists"] is True
 
 
 ===============================================================================
