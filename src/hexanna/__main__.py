@@ -191,6 +191,9 @@ def main():
                 res = tool.execute(file_path=args.file_path)
                 print(json.dumps(res, indent=2))
                 sys.exit(0)
+            except Exception as err:
+                sys.stderr.write(f"[ERROR] Inspection failed: {err}\n")
+                sys.exit(1)
             finally:
                 engine.close()
 
@@ -201,6 +204,9 @@ def main():
                 res = tool.execute(file_path=args.file_path, column_name=args.column)
                 print(json.dumps(res, indent=2))
                 sys.exit(0)
+            except Exception as err:
+                sys.stderr.write(f"[ERROR] Profile failed: {err}\n")
+                sys.exit(1)
             finally:
                 engine.close()
 

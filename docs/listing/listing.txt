@@ -7696,9 +7696,9 @@ FILE: paper/tier3-ijseke/tables/table1_dataset_manifest.tex
 \begin{tabular}{@{}llrrl@{}}
 \toprule
 \textbf{File} & \textbf{Format} & \textbf{Rows} & \textbf{Size (MB)} & \textbf{SHA-256 prefix} \\ \midrule
-\texttt{customers.csv} & CSV & 6000 & 0.17 & \texttt{c2f9062e58d4} \\
-\texttt{orders.csv} & CSV & 120000 & 4.21 & \texttt{d613a6d5decd} \\
-\texttt{line\_items.parquet} & PARQUET & 480000 & 2.65 & \texttt{c89525c98ae8} \\
+\texttt{customers.csv} & CSV & 6000 & 0.17 & \texttt{f82a7863eec5} \\
+\texttt{orders.csv} & CSV & 120000 & 4.21 & \texttt{33dc17e9e597} \\
+\texttt{line\_items.parquet} & PARQUET & 480000 & 3.34 & \texttt{29b4a72ec153} \\
 \bottomrule
 \end{tabular}%
 }%
@@ -7718,9 +7718,9 @@ FILE: paper/tier3-ijseke/tables/table2_metadata_footprint.tex
 \begin{tabular}{@{}llrrrrrr@{}}
 \toprule
 \textbf{File} & \textbf{Format} & \textbf{Inspect (ms)} & \textbf{Schema (B)} & \textbf{Schema tok.} & \textbf{Profile column} & \textbf{Profile (ms)} & \textbf{Profile tok.} \\ \midrule
-\texttt{customers.csv} & CSV & 23.23 & 305 & 76 & segment & 11.70 & 26 \\
-\texttt{orders.csv} & CSV & 44.09 & 341 & 85 & status & 28.44 & 28 \\
-\texttt{line\_items.parquet} & PARQUET & 1.21 & 399 & 99 & product\_category & 8.85 & 26 \\
+\texttt{customers.csv} & CSV & 24.00 & 305 & 76 & segment & 12.59 & 26 \\
+\texttt{orders.csv} & CSV & 46.68 & 341 & 85 & status & 31.79 & 28 \\
+\texttt{line\_items.parquet} & PARQUET & 1.44 & 399 & 99 & product\_category & 7.85 & 26 \\
 \bottomrule
 \end{tabular}%
 }%
@@ -7740,10 +7740,10 @@ FILE: paper/tier3-ijseke/tables/table3_portability_workloads.tex
 \begin{tabular}{@{}lcrrrrrr@{}}
 \toprule
 \textbf{Workload} & \textbf{Status} & \textbf{Peak RSS (MB)} & \textbf{Wall (s)} & \textbf{Spill (MB)} & \textbf{Output rows} & \textbf{Verified} & \textbf{Prompt tok.} \\ \midrule
-W1 CSV aggregation & success & 154.48 & 1.032 & 0.00 & 4 & Yes & 2148 \\
-W2 Parquet aggregation & success & 147.22 & 0.933 & 0.00 & 4 & Yes & 2203 \\
-W3 three-table join & success & 168.51 & 1.046 & 0.00 & 3 & Yes & 2223 \\
-W4 filtered mixed join & success & 164.49 & 1.031 & 0.00 & 4 & Yes & 2277 \\
+W1 CSV aggregation & success & 154.29 & 1.035 & 0.00 & 4 & Yes & 2148 \\
+W2 Parquet aggregation & success & 147.21 & 1.001 & 0.00 & 4 & Yes & 2203 \\
+W3 three-table join & success & 168.23 & 1.112 & 0.00 & 3 & Yes & 2223 \\
+W4 filtered mixed join & success & 167.75 & 1.056 & 0.00 & 16 & Yes & 2277 \\
 \bottomrule
 \end{tabular}%
 }%
@@ -8531,6 +8531,9 @@ def main():
                 res = tool.execute(file_path=args.file_path)
                 print(json.dumps(res, indent=2))
                 sys.exit(0)
+            except Exception as err:
+                sys.stderr.write(f"[ERROR] Inspection failed: {err}\n")
+                sys.exit(1)
             finally:
                 engine.close()
 
@@ -8541,6 +8544,9 @@ def main():
                 res = tool.execute(file_path=args.file_path, column_name=args.column)
                 print(json.dumps(res, indent=2))
                 sys.exit(0)
+            except Exception as err:
+                sys.stderr.write(f"[ERROR] Profile failed: {err}\n")
+                sys.exit(1)
             finally:
                 engine.close()
 
@@ -12261,6 +12267,33 @@ def test_inspect_cli_accepts_csv_and_memory_flag(mixed_inputs):
     payload = json.loads(proc.stdout)
     assert payload["total_rows"] == 4
     assert payload["columns"][0]["name"] == "order id"
+
+
+def test_inspect_and_profile_missing_file_report_clean_error(tmp_path):
+    env = os.environ.copy()
+    env["HOME"] = str(tmp_path)
+    env["PYTHONPATH"] = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
+    missing = str(tmp_path / "missing.csv")
+    inspect_proc = subprocess.run(
+        [sys.executable, "-m", "hexanna", "inspect", missing],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert inspect_proc.returncode == 1
+    assert "[ERROR] Inspection failed:" in inspect_proc.stderr
+    assert "Traceback" not in inspect_proc.stderr
+    profile_proc = subprocess.run(
+        [sys.executable, "-m", "hexanna", "profile", missing, "amount"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert profile_proc.returncode == 1
+    assert "[ERROR] Profile failed:" in profile_proc.stderr
+    assert "Traceback" not in profile_proc.stderr
 
 
 ===============================================================================

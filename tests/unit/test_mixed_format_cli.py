@@ -143,3 +143,30 @@ def test_inspect_cli_accepts_csv_and_memory_flag(mixed_inputs):
     payload = json.loads(proc.stdout)
     assert payload["total_rows"] == 4
     assert payload["columns"][0]["name"] == "order id"
+
+
+def test_inspect_and_profile_missing_file_report_clean_error(tmp_path):
+    env = os.environ.copy()
+    env["HOME"] = str(tmp_path)
+    env["PYTHONPATH"] = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
+    missing = str(tmp_path / "missing.csv")
+    inspect_proc = subprocess.run(
+        [sys.executable, "-m", "hexanna", "inspect", missing],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert inspect_proc.returncode == 1
+    assert "[ERROR] Inspection failed:" in inspect_proc.stderr
+    assert "Traceback" not in inspect_proc.stderr
+    profile_proc = subprocess.run(
+        [sys.executable, "-m", "hexanna", "profile", missing, "amount"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert profile_proc.returncode == 1
+    assert "[ERROR] Profile failed:" in profile_proc.stderr
+    assert "Traceback" not in profile_proc.stderr
