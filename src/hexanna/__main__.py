@@ -190,7 +190,7 @@ def main():
             try:
                 tool = SchemaInspectorTool(engine)
                 res = tool.execute(file_path=args.file_path)
-                print(json.dumps(res, indent=2))
+                print(json.dumps(res, indent=2, default=str))
                 sys.exit(0)
             except Exception as err:
                 sys.stderr.write(f"[ERROR] Inspection failed: {err}\n")
@@ -203,7 +203,7 @@ def main():
             try:
                 tool = ProfileSketcherTool(engine)
                 res = tool.execute(file_path=args.file_path, column_name=args.column)
-                print(json.dumps(res, indent=2))
+                print(json.dumps(res, indent=2, default=str))
                 sys.exit(0)
             except Exception as err:
                 sys.stderr.write(f"[ERROR] Profile failed: {err}\n")
@@ -256,7 +256,7 @@ def main():
                     "history": state.history,
                 }
                 if args.json:
-                    print(json.dumps(payload, indent=2))
+                    print(json.dumps(payload, indent=2, default=str))
                 elif not args.quiet:
                     print(
                         f"[*] Replay finished: {payload['status']} "
@@ -330,7 +330,7 @@ def main():
                     row_count=res.get("rows_written")
                 )
                 if args.json:
-                    print(json.dumps(res, indent=2))
+                    print(json.dumps(res, indent=2, default=str))
                 elif not args.quiet:
                     mb = res.get("output_size_bytes", 0) / (1024 * 1024)
                     print(f"[OK] Persisted {res['rows_written']} rows to {res['destination']} ({mb:.2f} MB)")
@@ -389,7 +389,7 @@ def main():
                         "artifacts": state.artifacts_created,
                         "history": state.history
                     }
-                    print(json.dumps(payload, indent=2))
+                    print(json.dumps(payload, indent=2, default=str))
                 elif not args.quiet:
                     status_lbl = "Completed" if state.completed else "Incomplete"
                     print(f"[*] Execution finished: {status_lbl} (Iterations: {state.iteration}, API Calls: {state.api_calls})")

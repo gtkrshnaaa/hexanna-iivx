@@ -20,5 +20,5 @@ class MetadataContextBuilder:
             "role": "tool",
             "tool_call_id": tool_call_id,
             "name": tool_name,
-            "content": json.dumps(result)
+            "content": json.dumps(result, default=str)
         }

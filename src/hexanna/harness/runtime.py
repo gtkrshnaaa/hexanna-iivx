@@ -76,7 +76,7 @@ class HexannaRuntime:
                         "function": {
                             "name": tc["name"],
                             "arguments": (
-                                json.dumps(tc["arguments"])
+                                json.dumps(tc["arguments"], default=str)
                                 if isinstance(tc["arguments"], dict)
                                 else str(tc["arguments"])
                             )
@@ -98,7 +98,7 @@ class HexannaRuntime:
 
             # Cyclic tool call loop detection
             current_signature = tuple(
-                (tc.get("name"), json.dumps(tc.get("arguments", {}), sort_keys=True))
+                (tc.get("name"), json.dumps(tc.get("arguments", {}), sort_keys=True, default=str))
                 for tc in tool_calls
             )
             if current_signature and current_signature == last_call_signature:
@@ -139,7 +139,7 @@ class HexannaRuntime:
                     self.history_repo.add_message(
                         session_id=sid,
                         role="tool",
-                        content=json.dumps(exec_result),
+                        content=json.dumps(exec_result, default=str),
                         tool_call_id=call_id,
                         tool_name=fn_name,
                         tool_arguments=args,

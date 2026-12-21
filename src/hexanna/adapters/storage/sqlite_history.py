@@ -151,8 +151,8 @@ class SQLiteChatHistory(IChatHistoryRepository):
         tool_result: Optional[Dict[str, Any]] = None
     ) -> int:
         now = time.time()
-        args_json = json.dumps(tool_arguments) if tool_arguments is not None else None
-        res_json = json.dumps(tool_result) if tool_result is not None else None
+        args_json = json.dumps(tool_arguments, default=str) if tool_arguments is not None else None
+        res_json = json.dumps(tool_result, default=str) if tool_result is not None else None
 
         with self._conn:
             # Ensure session exists

@@ -10595,7 +10595,7 @@ def main():
             try:
                 tool = SchemaInspectorTool(engine)
                 res = tool.execute(file_path=args.file_path)
-                print(json.dumps(res, indent=2))
+                print(json.dumps(res, indent=2, default=str))
                 sys.exit(0)
             except Exception as err:
                 sys.stderr.write(f"[ERROR] Inspection failed: {err}\n")
@@ -10608,7 +10608,7 @@ def main():
             try:
                 tool = ProfileSketcherTool(engine)
                 res = tool.execute(file_path=args.file_path, column_name=args.column)
-                print(json.dumps(res, indent=2))
+                print(json.dumps(res, indent=2, default=str))
                 sys.exit(0)
             except Exception as err:
                 sys.stderr.write(f"[ERROR] Profile failed: {err}\n")
@@ -10661,7 +10661,7 @@ def main():
                     "history": state.history,
                 }
                 if args.json:
-                    print(json.dumps(payload, indent=2))
+                    print(json.dumps(payload, indent=2, default=str))
                 elif not args.quiet:
                     print(
                         f"[*] Replay finished: {payload['status']} "
@@ -10735,7 +10735,7 @@ def main():
                     row_count=res.get("rows_written")
                 )
                 if args.json:
-                    print(json.dumps(res, indent=2))
+                    print(json.dumps(res, indent=2, default=str))
                 elif not args.quiet:
                     mb = res.get("output_size_bytes", 0) / (1024 * 1024)
                     print(f"[OK] Persisted {res['rows_written']} rows to {res['destination']} ({mb:.2f} MB)")
@@ -10794,7 +10794,7 @@ def main():
                         "artifacts": state.artifacts_created,
                         "history": state.history
                     }
-                    print(json.dumps(payload, indent=2))
+                    print(json.dumps(payload, indent=2, default=str))
                 elif not args.quiet:
                     status_lbl = "Completed" if state.completed else "Incomplete"
                     print(f"[*] Execution finished: {status_lbl} (Iterations: {state.iteration}, API Calls: {state.api_calls})")
@@ -11743,8 +11743,8 @@ class SQLiteChatHistory(IChatHistoryRepository):
         tool_result: Optional[Dict[str, Any]] = None
     ) -> int:
         now = time.time()
-        args_json = json.dumps(tool_arguments) if tool_arguments is not None else None
-        res_json = json.dumps(tool_result) if tool_result is not None else None
+        args_json = json.dumps(tool_arguments, default=str) if tool_arguments is not None else None
+        res_json = json.dumps(tool_result, default=str) if tool_result is not None else None
 
         with self._conn:
             # Ensure session exists
@@ -12231,7 +12231,7 @@ class MetadataContextBuilder:
             "role": "tool",
             "tool_call_id": tool_call_id,
             "name": tool_name,
-            "content": json.dumps(result)
+            "content": json.dumps(result, default=str)
         }
 
 
@@ -12458,7 +12458,7 @@ class HexannaRuntime:
                         "function": {
                             "name": tc["name"],
                             "arguments": (
-                                json.dumps(tc["arguments"])
+                                json.dumps(tc["arguments"], default=str)
                                 if isinstance(tc["arguments"], dict)
                                 else str(tc["arguments"])
                             )
@@ -12480,7 +12480,7 @@ class HexannaRuntime:
 
             # Cyclic tool call loop detection
             current_signature = tuple(
-                (tc.get("name"), json.dumps(tc.get("arguments", {}), sort_keys=True))
+                (tc.get("name"), json.dumps(tc.get("arguments", {}), sort_keys=True, default=str))
                 for tc in tool_calls
             )
             if current_signature and current_signature == last_call_signature:
@@ -12521,7 +12521,7 @@ class HexannaRuntime:
                     self.history_repo.add_message(
                         session_id=sid,
                         role="tool",
-                        content=json.dumps(exec_result),
+                        content=json.dumps(exec_result, default=str),
                         tool_call_id=call_id,
                         tool_name=fn_name,
                         tool_arguments=args,
@@ -14513,6 +14513,8 @@ def test_headless_run_json_output(tmp_path, sample_parquet):
 FILE: tests/unit/test_context_builder.py
 ===============================================================================
 
+from decimal import Decimal
+
 from hexanna.harness.context_builder import MetadataContextBuilder
 
 def test_system_prompt_constraints():
@@ -14531,6 +14533,16 @@ def test_format_tool_response():
     assert resp["tool_call_id"] == "call_123"
     assert resp["name"] == "inspect_dataset_schema"
     assert '"rows": 1000' in resp["content"]
+
+
+def test_format_tool_response_serializes_decimal_values():
+    resp = MetadataContextBuilder.format_tool_response(
+        tool_call_id="call_decimal",
+        tool_name="profile_column_sketches",
+        result={"min_val": Decimal("5.00"), "max_val": Decimal("999.99")},
+    )
+    assert '"min_val": "5.00"' in resp["content"]
+    assert '"max_val": "999.99"' in resp["content"]
 
 
 ===============================================================================
