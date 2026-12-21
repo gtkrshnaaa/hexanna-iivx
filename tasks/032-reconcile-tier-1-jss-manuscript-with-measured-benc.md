@@ -2,7 +2,7 @@
 id: "032"
 title: "Reconcile Tier 1 JSS manuscript with measured benchmark evidence"
 type: "docs"
-status: "in-progress"
+status: "done"
 created_at: "2026-12-21"
 updated_at: "2026-12-21"
 ---
