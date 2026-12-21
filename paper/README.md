@@ -17,7 +17,7 @@ Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 a
 1. Each tier asks a different research question and requires evidence that the other tiers do not report.
 2. Each manuscript cites the companion manuscripts explicitly and discloses their status in the cover letter.
 3. Text is written fresh per venue; no section is copied verbatim across tiers. Run a similarity check before every submission.
-4. Tier 1 prose was reconciled with the measured JSON in task 032: every reported benchmark value, hardware detail, and protocol statement is grounded in `benchmarks/results/comprehensive_benchmarks.json` or committed source code, and unmeasured ablation or live-model claims are marked `not_measured` or delegated to the relevant companion tier.
+4. Tier 1 prose is reconciled with the measured JSON: every reported benchmark value, hardware detail, and protocol statement is grounded in `benchmarks/results/comprehensive_benchmarks.json` or committed source code, and ablation or error-taxonomy fields remain `not_measured` or delegated to the relevant companion tier. Tier 2 owns the live OpenCode Go model evidence.
 
 ## Shared Assets
 
