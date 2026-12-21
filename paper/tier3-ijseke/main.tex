@@ -1,0 +1,146 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{geometry}
+\geometry{
+    a4paper,
+    top=25mm,
+    bottom=25mm,
+    left=25mm,
+    right=25mm,
+    headheight=15pt,
+    footskip=12mm
+}
+
+\linespread{1.06}
+\setlength{\emergencystretch}{3em}
+
+% Captions formatting
+\captionsetup{
+    font=small,
+    labelfont=bf,
+    labelsep=period,
+    skip=7pt
+}
+
+% Section titles formatting
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titlespacing*{\section}{0pt}{14pt plus 3pt minus 2pt}{6pt plus 2pt minus 2pt}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\titlespacing*{\subsection}{0pt}{10pt plus 3pt minus 2pt}{4pt plus 2pt minus 2pt}
+\titleformat{\subsubsection}{\small\bfseries}{\thesubsubsection}{0.8em}{}
+\titlespacing*{\subsubsection}{0pt}{6pt plus 2pt minus 1pt}{3pt plus 1pt minus 1pt}
+
+% Abstract formatting: full width aligned with section margins
+\renewenvironment{abstract}{%
+    \small
+    \begin{center}%
+        {\bfseries\abstractname\vspace{-0.5em}\vspace{0pt}}%
+    \end{center}%
+    \par\noindent\ignorespaces
+}{%
+    \par\vspace{1.2em}
+}
+
+% Float placement controls
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.80}
+\renewcommand{\textfraction}{0.15}
+\renewcommand{\floatpagefraction}{0.80}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setlength{\textfloatsep}{12pt plus 3pt minus 2pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+
+% Colors
+\definecolor{codebg}{gray}{0.97}
+\definecolor{codeframe}{gray}{0.85}
+\definecolor{codeblue}{RGB}{20, 60, 140}
+\definecolor{codegreen}{RGB}{30, 120, 60}
+\definecolor{codegray}{RGB}{110, 110, 110}
+
+% Code listings style
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{codeframe},
+    framesep=5pt,
+    xleftmargin=10pt,
+    xrightmargin=10pt,
+    keywordstyle=\color{codeblue}\bfseries,
+    commentstyle=\color{codegray}\itshape,
+    stringstyle=\color{codegreen},
+    showstringspaces=false
+}
+
+% Headers and Footers
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\scshape Metadata-First Querying on Commodity Laptops}
+\fancyhead[R]{}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=codeblue,
+    citecolor=codeblue,
+    urlcolor=codeblue,
+    pdfauthor={I Putu Gede Gilang Teja Krishna, Sri Redjeki},
+    pdftitle={Metadata-First Querying for Out-of-Core Data Engineering on Commodity Laptops: Design, Protocol, and Replication}
+}
+
+\title{
+    \vspace{-1.0em}
+    \LARGE\textbf{Metadata-First Querying for Out-of-Core Data Engineering on Commodity Laptops: Design, Protocol, and Replication}
+    \vspace{0.4em}
+}
+
+\author{
+    \textbf{I Putu Gede Gilang Teja Krishna}$^{1}$ \\
+    \textbf{Sri Redjeki}$^{1}$ \\[0.4em]
+    \small $^{1}$Faculty of Information Technology, Universitas Teknologi Digital Indonesia (UTDI) \\
+    \small Yogyakarta 55198, Indonesia \\
+    \small \texttt{student.gilangtejakrishna26@mti.utdi.ac.id}, \quad \texttt{dzeky@utdi.ac.id}
+}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{plain}
+
+\input{sections/00_abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_protocol_design}
+\input{sections/04_replication_method}
+\input{sections/05_results_and_discussion}
+\input{sections/06_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

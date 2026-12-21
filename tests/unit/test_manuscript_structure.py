@@ -18,6 +18,9 @@ def test_tier_directories_and_docs_exist():
         "tier2-ase/main.tex",
         "tier2-ase/main.pdf",
         "tier3-ijseke/README.md",
+        "tier3-ijseke/main.tex",
+        "tier3-ijseke/main.pdf",
+        "tier3-ijseke/OPERATOR_WALKTHROUGH.md",
     ):
         assert os.path.exists(os.path.join(PAPER_ROOT, relative)), relative
 
@@ -74,3 +77,10 @@ def test_tier2_latex_inputs_figures_and_citations_resolve():
     _assert_latex_assets_resolve(TIER2_ROOT, main_tex)
     _assert_bib_keys_resolve(TIER2_ROOT)
     assert os.path.getsize(os.path.join(TIER2_ROOT, "main.pdf")) > 10000
+
+
+def test_tier3_latex_inputs_figures_and_citations_resolve():
+    main_tex = os.path.join(TIER3_ROOT, "main.tex")
+    _assert_latex_assets_resolve(TIER3_ROOT, main_tex)
+    _assert_bib_keys_resolve(TIER3_ROOT)
+    assert os.path.getsize(os.path.join(TIER3_ROOT, "main.pdf")) > 10000

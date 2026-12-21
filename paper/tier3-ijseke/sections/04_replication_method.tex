@@ -1,0 +1,39 @@
+\section{Replication Method}
+\label{sec:replication_method}
+
+\subsection{Deterministic Mixed-Format Dataset}
+The dataset generator creates three source files from a fixed seed (20261221) using Python's seeded pseudo-random generator. It writes two CSV files and one Parquet file with heterogeneous column types:
+\begin{itemize}
+    \item \texttt{customers.csv}: 6,000 rows with columns \texttt{customer\_id} (integer), \texttt{segment} (string), \texttt{region} (string), and \texttt{signup\_date} (date).
+    \item \texttt{orders.csv}: 120,000 rows with columns \texttt{order\_id} (integer), \texttt{customer\_id} (integer), \texttt{order\_date} (date), \texttt{status} (string), and \texttt{amount} (decimal value stored as text).
+    \item \texttt{line\_items.parquet}: 480,000 rows with columns \texttt{item\_id} (64-bit integer), \texttt{order\_id} (64-bit integer), \texttt{product\_category} (string), \texttt{quantity} (32-bit integer), \texttt{unit\_price} (64-bit float), and \texttt{ship\_date} (date32).
+\end{itemize}
+Each order has four line items by construction. The total compressed dataset size is 7.714~MB. The generator records SHA-256 digests for all three files in the results metadata, and unit tests regenerate the dataset in separate directories to confirm that file digests and expected outputs match. Table~\ref{tab:dataset_manifest} lists the measured dataset manifest.
+
+\input{tables/table1_dataset_manifest}
+
+\subsection{Analytical Workloads}
+Four workloads cover single-format and cross-format behavior:
+\begin{enumerate}
+    \item \textbf{W1 CSV aggregation}: scans \texttt{orders.csv}, groups by status, and computes order count and total amount using an explicit decimal cast.
+    \item \textbf{W2 Parquet aggregation}: scans \texttt{line\_items.parquet}, groups by product category, and computes item count, total quantity, and gross value using a decimal cast on the unit price.
+    \item \textbf{W3 three-table mixed join}: joins \texttt{orders.csv}, \texttt{line\_items.parquet}, and \texttt{customers.csv} on order and customer identifiers, then groups by customer segment to compute line count and revenue.
+    \item \textbf{W4 filtered mixed join}: joins all three files, filters orders to the paid status within a four-month date window, and groups by region and product category to compute line count, total units, and revenue.
+\end{enumerate}
+The expected output row counts are 4, 4, 3, and 16 respectively. The independent Python oracle iterates over the generated files, applies the same predicates and joins, and writes expected rows and digests to the expected-output artifact. The runner compares every output Parquet file against this artifact.
+
+\subsection{Execution Environment and 4~GB Container Cap}
+The study executes inside the project's container image with the Docker runtime constrained by a 4,096~MB memory limit and a two-CPU quota. The results file reads the cgroup limit at runtime and records 4,096.0~MB as the memory ceiling and \texttt{200000 100000} as the CPU quota string. The container runs as the invoking host user with a writable temporary home directory. The recorded hardware manifest lists an Intel Core Ultra 5 115U processor with 8 physical and 10 logical cores, 15,029.84~MB total RAM, Linux 7.0.0-48-generic x86\_64 with glibc 2.41, and Python 3.11.18. The code commit identifier is stored in the metadata so that the measurement can be tied to a source revision.
+
+Within the container, each workload runs in a fresh child process. The child receives a 256~MB DuckDB memory limit, two DuckDB threads, and a per-workload temporary spill directory. The parent monitor samples child RSS at 10~ms intervals, samples temp-directory size at 50~ms intervals, enforces a 4,096~MB process cap and a 300~s timeout, and records peak values. The workload trace calls schema inspection, SQL execution, and completion in three turns. The output artifact is read after process exit and verified against the expected digest.
+
+\subsection{Metadata Footprint Protocol}
+A separate measurement pass in the parent process calls the real schema inspector and profile sketcher on each source file using the same 256~MB DuckDB limit. It records wall-clock time for each call, serialized payload length in bytes, and estimated token count as bytes divided by four. The pass profiles the segment column of the customer CSV, the status column of the orders CSV, and the product category column of the line-items Parquet file. These measurements are descriptive single-run observations, not repeated microbenchmarks.
+
+\subsection{Reproduction Package and Operator Walkthrough}
+The package provides \path{scripts/sh/reproduce_tier3.sh} as a single-enter command. Before launching Docker, the script reads available host memory and computes half of the free memory; it refuses to start if the 4,096~MB study cap would exceed that headroom. It applies the same rule to CPU capacity and requires at least two logical cores in the half-budget. It then runs the portability runner, regenerates tables and figures, and invokes \path{benchmarks/portability/verify_package.py}, which exits non-zero if any digest, manifest field, workload status, or verification flag disagrees with the expected outputs. The script writes results to \path{benchmarks/results/portability_benchmarks.json} and expected outputs to \path{benchmarks/results/portability_expected_outputs.json}.
+
+For the operator walkthrough, we execute the package in a fresh container and also run a sequence of CLI commands against a freshly generated dataset: environment diagnosis, valid schema inspection, missing-path inspection, valid column profiling, a wrong-column query, and a corrected query. The walkthrough notes stored alongside the manuscript record the commands, observed exit codes, messages, and artifact checks. The failure probes in the results JSON are executed separately through the real dispatcher and SQL tool and are reported in Table~\ref{tab:failure_probes}.
+
+\subsection{Threats to Validity}
+Several threats qualify the evidence. The dataset is synthetic and compressed to 7.714~MB, so it does not stress the 4~GB cap or trigger disk spilling; the measured zero spill is a property of this scale and not evidence that spilling is unnecessary at larger scales. The environment is one host and one container configuration, and metadata timings are single-run observations. The workloads use a deterministic replay gateway rather than live model calls, so the study evaluates the execution and verification protocol rather than model planning quality. Finally, the independent oracle is a separate Python implementation, but both the oracle and the SQL workload operate on the same generated dataset and share the canonicalization rules, so a specification error in the workload definition would affect both.

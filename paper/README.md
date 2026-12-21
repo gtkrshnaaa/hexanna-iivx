@@ -23,6 +23,7 @@ Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 a
 
 - Measured performance evidence (Tier 1): `benchmarks/results/comprehensive_benchmarks.json`
 - Measured reliability evidence (Tier 2): `benchmarks/results/reliability_benchmarks.json`
+- Measured portability evidence (Tier 3): `benchmarks/results/portability_benchmarks.json` and `benchmarks/results/portability_expected_outputs.json`
 - Benchmark harness: `benchmarks/orchestrator.py`, `benchmarks/worker.py`, `benchmarks/profiling/process_runner.py`
 - Reference corpus: `reference/q1/`, `reference/q2/`, `reference/q3/`
 - Shared documentation: `paper/shared/README.md`
@@ -54,4 +55,16 @@ Run the seeded reliability study:
 
 ```bash
 python benchmarks/reliability/run_reliability_study.py --memory-limit 256MB
+```
+
+Run the containerized Tier 3 portability replication package:
+
+```bash
+./scripts/sh/reproduce_tier3.sh
+```
+
+Regenerate tier 3 figures and tables from measured results:
+
+```bash
+python3 benchmarks/analysis/generate_tier3_assets.py
 ```

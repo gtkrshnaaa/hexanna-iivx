@@ -154,6 +154,16 @@ Execute the automated test suite inside an isolated container or native pytest:
 ./tests/scripts/sh/test.sh
 ```
 
+## Replication Package (Tier 3 Portability Study)
+
+Run the containerized 4 GB mixed-format portability study and verify all expected outputs:
+
+```bash
+./scripts/sh/reproduce_tier3.sh
+```
+
+The script checks 50 percent free host memory and CPU headroom before launching Docker, regenerates `benchmarks/results/portability_benchmarks.json`, expected-output digests, and Tier 3 tables/figures, then exits non-zero if any verification check fails. See `paper/tier3-ijseke/OPERATOR_WALKTHROUGH.md` for setup and failure recovery notes.
+
 ## Source Listing and Developer Gate
 
 `docs/listing/listing.txt` is a generated, committed catalogue of the source code and key documentation. Keep it current before committing and before pushing to `devv` or `main`:
