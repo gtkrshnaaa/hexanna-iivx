@@ -2,7 +2,7 @@
 id: "028"
 title: "Rebuild Benchmark Ground-Truth Execution Pipeline"
 type: "feature"
-status: "in-progress"
+status: "done"
 created_at: "2026-12-21"
 updated_at: "2026-12-21"
 ---
