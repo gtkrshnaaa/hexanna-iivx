@@ -2,21 +2,21 @@
 
 - Status: **VERIFIED**
 - Minimum score: **100/100**
-- Generated: 2026-12-21T15:54:38.000Z
+- Generated: 2026-12-21T16:41:09.000Z
 - Project: hexanna-iivx
 - Verified packages: 1
 - Open gaps: 0
-- Revision: 2
+- Revision: 3
 
 ## Executive Result
 
-Every required task package is sealed at 100/100. The global minimum score is 100/100 and no gaps remain. Revision 2 evidence includes repeated-trial Tier 1 results, live OpenCode Go Tier 2 measurements, updated Tier 3 portability conditions, and containerized tests with live smoke checks.
+Every required task package is sealed at 100/100. The global minimum score is 100/100 and no gaps remain. Revision 3 evidence includes the submission-ready manuscripts with verified DOI-backed bibliographies, repeated-trial Tier 1 results, live OpenCode Go Tier 2 measurements, updated Tier 3 portability conditions, and containerized tests with live smoke checks.
 
 ## Verified Packages
 
 | Scope | Package | Revision | Status | Score | Screenshots |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| task | `tasks/task-035-final-delivery/audit-001` | 2 | VERIFIED | 100/100 | 8 |
+| task | `tasks/task-035-final-delivery/audit-001` | 3 | VERIFIED | 100/100 | 8 |
 
 ## Verified Pages and Features
 
@@ -37,7 +37,7 @@ Every required task package is sealed at 100/100. The global minimum score is 10
 
 ![Three compiled tier manuscript covers](screenshots/papers/overview/three-manuscript-covers.png)
 
-- Scope: `tasks/task-035-final-delivery/audit-001` (revision 2)
+- Scope: `tasks/task-035-final-delivery/audit-001` (revision 3)
 - Page: `/papers`
 - Goal achieved: YES
 - Matches intent: YES
@@ -47,7 +47,7 @@ Every required task package is sealed at 100/100. The global minimum score is 10
 
 ![Tier 1 results page](screenshots/papers/tier1-jss/results/measured-results.png)
 
-- Scope: `tasks/task-035-final-delivery/audit-001` (revision 2)
+- Scope: `tasks/task-035-final-delivery/audit-001` (revision 3)
 - Page: `/papers/tier1-jss`
 - Goal achieved: YES
 - Matches intent: YES
@@ -57,7 +57,7 @@ Every required task package is sealed at 100/100. The global minimum score is 10
 
 ![Tier 2 live OpenCode Go results page](screenshots/papers/tier2-ase/results/recovery-results.png)
 
-- Scope: `tasks/task-035-final-delivery/audit-001` (revision 2)
+- Scope: `tasks/task-035-final-delivery/audit-001` (revision 3)
 - Page: `/papers/tier2-ase`
 - Goal achieved: YES
 - Matches intent: YES
@@ -67,7 +67,7 @@ Every required task package is sealed at 100/100. The global minimum score is 10
 
 ![Tier 3 portability results page](screenshots/papers/tier3-ijseke/results/portability-results.png)
 
-- Scope: `tasks/task-035-final-delivery/audit-001` (revision 2)
+- Scope: `tasks/task-035-final-delivery/audit-001` (revision 3)
 - Page: `/papers/tier3-ijseke`
 - Goal achieved: YES
 - Matches intent: YES
@@ -77,7 +77,7 @@ Every required task package is sealed at 100/100. The global minimum score is 10
 
 ![Full containerized pytest suite](screenshots/tests/suite/full-container-pytest.png)
 
-- Scope: `tasks/task-035-final-delivery/audit-001` (revision 2)
+- Scope: `tasks/task-035-final-delivery/audit-001` (revision 3)
 - Page: `/tests`
 - Goal achieved: YES
 - Matches intent: YES
@@ -87,7 +87,7 @@ Every required task package is sealed at 100/100. The global minimum score is 10
 
 ![Measured evidence board](screenshots/benchmarks/evidence/measured-evidence-board.png)
 
-- Scope: `tasks/task-035-final-delivery/audit-001` (revision 2)
+- Scope: `tasks/task-035-final-delivery/audit-001` (revision 3)
 - Page: `/benchmarks`
 - Goal achieved: YES
 - Matches intent: YES
@@ -97,7 +97,7 @@ Every required task package is sealed at 100/100. The global minimum score is 10
 
 ![CLI command and failure recovery walkthrough](screenshots/cli/commands/doctor-inspect-query-walkthrough.png)
 
-- Scope: `tasks/task-035-final-delivery/audit-001` (revision 2)
+- Scope: `tasks/task-035-final-delivery/audit-001` (revision 3)
 - Page: `/cli`
 - Goal achieved: YES
 - Matches intent: YES
@@ -107,7 +107,7 @@ Every required task package is sealed at 100/100. The global minimum score is 10
 
 ![Reproduction verifier and repository gates](screenshots/reproduction/package/verification-gates.png)
 
-- Scope: `tasks/task-035-final-delivery/audit-001` (revision 2)
+- Scope: `tasks/task-035-final-delivery/audit-001` (revision 3)
 - Page: `/reproduction`
 - Goal achieved: YES
 - Matches intent: YES
@@ -123,5 +123,5 @@ Every required task package is sealed at 100/100. The global minimum score is 10
 
 - Manifest: `manifest.json`
 - PDF: `GLOBAL_VERIFICATION.pdf`
-- Package seal: `bcf037481ea3990178a81919049e5b3ccf6e80ad01efa81f9f3d857df58f3c1c`
+- Package seal: `9d6d397191e0ec71ae62f7c173eb44a2c82376757ccfc8cc0e904a0df04ef23f`
 - Verified screenshots: 8 copied into `global/screenshots/`.

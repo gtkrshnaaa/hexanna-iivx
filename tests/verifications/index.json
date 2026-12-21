@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "hexanna-iivx",
-  "generatedAt": "2026-12-21T15:54:38.000Z",
+  "generatedAt": "2026-12-21T16:41:09.000Z",
   "packages": [
     {
       "scopeType": "task",
@@ -10,7 +10,7 @@
       "path": "tasks/task-035-final-delivery/audit-001",
       "status": "verified",
       "score": 100,
-      "revision": 2,
+      "revision": 3,
       "screenshots": 8,
       "verificationMarkdown": "tasks/task-035-final-delivery/audit-001/VERIFICATION.md",
       "verificationPdf": "tasks/task-035-final-delivery/audit-001/VERIFICATION.pdf",

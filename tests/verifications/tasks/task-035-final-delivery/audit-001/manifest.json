@@ -31,16 +31,16 @@
     ]
   },
   "latest": {
-    "revision": 2,
+    "revision": 3,
     "status": "verified",
     "verified": true,
     "packageScore": 100,
-    "runId": "task-035-run-002",
+    "runId": "task-035-run-003",
     "screenshots": 8,
-    "generatedAt": 1797868478230,
-    "markdownSha256": "a82303feca5cc6ed53b781256dede9738490eab20348ff9612175277e3a5005d",
-    "pdfSha256": "6bbe0059e3035e41ed855c73d41bbdb5f9c5c1933a40e4c7f85ad23e8ed3b24f",
-    "seal": "bcf037481ea3990178a81919049e5b3ccf6e80ad01efa81f9f3d857df58f3c1c",
+    "generatedAt": 1797871269721,
+    "markdownSha256": "4f10a1f2afe94ce536fb08e703ff5fef64365b6d0e52e6f6a23d08a754490d18",
+    "pdfSha256": "a3573fb694bbb21070609a2df9076499881f04817cae9c19857f28d3ea723d1b",
+    "seal": "9d6d397191e0ec71ae62f7c173eb44a2c82376757ccfc8cc0e904a0df04ef23f",
     "packagePath": "tasks/task-035-final-delivery/audit-001"
   },
   "revisions": [
@@ -59,6 +59,14 @@
       "runId": "task-035-run-002",
       "screenshots": 8,
       "generatedAt": "2026-12-21T15:54:38.000Z"
+    },
+    {
+      "revision": 3,
+      "status": "verified",
+      "score": 100,
+      "runId": "task-035-run-003",
+      "screenshots": 8,
+      "generatedAt": "2026-12-21T16:41:09.000Z"
     }
   ],
   "evidence": [
@@ -73,8 +81,8 @@
       "score": 100,
       "goalAchieved": true,
       "matchesIntent": true,
-      "relativePath": "screenshots/run-002/papers/overview/three-manuscript-covers.png",
-      "sha256": "14ca897545d9ce59815b7da73601233ca960e923a777e5cb25c817581ec466ab",
+      "relativePath": "screenshots/run-003/papers/overview/three-manuscript-covers.png",
+      "sha256": "9ab4b6759e2b738ce40f459eac6ecb48ceec96eeb55e4f55e5b507a70c54f675",
       "auditType": "task",
       "auditId": "task-035"
     },
@@ -89,15 +97,15 @@
       "score": 100,
       "goalAchieved": true,
       "matchesIntent": true,
-      "relativePath": "screenshots/run-002/papers/tier1-jss/results/measured-results.png",
-      "sha256": "e526683488f73755a7225f958c5c2f52502dbcdd44c93ac0714bad0ab724ae07",
+      "relativePath": "screenshots/run-003/papers/tier1-jss/results/measured-results.png",
+      "sha256": "927ddcb42e031469102166c1b4b6596ef5b40a2155e4f56443ed53234e02bfa2",
       "auditType": "task",
       "auditId": "task-035"
     },
     {
       "id": "papers/tier2-ase/results",
       "pagePath": "/papers/tier2-ase",
-      "pageUrl": "local://paper/tier2-ase/main.pdf#page=11",
+      "pageUrl": "local://paper/tier2-ase/main.pdf#page=12",
       "label": "Tier 2 live OpenCode Go results page",
       "expected": "Compiled Tier 2 results page shows live OpenCode Go model tables, cost anchors, and live recovery text.",
       "feature": "results",
@@ -105,8 +113,8 @@
       "score": 100,
       "goalAchieved": true,
       "matchesIntent": true,
-      "relativePath": "screenshots/run-002/papers/tier2-ase/results/recovery-results.png",
-      "sha256": "66bc387fa3c3d7049bdcea117f8c67befc36d398191b8a63ae02461ed9cf8b45",
+      "relativePath": "screenshots/run-003/papers/tier2-ase/results/recovery-results.png",
+      "sha256": "cdaefba7f7e7f6bd1d35d4debd5c50eb3ab4861dd6687be7029d51b80dd3cccf",
       "auditType": "task",
       "auditId": "task-035"
     },
@@ -115,14 +123,14 @@
       "pagePath": "/papers/tier3-ijseke",
       "pageUrl": "local://paper/tier3-ijseke/main.pdf#page=9",
       "label": "Tier 3 portability results page",
-      "expected": "Compiled Tier 3 results page shows metadata payload figure, failure probes, and measured anchors.",
+      "expected": "Compiled Tier 3 results page shows measured metadata payload table and figure with matching anchors.",
       "feature": "results",
       "kind": "state",
       "score": 100,
       "goalAchieved": true,
       "matchesIntent": true,
-      "relativePath": "screenshots/run-002/papers/tier3-ijseke/results/portability-results.png",
-      "sha256": "27f112901fc01faac8438604a44f7ef9d097ddf8458dae33ef59205d5363da6e",
+      "relativePath": "screenshots/run-003/papers/tier3-ijseke/results/portability-results.png",
+      "sha256": "7d7c22c0d7253bba8ee92dff2f693db3f7964546227084007b506fc65734b728",
       "auditType": "task",
       "auditId": "task-035"
     },
@@ -131,14 +139,14 @@
       "pagePath": "/tests",
       "pageUrl": "local://tests/pytest",
       "label": "Full containerized pytest suite",
-      "expected": "Test transcript shows collected 97 items, 96 passed, 1 skipped, exit code 0, with live OpenCode Go tests executed.",
+      "expected": "Test transcript shows collected 99 items, 98 passed, 1 skipped, exit code 0, with live OpenCode Go tests executed.",
       "feature": "suite",
       "kind": "state",
       "score": 100,
       "goalAchieved": true,
       "matchesIntent": true,
-      "relativePath": "screenshots/run-002/tests/suite/full-container-pytest.png",
-      "sha256": "e1091ec938f6c8eaf0eb6056bb855834bd0c9c7436026ba5868fd0e1f5e48476",
+      "relativePath": "screenshots/run-003/tests/suite/full-container-pytest.png",
+      "sha256": "030b0c371e0e980ab49b90dbcbdbedd113b4dad8a4de9e00e63af12ec9b6f5fe",
       "auditType": "task",
       "auditId": "task-035"
     },
@@ -153,8 +161,8 @@
       "score": 100,
       "goalAchieved": true,
       "matchesIntent": true,
-      "relativePath": "screenshots/run-002/benchmarks/evidence/measured-evidence-board.png",
-      "sha256": "19104a1a1dbc2a9b58be690bf6aff961cc30726abc5dfe7660e97559d7ba8068",
+      "relativePath": "screenshots/run-003/benchmarks/evidence/measured-evidence-board.png",
+      "sha256": "fa5b90592dc1df73bed7f9a96a4c47dbdb59d7627e07b8adb4915df86c043943",
       "auditType": "task",
       "auditId": "task-035"
     },
@@ -169,8 +177,8 @@
       "score": 100,
       "goalAchieved": true,
       "matchesIntent": true,
-      "relativePath": "screenshots/run-002/cli/commands/doctor-inspect-query-walkthrough.png",
-      "sha256": "4627fa51fc75013908b43ec33868da68b855440e33b3e881a044b16757ee2d0d",
+      "relativePath": "screenshots/run-003/cli/commands/doctor-inspect-query-walkthrough.png",
+      "sha256": "f9b0fadaa10e53fae2b703da03c3fc30df9266101cabb057a32a096762471ca4",
       "auditType": "task",
       "auditId": "task-035"
     },
@@ -185,16 +193,16 @@
       "score": 100,
       "goalAchieved": true,
       "matchesIntent": true,
-      "relativePath": "screenshots/run-002/reproduction/package/verification-gates.png",
-      "sha256": "f833492aaccb1d708440807438da035d523fae5857d955fc151aa208dd5b7a0c",
+      "relativePath": "screenshots/run-003/reproduction/package/verification-gates.png",
+      "sha256": "8c6efdf89601d85e735b935c1424e8d56e8b3d8f58cc7c5ad76eaae6723afb74",
       "auditType": "task",
       "auditId": "task-035"
     }
   ],
   "targets": {
     "targetUrl": "local://hexanna-iivx",
-    "runId": "task-035-run-002",
-    "gitCommit": "5550484e334cd14973bc716b1de1154a837b1700",
+    "runId": "task-035-run-003",
+    "gitCommit": "9801ff58a2d0736e2dab6d548165da501bdb18ac",
     "browser": "chrome-headless",
     "viewport": {
       "width": 1600,

@@ -4,7 +4,7 @@ This directory contains sealed, project-local verification evidence for Hexanna 
 
 ## Layout
 
-- `tasks/task-035-final-delivery/audit-001/`: scoped task verification package (revision 2) with `VERIFICATION.md`, `VERIFICATION.pdf`, `manifest.json`, and screenshots in `screenshots/run-001/` and `screenshots/run-002/`.
+- `tasks/task-035-final-delivery/audit-001/`: scoped task verification package (revision 3) with `VERIFICATION.md`, `VERIFICATION.pdf`, `manifest.json`, and screenshot history in `screenshots/run-001/`, `screenshots/run-002/`, and `screenshots/run-003/`.
 - `global/`: global verified report (`GLOBAL_VERIFICATION.md`, `GLOBAL_VERIFICATION.pdf`, `manifest.json`) and copied verified screenshots.
 - `index.json`: machine-readable package index.
 
