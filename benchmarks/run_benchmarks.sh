@@ -5,43 +5,44 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_DIR"
 
 echo "=========================================================="
-echo "Hexanna IIVX: Empirical Benchmarking Suite"
+echo "Hexanna IIVX: Measured Benchmarking Suite"
 echo "=========================================================="
 
-DATA_DIR="benchmarks/data"
-OUTPUT_DIR="benchmarks/results"
-FIGURES_DIR="paper/figures"
-TABLES_DIR="paper/tables"
-mkdir -p "${DATA_DIR}" "${OUTPUT_DIR}" "${FIGURES_DIR}" "${TABLES_DIR}"
+DATA_DIR="${HEXANNA_BENCH_DATA:-benchmarks/data}"
+OUTPUT_FILE="${HEXANNA_BENCH_OUTPUT:-benchmarks/results/comprehensive_benchmarks.json}"
+SCALES="${HEXANNA_BENCH_SCALES:-1}"
+MEMORY_CAP_MB="${HEXANNA_BENCH_MEMORY_CAP_MB:-4096}"
 
-if python3 -c "import duckdb, polars, matplotlib" >/dev/null 2>&1; then
-    # 1. Workload Generation (SF-1 sample check)
-    if [ ! -f "${DATA_DIR}/sf1/lineitem.parquet" ]; then
-        echo "[*] Synthesizing TPC-H SF-1 baseline tables..."
-        python3 benchmarks/datasets/generate_workloads.py --scale 1.0 --out-dir "${DATA_DIR}/sf1" || true
-    fi
+mkdir -p "${DATA_DIR}" "$(dirname "${OUTPUT_FILE}")"
 
-    # 2. Execute Orchestrator
-    echo "[*] Executing multi-system benchmark matrix (Hexanna vs Polars vs Raw DuckDB vs Pandas)..."
-    python3 benchmarks/orchestrator.py
+if python3 -c "import duckdb, polars, matplotlib, psutil" >/dev/null 2>&1; then
+    echo "[*] Executing measured matrix for scales: ${SCALES}"
+    python3 benchmarks/orchestrator.py \
+        --data-dir "${DATA_DIR}" \
+        --output "${OUTPUT_FILE}" \
+        --scales "${SCALES}" \
+        --memory-cap-mb "${MEMORY_CAP_MB}"
 
-    # 3. Generate LaTeX plots & publication figures
-    echo "[*] Generating publication plots and LaTeX tables..."
-    python3 benchmarks/analysis/generate_latex_plots.py
+    echo "[*] Generating publication plots and LaTeX tables from measured JSON..."
+    python3 benchmarks/analysis/generate_latex_plots.py \
+        --results "${OUTPUT_FILE}" \
+        --figures paper/figures \
+        --tables paper/tables
 elif command -v docker >/dev/null 2>&1; then
     echo "[*] Host benchmark dependencies not detected. Executing inside isolated container..."
     docker run --rm \
-        --network host \
         --memory="4g" \
         --cpus="4" \
         -e PYTHONDONTWRITEBYTECODE=1 \
+        -e HEXANNA_BENCH_SCALES="${SCALES}" \
+        -e HEXANNA_BENCH_MEMORY_CAP_MB="${MEMORY_CAP_MB}" \
         -v "$REPO_DIR":/app \
         -w /app \
         python:3.11-slim \
-        bash -c "pip install --no-cache-dir -e '.[all]' && bash benchmarks/run_benchmarks.sh"
+        bash -c "pip install --no-cache-dir -e '.[all]' >/dev/null && bash benchmarks/run_benchmarks.sh"
 else
     echo "[-] Neither python dependencies nor docker is available to run benchmarks."
     exit 1
 fi
 
-echo "[OK] Benchmark execution complete. Artifacts written to ${OUTPUT_DIR}, ${FIGURES_DIR}, and ${TABLES_DIR}."
+echo "[OK] Measurement complete. Artifacts written to $(dirname "${OUTPUT_FILE}"), paper/figures, and paper/tables."

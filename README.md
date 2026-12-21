@@ -156,6 +156,14 @@ The pre-push hook blocks `devv` and `main` pushes when the listing is stale, mis
 bash benchmarks/run_benchmarks.sh
 ```
 
+The benchmark suite executes every system/profile/scale cell in an isolated child process and records measured peak RSS, wall-clock latency, DuckDB temp-directory spill, token counts, and exit status into `benchmarks/results/comprehensive_benchmarks.json`. Plots and LaTeX tables are generated only from that measured JSON file.
+
+Configuration through environment variables:
+
+- `HEXANNA_BENCH_SCALES`: comma-separated TPC-H scale factors (default `1`).
+- `HEXANNA_BENCH_MEMORY_CAP_MB`: per-process RSS ceiling before a cell is classified as OOM killed (default `4096`).
+- `HEXANNA_BENCH_DATA` and `HEXANNA_BENCH_OUTPUT`: override data and result paths.
+
 ## Research Publication and Citation
 
 This research manuscript is submitted to the **Journal of Systems and Software** (Elsevier). The preprint manuscript is available at [paper/main.pdf](paper/main.pdf).

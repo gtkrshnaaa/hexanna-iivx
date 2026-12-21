@@ -1,5 +1,6 @@
 import os
 import time
+from datetime import date
 from typing import Dict, Any
 
 try:
@@ -10,7 +11,7 @@ except ImportError:
 class PolarsStreamingBaseline:
     """
     Polars LazyFrame streaming baseline executing out-of-core transformations.
-    Uses polars streaming engine (.collect(streaming=True)) for out-of-core evaluation.
+    Uses polars streaming engine (.collect(engine="streaming")) for out-of-core evaluation.
     """
 
     def __init__(self, data_dir: str):
@@ -25,8 +26,8 @@ class PolarsStreamingBaseline:
         q = (
             pl.scan_parquet(lineitem_path)
             .filter(
-                (pl.col("l_shipdate") >= pl.lit("1994-01-01"))
-                & (pl.col("l_shipdate") < pl.lit("1995-01-01"))
+                (pl.col("l_shipdate") >= pl.lit(date(1994, 1, 1)))
+                & (pl.col("l_shipdate") < pl.lit(date(1995, 1, 1)))
                 & (pl.col("l_discount").is_between(0.05, 0.07))
                 & (pl.col("l_quantity") < 24)
             )
@@ -34,7 +35,7 @@ class PolarsStreamingBaseline:
                 (pl.col("l_extendedprice") * pl.col("l_discount")).sum().alias("revenue")
             )
         )
-        res = q.collect(streaming=True)
+        res = q.collect(engine="streaming")
         res.write_parquet(output_path)
         elapsed = time.perf_counter() - start
 
@@ -65,8 +66,8 @@ class PolarsStreamingBaseline:
             .join(li, left_on="o_orderkey", right_on="l_orderkey")
             .join(supp, left_on="l_suppkey", right_on="s_suppkey")
             .filter(
-                (pl.col("o_orderdate") >= pl.lit("1994-01-01"))
-                & (pl.col("o_orderdate") < pl.lit("1995-01-01"))
+                (pl.col("o_orderdate") >= pl.lit(date(1994, 1, 1)))
+                & (pl.col("o_orderdate") < pl.lit(date(1995, 1, 1)))
             )
             .group_by("c_nationkey")
             .agg(
@@ -74,7 +75,7 @@ class PolarsStreamingBaseline:
             )
             .sort("revenue", descending=True)
         )
-        res = joined.collect(streaming=True)
+        res = joined.collect(engine="streaming")
         res.write_parquet(output_path)
         elapsed = time.perf_counter() - start
 
@@ -108,7 +109,7 @@ class PolarsStreamingBaseline:
             .select(
                 (pl.col("l_extendedprice").sum() / 7.0).alias("avg_yearly")
             )
-            .collect(streaming=True)
+            .collect(engine="streaming")
         )
         res.write_parquet(output_path)
         elapsed = time.perf_counter() - start

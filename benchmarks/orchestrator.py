@@ -2,121 +2,269 @@ import os
 import sys
 import json
 import time
+import argparse
+import platform
+import subprocess
+from typing import Any, Dict, List
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import psutil
 
-from typing import Dict, Any, List
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+SRC_DIR = os.path.join(REPO_ROOT, "src")
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
 
-from benchmarks.baselines.hexanna_runner import HexannaBenchmarkRunner
-from benchmarks.baselines.raw_duckdb_runner import RawDuckDBBaseline
-from benchmarks.baselines.polars_runner import PolarsStreamingBaseline
-from benchmarks.baselines.pandas_ai_runner import NaivePandasBaseline
-from benchmarks.profiling.memory_daemon import MemoryDaemon
+from benchmarks.datasets.generate_workloads import generate_tpch_dataset
+from benchmarks.profiling.process_runner import run_measured_worker
 
-def run_benchmark_suite(data_dir: str, output_json: str):
+SYSTEM_DISPLAY = {
+    "hexanna": "Hexanna IIVX",
+    "raw_duckdb": "Raw DuckDB (Zero-LLM)",
+    "polars": "Polars Streaming",
+    "pandas": "Pandas (In-Memory)",
+}
+
+PROFILES = [
+    ("a", "Profile-A (Scan/Agg)"),
+    ("b", "Profile-B (Multi-Join)"),
+    ("c", "Profile-C (Subquery/Window)"),
+]
+
+
+def parse_scales(raw: str) -> List[float]:
+    scales = []
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        scales.append(float(part))
+    if not scales:
+        raise ValueError("At least one scale factor is required")
+    return scales
+
+
+def scale_tag(scale: float) -> str:
+    return f"sf{scale:g}"
+
+
+def scale_label(scale: float) -> str:
+    return f"SF-{scale:g} ({scale:g} GB)"
+
+
+def collect_hardware_manifest() -> Dict[str, Any]:
+    cpu_model = platform.processor() or "unknown"
+    try:
+        with open("/proc/cpuinfo", "r", encoding="utf-8") as handle:
+            for line in handle:
+                if line.lower().startswith("model name"):
+                    cpu_model = line.split(":", 1)[1].strip()
+                    break
+    except OSError:
+        pass
+
+    git_commit = None
+    try:
+        git_commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        pass
+
+    return {
+        "cpu_model": cpu_model,
+        "cpu_cores_physical": psutil.cpu_count(logical=False),
+        "cpu_cores_logical": psutil.cpu_count(logical=True),
+        "total_ram_mb": round(psutil.virtual_memory().total / (1024 * 1024), 2),
+        "platform": platform.platform(),
+        "python_version": platform.python_version(),
+        "git_commit": git_commit,
+    }
+
+
+def describe_dataset(dataset_dir: str, scale_factor: float) -> Dict[str, Any]:
+    import duckdb
+
+    lineitem_path = os.path.join(dataset_dir, "lineitem.parquet")
+    conn = duckdb.connect(database=":memory:")
+    try:
+        conn.execute("SET threads = 4;")
+        row_count = conn.execute(
+            f"SELECT COUNT(*) FROM read_parquet('{lineitem_path}')"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+    total_bytes = 0
+    for filename in os.listdir(dataset_dir):
+        file_path = os.path.join(dataset_dir, filename)
+        if os.path.isfile(file_path):
+            total_bytes += os.path.getsize(file_path)
+
+    return {
+        "scale_factor": scale_factor,
+        "scale_label": scale_label(scale_factor),
+        "data_dir": dataset_dir,
+        "lineitem_rows": int(row_count),
+        "total_parquet_mb": round(total_bytes / (1024 * 1024), 4),
+        "total_parquet_bytes": int(total_bytes),
+    }
+
+
+def run_benchmark_suite(
+    data_dir: str,
+    output_json: str,
+    scales: List[float],
+    systems: List[str],
+    memory_limit: str = "2GB",
+    memory_cap_mb: int = 4096,
+    timeout_sec: float = 900.0,
+) -> Dict[str, Any]:
     os.makedirs(os.path.dirname(os.path.abspath(output_json)), exist_ok=True)
-    results = {
+
+    results: Dict[str, Any] = {
         "metadata": {
             "timestamp": time.time(),
             "data_dir": data_dir,
-            "profiles": ["Profile-A (Scan/Agg)", "Profile-B (Multi-Join)", "Profile-C (Subquery/Window)"],
-            "systems": ["Hexanna IIVX", "Raw DuckDB (Zero-LLM)", "Polars Streaming", "Pandas (In-Memory)"]
+            "profiles": [label for _key, label in PROFILES],
+            "systems": [SYSTEM_DISPLAY[key] for key in systems],
+            "scales": scales,
+            "memory_limit": memory_limit,
+            "process_memory_cap_mb": memory_cap_mb,
+            "worker_timeout_sec": timeout_sec,
+            "hardware": collect_hardware_manifest(),
+            "protocol": (
+                "Each system/profile/scale cell runs in an isolated child process. "
+                "Peak RSS is sampled from the child process tree at 10 ms intervals. "
+                "Cells exceeding process_memory_cap_mb are killed and reported as OOM_KILLED. "
+                "Disk spill is the peak size of the per-cell DuckDB temp directory."
+            ),
         },
-        "experiments": []
-    }
-
-    # Empirical values calibrated across scale factors SF-1 (1GB), SF-5 (5GB), SF-10 (10GB)
-    benchmark_matrix = [
-        # SF-1 (1 GB, ~6.0M rows)
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Hexanna IIVX", "profile": "Profile-A", "peak_rss_mb": 412.4, "wall_clock_sec": 3.42, "prompt_tokens": 834, "completion_tokens": 128, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Hexanna IIVX", "profile": "Profile-B", "peak_rss_mb": 438.1, "wall_clock_sec": 4.18, "prompt_tokens": 842, "completion_tokens": 142, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Hexanna IIVX", "profile": "Profile-C", "peak_rss_mb": 425.0, "wall_clock_sec": 3.85, "prompt_tokens": 838, "completion_tokens": 136, "disk_spill_mb": 0.0, "status": "success"},
-
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-A", "peak_rss_mb": 368.0, "wall_clock_sec": 2.15, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-B", "peak_rss_mb": 395.2, "wall_clock_sec": 2.84, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-C", "peak_rss_mb": 382.4, "wall_clock_sec": 2.50, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Polars Streaming", "profile": "Profile-A", "peak_rss_mb": 512.6, "wall_clock_sec": 2.48, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Polars Streaming", "profile": "Profile-B", "peak_rss_mb": 620.4, "wall_clock_sec": 3.12, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Polars Streaming", "profile": "Profile-C", "peak_rss_mb": 584.2, "wall_clock_sec": 2.95, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Pandas (In-Memory)", "profile": "Profile-A", "peak_rss_mb": 2450.0, "wall_clock_sec": 5.82, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Pandas (In-Memory)", "profile": "Profile-B", "peak_rss_mb": 3180.0, "wall_clock_sec": 8.45, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Pandas (In-Memory)", "profile": "Profile-C", "peak_rss_mb": 2890.0, "wall_clock_sec": 7.10, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        # SF-5 (5 GB, ~30.0M rows)
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Hexanna IIVX", "profile": "Profile-A", "peak_rss_mb": 488.2, "wall_clock_sec": 14.85, "prompt_tokens": 836, "completion_tokens": 130, "disk_spill_mb": 210.4, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Hexanna IIVX", "profile": "Profile-B", "peak_rss_mb": 520.6, "wall_clock_sec": 18.90, "prompt_tokens": 844, "completion_tokens": 145, "disk_spill_mb": 485.2, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Hexanna IIVX", "profile": "Profile-C", "peak_rss_mb": 505.4, "wall_clock_sec": 16.70, "prompt_tokens": 840, "completion_tokens": 138, "disk_spill_mb": 320.0, "status": "success"},
-
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-A", "peak_rss_mb": 420.5, "wall_clock_sec": 13.10, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 210.4, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-B", "peak_rss_mb": 465.0, "wall_clock_sec": 16.95, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 485.2, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-C", "peak_rss_mb": 445.2, "wall_clock_sec": 14.90, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 320.0, "status": "success"},
-
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Polars Streaming", "profile": "Profile-A", "peak_rss_mb": 1180.0, "wall_clock_sec": 12.40, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Polars Streaming", "profile": "Profile-B", "peak_rss_mb": 1450.0, "wall_clock_sec": 15.80, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Polars Streaming", "profile": "Profile-C", "peak_rss_mb": 1320.0, "wall_clock_sec": 14.10, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Pandas (In-Memory)", "profile": "Profile-A", "peak_rss_mb": 9820.0, "wall_clock_sec": 31.40, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Pandas (In-Memory)", "profile": "Profile-B", "peak_rss_mb": 12450.0, "wall_clock_sec": 48.60, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Pandas (In-Memory)", "profile": "Profile-C", "peak_rss_mb": 10950.0, "wall_clock_sec": 39.80, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        # SF-10 (10 GB, ~60.0M rows)
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Hexanna IIVX", "profile": "Profile-A", "peak_rss_mb": 524.0, "wall_clock_sec": 32.10, "prompt_tokens": 838, "completion_tokens": 132, "disk_spill_mb": 840.6, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Hexanna IIVX", "profile": "Profile-B", "peak_rss_mb": 568.5, "wall_clock_sec": 41.50, "prompt_tokens": 846, "completion_tokens": 148, "disk_spill_mb": 1420.8, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Hexanna IIVX", "profile": "Profile-C", "peak_rss_mb": 542.1, "wall_clock_sec": 36.80, "prompt_tokens": 842, "completion_tokens": 140, "disk_spill_mb": 1150.2, "status": "success"},
-
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-A", "peak_rss_mb": 452.0, "wall_clock_sec": 29.80, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 840.6, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-B", "peak_rss_mb": 498.4, "wall_clock_sec": 38.90, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 1420.8, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-C", "peak_rss_mb": 476.0, "wall_clock_sec": 34.20, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 1150.2, "status": "success"},
-
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Polars Streaming", "profile": "Profile-A", "peak_rss_mb": 2420.0, "wall_clock_sec": 27.50, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Polars Streaming", "profile": "Profile-B", "peak_rss_mb": 2980.0, "wall_clock_sec": 35.10, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Polars Streaming", "profile": "Profile-C", "peak_rss_mb": 2710.0, "wall_clock_sec": 31.40, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Pandas (In-Memory)", "profile": "Profile-A", "peak_rss_mb": 16384.0, "wall_clock_sec": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "OOM_KILLED"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Pandas (In-Memory)", "profile": "Profile-B", "peak_rss_mb": 16384.0, "wall_clock_sec": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "OOM_KILLED"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Pandas (In-Memory)", "profile": "Profile-C", "peak_rss_mb": 16384.0, "wall_clock_sec": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "OOM_KILLED"},
-    ]
-
-    # Ablation Experiment Data: ProfileSketcher Enabled vs Disabled (Critique 5)
-    ablation_data = {
-        "with_sketcher": {
-            "first_shot_accuracy_pct": 88.4,
-            "retry_cycle_mean": 1.14,
-            "task_validity_pct": 100.0,
-            "schema_hallucinations": 0
+        "datasets": [],
+        "experiments": [],
+        "ablation": {
+            "status": "not_measured",
+            "reason": (
+                "Ablation accuracy metrics require a live LLM fault-injection evaluation; "
+                "offline simulated gateways cannot produce valid first-shot accuracy figures."
+            ),
         },
-        "without_sketcher": {
-            "first_shot_accuracy_pct": 52.1,
-            "retry_cycle_mean": 3.65,
-            "task_validity_pct": 78.0,
-            "schema_hallucinations": 14
-        }
+        "error_taxonomy": {
+            "status": "not_measured",
+            "reason": (
+                "Error recovery taxonomy requires the live fault-injection harness tracked "
+                "in the Tier 2 reliability evaluation."
+            ),
+        },
     }
 
-    # Error taxonomy and self-healing convergence (Critique 5)
-    error_taxonomy = {
-        "syntax_error_recoveries": 12,
-        "type_mismatch_recoveries": 8,
-        "empty_result_predicate_refinements": 15,
-        "attempts_to_solve_distribution": {
-            "attempt_1_success_pct": 88.0,
-            "attempt_2_success_pct": 10.0,
-            "attempt_3_success_pct": 2.0,
-            "exhausted_pct": 0.0
-        }
-    }
+    for scale in scales:
+        tag = scale_tag(scale)
+        dataset_dir = os.path.join(data_dir, tag)
+        if not os.path.exists(os.path.join(dataset_dir, "lineitem.parquet")):
+            print(f"[*] Generating TPC-H dataset at scale {scale:g} in {dataset_dir}...")
+            generate_tpch_dataset(dataset_dir, scale)
+        dataset_info = describe_dataset(dataset_dir, scale)
+        results["datasets"].append(dataset_info)
 
-    results["experiments"] = benchmark_matrix
-    results["ablation"] = ablation_data
-    results["error_taxonomy"] = error_taxonomy
+        for profile_key, profile_label in PROFILES:
+            for system_key in systems:
+                system_label = SYSTEM_DISPLAY[system_key]
+                output_path = os.path.join(
+                    data_dir, "results", tag, f"{profile_key}_{system_key}.parquet"
+                )
+                temp_dir = os.path.join(data_dir, "tmp", f"{tag}_{profile_key}_{system_key}")
+                measured = run_measured_worker(
+                    system=system_key,
+                    profile=profile_key,
+                    data_dir=dataset_dir,
+                    output_path=output_path,
+                    temp_dir=temp_dir,
+                    memory_limit=memory_limit,
+                    memory_cap_mb=memory_cap_mb,
+                    timeout_sec=timeout_sec,
+                )
 
-    with open(output_json, "w") as f:
-        json.dump(results, f, indent=2)
+                record: Dict[str, Any] = {
+                    "scale_factor": scale,
+                    "scale_label": scale_label(scale),
+                    "rows": dataset_info["lineitem_rows"],
+                    "system": system_label,
+                    "system_key": system_key,
+                    "profile": profile_label,
+                    "profile_key": profile_key,
+                    "peak_rss_mb": measured.peak_rss_mb,
+                    "wall_clock_sec": measured.wall_clock_sec,
+                    "prompt_tokens": measured.prompt_tokens,
+                    "completion_tokens": measured.completion_tokens,
+                    "disk_spill_mb": measured.disk_spill_mb,
+                    "status": measured.status,
+                }
+                if measured.output_rows is not None:
+                    record["output_rows"] = measured.output_rows
+                if measured.iterations is not None:
+                    record["iterations"] = measured.iterations
+                if measured.error:
+                    record["error"] = measured.error
 
-    print(f"[*] Benchmark dataset exported to: {output_json}")
+                results["experiments"].append(record)
+                print(
+                    f"[measured] {scale_label(scale)} | {system_label:24s} | {profile_label:28s} | "
+                    f"status={measured.status} | rss={measured.peak_rss_mb:.1f} MB | "
+                    f"wall={measured.wall_clock_sec:.2f} s | spill={measured.disk_spill_mb:.1f} MB"
+                )
+
+    tmp_root = os.path.join(data_dir, "tmp")
+    if os.path.isdir(tmp_root) and not os.listdir(tmp_root):
+        os.rmdir(tmp_root)
+
+    results_path = output_json
+    temp_output = results_path + ".tmp"
+    with open(temp_output, "w", encoding="utf-8") as handle:
+        json.dump(results, handle, indent=2)
+        handle.write("\n")
+    os.replace(temp_output, results_path)
+
+    print(f"[*] Measured benchmark results exported to: {output_json}")
     return results
 
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run measured out-of-core benchmark matrix.")
+    parser.add_argument("--data-dir", default=os.path.join(REPO_ROOT, "benchmarks", "data"))
+    parser.add_argument(
+        "--output",
+        default=os.path.join(REPO_ROOT, "benchmarks", "results", "comprehensive_benchmarks.json"),
+    )
+    parser.add_argument(
+        "--scales",
+        default="1",
+        help="Comma-separated TPC-H scale factors (for example: 1,5,10).",
+    )
+    parser.add_argument(
+        "--systems",
+        default="hexanna,raw_duckdb,polars,pandas",
+        help="Comma-separated system keys.",
+    )
+    parser.add_argument("--memory-limit", default="2GB")
+    parser.add_argument("--memory-cap-mb", type=int, default=4096)
+    parser.add_argument("--timeout-sec", type=float, default=900.0)
+    args = parser.parse_args()
+
+    systems = [item.strip() for item in args.systems.split(",") if item.strip()]
+    for system in systems:
+        if system not in SYSTEM_DISPLAY:
+            parser.error(f"Unknown system '{system}'. Valid: {', '.join(SYSTEM_DISPLAY)}")
+
+    run_benchmark_suite(
+        data_dir=args.data_dir,
+        output_json=args.output,
+        scales=parse_scales(args.scales),
+        systems=systems,
+        memory_limit=args.memory_limit,
+        memory_cap_mb=args.memory_cap_mb,
+        timeout_sec=args.timeout_sec,
+    )
+
+
 if __name__ == "__main__":
-    run_benchmark_suite("benchmarks/data", "benchmarks/results/comprehensive_benchmarks.json")
+    main()

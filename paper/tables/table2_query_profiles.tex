@@ -1,24 +1,27 @@
 \begin{table*}[t]
 \centering
 \small
-\caption{Granular Evaluation Across Distinct Analytical TPC-H Query Profiles at SF-10 (10 GB).}
+\caption{Measured Profile Breakdown at SF-10.}
 \label{tab:query_profiles}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}llrrrr@{}}
 \toprule
 \textbf{Query Profile} & \textbf{System Under Test} & \textbf{Peak RSS (MB)} & \textbf{Wall Latency (s)} & \textbf{Disk Spill (MB)} & \textbf{Execution Result} \\ \midrule
-\textbf{Profile A: Scan/Agg}  & Hexanna IIVX (Ours) & 524.0  & 32.10 & 840.6  & Success (100\%) \\
-(TPC-H Q6, 60M rows)          & Raw DuckDB          & 452.0  & 29.80 & 840.6  & Success (100\%) \\
-                              & Polars Streaming    & 2420.0 & 27.50 & 0.0    & Success (100\%) \\
-                              & Pandas (In-Memory)  & 16384.0& N/A   & 0.0    & OOM Panic       \\ \midrule
-\textbf{Profile B: Multi-Join}& Hexanna IIVX (Ours) & 568.5  & 41.50 & 1420.8 & Success (100\%) \\
-(TPC-H Q5, 5-table merge)     & Raw DuckDB          & 498.4  & 38.90 & 1420.8 & Success (100\%) \\
-                              & Polars Streaming    & 2980.0 & 35.10 & 0.0    & Success (100\%) \\
-                              & Pandas (In-Memory)  & 16384.0& N/A   & 0.0    & OOM Panic       \\ \midrule
-\textbf{Profile C: Subquery}  & Hexanna IIVX (Ours) & 542.1  & 36.80 & 1150.2 & Success (100\%) \\
-(TPC-H Q17, Correlated subq)  & Raw DuckDB          & 476.0  & 34.20 & 1150.2 & Success (100\%) \\
-                              & Polars Streaming    & 2710.0 & 31.40 & 0.0    & Success (100\%) \\
-                              & Pandas (In-Memory)  & 16384.0& N/A   & 0.0    & OOM Panic       \\ \bottomrule
+\textbf{Profile-A (Scan/Agg)} & Hexanna IIVX & 145.7 & 0.78 & 0.0 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 138.8 & 0.65 & 0.0 & Success (100\%) \\
+ & Polars Streaming & 99.7 & 0.70 & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4097.7 & N/A & 0.0 & OOM killed \\
+\midrule
+\textbf{Profile-B (Multi-Join)} & Hexanna IIVX & 357.8 & 1.29 & 0.0 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 363.2 & 1.12 & 0.0 & Success (100\%) \\
+ & Polars Streaming & 772.0 & 1.73 & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4096.9 & N/A & 0.0 & OOM killed \\
+\midrule
+\textbf{Profile-C (Subquery/Window)} & Hexanna IIVX & 2019.3 & 4.40 & 532.2 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 2008.8 & 4.59 & 530.2 & Success (100\%) \\
+ & Polars Streaming & 2285.2 & 5.43 & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4104.6 & N/A & 0.0 & OOM killed \\
+\bottomrule
 \end{tabular}%
 }
 \end{table*}

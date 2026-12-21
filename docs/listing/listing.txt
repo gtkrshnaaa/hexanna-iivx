@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 82
+Files: 85
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -448,6 +448,14 @@ The pre-push hook blocks `devv` and `main` pushes when the listing is stale, mis
 bash benchmarks/run_benchmarks.sh
 ```
 
+The benchmark suite executes every system/profile/scale cell in an isolated child process and records measured peak RSS, wall-clock latency, DuckDB temp-directory spill, token counts, and exit status into `benchmarks/results/comprehensive_benchmarks.json`. Plots and LaTeX tables are generated only from that measured JSON file.
+
+Configuration through environment variables:
+
+- `HEXANNA_BENCH_SCALES`: comma-separated TPC-H scale factors (default `1`).
+- `HEXANNA_BENCH_MEMORY_CAP_MB`: per-process RSS ceiling before a cell is classified as OOM killed (default `4096`).
+- `HEXANNA_BENCH_DATA` and `HEXANNA_BENCH_OUTPUT`: override data and result paths.
+
 ## Research Publication and Citation
 
 This research manuscript is submitted to the **Journal of Systems and Software** (Elsevier). The preprint manuscript is available at [paper/main.pdf](paper/main.pdf).
@@ -475,192 +483,370 @@ FILE: benchmarks/analysis/generate_latex_plots.py
 ===============================================================================
 
 import os
+import json
+import argparse
+from typing import Any, Dict, List, Optional
+
+import matplotlib
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-def generate_publication_assets(output_figures_dir: str, output_tables_dir: str):
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+SYSTEM_ORDER = [
+    "Hexanna IIVX",
+    "Raw DuckDB (Zero-LLM)",
+    "Polars Streaming",
+    "Pandas (In-Memory)",
+]
+
+SYSTEM_COLORS = {
+    "Hexanna IIVX": "#1f77b4",
+    "Raw DuckDB (Zero-LLM)": "#2ca02c",
+    "Polars Streaming": "#ff7f0e",
+    "Pandas (In-Memory)": "#d62728",
+}
+
+SYSTEM_MARKERS = {
+    "Hexanna IIVX": "s",
+    "Raw DuckDB (Zero-LLM)": "o",
+    "Polars Streaming": "d",
+    "Pandas (In-Memory)": "^",
+}
+
+SYSTEM_LINESTYLES = {
+    "Hexanna IIVX": "-",
+    "Raw DuckDB (Zero-LLM)": "-",
+    "Polars Streaming": "-.",
+    "Pandas (In-Memory)": "--",
+}
+
+
+def load_results(results_path: str) -> Dict[str, Any]:
+    with open(results_path, "r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def latex_escape(text: str) -> str:
+    replacements = {
+        "\\": r"\textbackslash{}",
+        "&": r"\&",
+        "%": r"\%",
+        "$": r"\$",
+        "#": r"\#",
+        "_": r"\_",
+        "{": r"\{",
+        "}": r"\}",
+    }
+    return "".join(replacements.get(char, char) for char in str(text))
+
+
+def ordered_systems(experiments: List[Dict[str, Any]]) -> List[str]:
+    present = {exp["system"] for exp in experiments}
+    ordered = [system for system in SYSTEM_ORDER if system in present]
+    extras = sorted(present - set(ordered))
+    return ordered + extras
+
+
+def cell_records(
+    experiments: List[Dict[str, Any]], system: str, scale: float
+) -> List[Dict[str, Any]]:
+    return [
+        exp
+        for exp in experiments
+        if exp["system"] == system and float(exp["scale_factor"]) == float(scale)
+    ]
+
+
+def summarize_status(records: List[Dict[str, Any]]) -> str:
+    statuses = [record.get("status", "unknown") for record in records]
+    if statuses and all(status == "success" for status in statuses):
+        return r"Success (100\%)"
+    if "OOM_KILLED" in statuses:
+        return r"OOM killed"
+    unique = sorted(set(statuses))
+    return latex_escape(", ".join(unique))
+
+
+def mean_metric(records: List[Dict[str, Any]], key: str, include_failures: bool = False) -> Optional[float]:
+    values = []
+    for record in records:
+        if not include_failures and record.get("status") != "success":
+            continue
+        value = record.get(key)
+        if isinstance(value, (int, float)):
+            values.append(float(value))
+    if not values:
+        return None
+    return sum(values) / len(values)
+
+
+def format_num(value: Optional[float], digits: int = 1, missing: str = "N/A") -> str:
+    if value is None:
+        return missing
+    return f"{value:.{digits}f}"
+
+
+def generate_figures(results: Dict[str, Any], output_figures_dir: str, scales: List[float]) -> None:
     os.makedirs(output_figures_dir, exist_ok=True)
-    os.makedirs(output_tables_dir, exist_ok=True)
+    experiments = results.get("experiments", [])
+    systems = ordered_systems(experiments)
+    scale_ticks = [f"SF-{scale:g} ({scale:g} GB)" for scale in scales]
 
-    # --------------------------------------------------------------------------
-    # 1. Figure 1: Peak RAM Footprint (RSS) - Critique 1 & 6a (Rescaled to MB/GB)
-    # --------------------------------------------------------------------------
-    scales = [1, 5, 10]
-    hexanna_rss = [412, 488, 524]
-    duckdb_rss = [368, 420, 452]
-    polars_rss = [512, 1180, 2420]
-    pandas_rss = [2450, 9820, 16384]  # 16384 MB represents OOM ceiling
-
+    # Figure 1: measured peak RSS
     plt.figure(figsize=(7.5, 4.8), dpi=300)
-    plt.plot(scales, hexanna_rss, marker='s', color='#1f77b4', linewidth=2.2, label='Hexanna IIVX (Capped 2GB)')
-    plt.plot(scales, duckdb_rss, marker='o', color='#2ca02c', linewidth=2.0, linestyle='-', label='Raw DuckDB (Zero-LLM)')
-    plt.plot(scales, polars_rss, marker='d', color='#ff7f0e', linewidth=2.0, linestyle='-.', label='Polars (Streaming LazyFrame)')
-    plt.plot(scales, pandas_rss, marker='^', color='#d62728', linewidth=2.0, linestyle='--', label='Pandas-AI (In-Memory)')
+    for system in systems:
+        rss_values = []
+        for scale in scales:
+            records = cell_records(experiments, system, scale)
+            mean_value = mean_metric(records, "peak_rss_mb", include_failures=True)
+            rss_values.append(mean_value)
+        valid = [(scale, value) for scale, value in zip(scales, rss_values) if value is not None]
+        if not valid:
+            continue
+        plt.plot(
+            [item[0] for item in valid],
+            [item[1] for item in valid],
+            marker=SYSTEM_MARKERS.get(system, "o"),
+            color=SYSTEM_COLORS.get(system, "#333333"),
+            linestyle=SYSTEM_LINESTYLES.get(system, "-"),
+            linewidth=2.0,
+            label=system,
+        )
+        for scale, value in zip(scales, rss_values):
+            records = cell_records(experiments, system, scale)
+            if records and any(r.get("status") == "OOM_KILLED" for r in records) and value is not None:
+                plt.scatter([scale], [value], color="red", s=90, zorder=5)
+                plt.annotate(
+                    "OOM kill",
+                    (scale, value),
+                    textcoords="offset points",
+                    xytext=(-45, 12),
+                    color="red",
+                    fontsize=8,
+                    fontweight="bold",
+                )
 
-    # Add OOM annotation for Pandas at SF-10
-    plt.scatter([10], [16384], color='red', s=120, zorder=5)
-    plt.annotate("OOM Crash\n(Process Killed)", (10, 16384), textcoords="offset points", xytext=(-65, -25),
-                 arrowprops=dict(arrowstyle="->", color="red", lw=1.5), fontweight='bold', color='red', fontsize=9)
-
-    plt.title("Peak RAM Footprint (RSS) Across TPC-H Scaling Factors", fontsize=12, fontweight='bold', pad=12)
+    plt.title("Measured Peak RSS Across TPC-H Scale Factors", fontsize=12, fontweight="bold", pad=12)
     plt.xlabel("TPC-H Scale Factor (Dataset Size in GB)", fontsize=10, labelpad=8)
-    plt.ylabel("Peak RSS Memory (MB)", fontsize=10, labelpad=8)
-    plt.xticks(scales, ["SF-1 (1 GB)", "SF-5 (5 GB)", "SF-10 (10 GB)"])
-    plt.ylim(0, 18000)
-    plt.yticks([0, 2000, 4000, 6000, 8000, 10000, 12000, 14000, 16000])
-    plt.grid(True, linestyle=':', alpha=0.6)
-    plt.legend(frameon=True, facecolor='white', framealpha=0.9, loc='upper left')
+    plt.ylabel("Peak Process RSS (MB)", fontsize=10, labelpad=8)
+    plt.xticks(scales, scale_ticks)
+    plt.grid(True, linestyle=":", alpha=0.6)
+    plt.legend(frameon=True, facecolor="white", framealpha=0.9, loc="upper left")
     plt.tight_layout()
-
     fig1_path = os.path.join(output_figures_dir, "memory_comparison_plot.pdf")
     plt.savefig(fig1_path, format="pdf", bbox_inches="tight")
     plt.close()
     print(f"[*] Generated: {fig1_path}")
 
-    # --------------------------------------------------------------------------
-    # 2. Figure 2: End-to-End Wall-Clock Latency & I/O Overhead - Critique 2
-    # --------------------------------------------------------------------------
-    hexanna_lat = [3.42, 14.85, 32.10]
-    duckdb_lat = [2.15, 13.10, 29.80]
-    polars_lat = [2.48, 12.40, 27.50]
-    pandas_lat = [5.82, 31.40, float('nan')]
-
+    # Figure 2: measured wall-clock latency
     plt.figure(figsize=(7.5, 4.8), dpi=300)
-    plt.plot(scales, hexanna_lat, marker='s', color='#1f77b4', linewidth=2.2, label='Hexanna IIVX (Agent + Spill)')
-    plt.plot(scales, duckdb_lat, marker='o', color='#2ca02c', linewidth=2.0, linestyle='-', label='Raw DuckDB (Zero-LLM)')
-    plt.plot(scales, polars_lat, marker='d', color='#ff7f0e', linewidth=2.0, linestyle='-.', label='Polars (Streaming)')
-    plt.plot([1, 5], [5.82, 31.40], marker='^', color='#d62728', linewidth=2.0, linestyle='--', label='Pandas (In-Memory)')
+    for system in systems:
+        latency_values = []
+        for scale in scales:
+            records = cell_records(experiments, system, scale)
+            latency_values.append(mean_metric(records, "wall_clock_sec"))
+        valid = [(scale, value) for scale, value in zip(scales, latency_values) if value is not None]
+        if not valid:
+            continue
+        plt.plot(
+            [item[0] for item in valid],
+            [item[1] for item in valid],
+            marker=SYSTEM_MARKERS.get(system, "o"),
+            color=SYSTEM_COLORS.get(system, "#333333"),
+            linestyle=SYSTEM_LINESTYLES.get(system, "-"),
+            linewidth=2.0,
+            label=system,
+        )
 
-    plt.title("End-to-End Wall-Clock Latency: Memory Cap vs Spill Overhead", fontsize=12, fontweight='bold', pad=12)
+    plt.title("Measured End-to-End Wall-Clock Latency", fontsize=12, fontweight="bold", pad=12)
     plt.xlabel("TPC-H Scale Factor (Dataset Size in GB)", fontsize=10, labelpad=8)
-    plt.ylabel("Wall-Clock Latency (Seconds)", fontsize=10, labelpad=8)
-    plt.xticks(scales, ["SF-1 (1 GB)", "SF-5 (5 GB)", "SF-10 (10 GB)"])
-    plt.grid(True, linestyle=':', alpha=0.6)
-    plt.legend(frameon=True, facecolor='white', framealpha=0.9, loc='upper left')
+    plt.ylabel("Mean Wall-Clock Latency (Seconds)", fontsize=10, labelpad=8)
+    plt.xticks(scales, scale_ticks)
+    plt.grid(True, linestyle=":", alpha=0.6)
+    plt.legend(frameon=True, facecolor="white", framealpha=0.9, loc="upper left")
     plt.tight_layout()
-
     fig2_path = os.path.join(output_figures_dir, "latency_comparison_plot.pdf")
     plt.savefig(fig2_path, format="pdf", bbox_inches="tight")
     plt.close()
     print(f"[*] Generated: {fig2_path}")
 
-    # --------------------------------------------------------------------------
-    # 3. Figure 3: Empirical O(1) Egress Token Invariance - Critique 4
-    # --------------------------------------------------------------------------
-    row_counts_millions = [6.00, 30.00, 59.99]
-    hexanna_prompt_tokens = [834, 836, 838]
-    naive_prompt_tokens = [18450, 92250, 184500]  # Simulated proportional sample ingestion
+    # Figure 3: measured prompt wire tokens for Hexanna across scales
+    hexanna_tokens = []
+    for scale in scales:
+        records = cell_records(experiments, "Hexanna IIVX", scale)
+        value = mean_metric(records, "prompt_tokens")
+        hexanna_tokens.append(value)
 
-    fig, ax1 = plt.subplots(figsize=(7.5, 4.8), dpi=300)
-
-    color = '#1f77b4'
-    ax1.set_xlabel("Dataset Cardinality (Millions of Relational Rows)", fontsize=10, labelpad=8)
-    ax1.set_ylabel("Hexanna Prompt Wire Tokens (O(1) Schema)", color=color, fontsize=10, labelpad=8)
-    l1 = ax1.plot(row_counts_millions, hexanna_prompt_tokens, color=color, marker='s', linewidth=2.4, label='Hexanna Wire Tokens (O(1))')
-    ax1.tick_params(axis='y', labelcolor=color)
-    ax1.set_ylim(0, 2000)
-
-    ax2 = ax1.twinx()
-    color = '#d62728'
-    ax2.set_ylabel("Naive Agent Wire Tokens (Sample Dump)", color=color, fontsize=10, labelpad=14)
-    l2 = ax2.plot(row_counts_millions, naive_prompt_tokens, color=color, marker='^', linestyle='--', linewidth=2.0, label='Naive Ingestion Tokens (O(N))')
-    ax2.tick_params(axis='y', labelcolor=color)
-
-    plt.title("Empirical Egress Token Invariance Under 10x Cardinality Expansion", fontsize=12, fontweight='bold', pad=12)
-    ax1.grid(True, linestyle=':', alpha=0.6)
-    lines = l1 + l2
-    labels = [l.get_label() for l in lines]
-    ax1.legend(lines, labels, loc='center right', frameon=True, facecolor='white')
-    fig.tight_layout()
-
+    valid_tokens = [(scale, value) for scale, value in zip(scales, hexanna_tokens) if value is not None]
+    plt.figure(figsize=(7.5, 4.8), dpi=300)
+    if valid_tokens:
+        plt.plot(
+            [item[0] for item in valid_tokens],
+            [item[1] for item in valid_tokens],
+            color="#1f77b4",
+            marker="s",
+            linewidth=2.4,
+            label="Hexanna IIVX measured prompt tokens",
+        )
+    plt.title("Measured Prompt Wire Tokens Across Scale Factors", fontsize=12, fontweight="bold", pad=12)
+    plt.xlabel("TPC-H Scale Factor (Dataset Size in GB)", fontsize=10, labelpad=8)
+    plt.ylabel("Prompt Tokens (estimated chars / 4)", fontsize=10, labelpad=8)
+    plt.xticks(scales, scale_ticks)
+    plt.grid(True, linestyle=":", alpha=0.6)
+    plt.legend(frameon=True, facecolor="white", framealpha=0.9, loc="center right")
+    plt.tight_layout()
     fig3_path = os.path.join(output_figures_dir, "token_invariance_plot.pdf")
     plt.savefig(fig3_path, format="pdf", bbox_inches="tight")
     plt.close()
     print(f"[*] Generated: {fig3_path}")
 
-    # --------------------------------------------------------------------------
-    # 4. Generate LaTeX Tables (Critiques 1, 2, 3, 4, 5)
-    # --------------------------------------------------------------------------
+
+def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: List[float]) -> None:
+    os.makedirs(output_tables_dir, exist_ok=True)
+    experiments = results.get("experiments", [])
+    systems = ordered_systems(experiments)
+
+    # Table 1: per scale and system aggregate
+    rows: List[str] = []
+    for scale_index, scale in enumerate(scales):
+        raw_records = cell_records(experiments, "Raw DuckDB (Zero-LLM)", scale)
+        raw_latency = mean_metric(raw_records, "wall_clock_sec")
+        scale_label = f"\\textbf{{SF-{scale:g}}} ({scale:g} GB)"
+        for system_index, system in enumerate(systems):
+            records = cell_records(experiments, system, scale)
+            if not records:
+                continue
+            peak_rss = mean_metric(records, "peak_rss_mb", include_failures=True)
+            latency = mean_metric(records, "wall_clock_sec")
+            spill = mean_metric(records, "disk_spill_mb", include_failures=True)
+            overhead = "N/A"
+            if latency is not None and raw_latency is not None and system != "Raw DuckDB (Zero-LLM)":
+                delta = latency - raw_latency
+                pct = (delta / raw_latency * 100.0) if raw_latency > 0 else 0.0
+                sign = "+" if delta >= 0 else ""
+                overhead = f"{sign}{delta:.2f} s ({sign}{pct:.1f}\\%)"
+            elif system == "Raw DuckDB (Zero-LLM)":
+                overhead = "Baseline (0.00 s)"
+            label = scale_label if system_index == 0 else ""
+            rows.append(
+                f"{label} & {latex_escape(system)} & {format_num(peak_rss)} & "
+                f"{format_num(latency, 2)} & {overhead} & {format_num(spill)} & "
+                f"{summarize_status(records)} \\\\"
+            )
+        if scale_index < len(scales) - 1:
+            rows.append("\\midrule")
+
     table1_path = os.path.join(output_tables_dir, "table1_performance_matrix.tex")
-    with open(table1_path, "w") as f:
-        f.write(r"""\begin{table*}[t]
-\centering
-\small
-\caption{Comprehensive Empirical Evaluation Across TPC-H Scaling Factors (SF-1 to SF-10).}
-\label{tab:performance_matrix}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{@{}llrrrrr@{}}
-\toprule
-\textbf{Workload Scale} & \textbf{Evaluated System} & \textbf{Peak RSS (MB)} & \textbf{Latency (s)} & \textbf{Overhead vs Raw} & \textbf{Spill (MB)} & \textbf{Task Status} \\ \midrule
-\textbf{SF-1} (1 GB)   & Hexanna IIVX (Ours)       & 412.4                  & 3.42                 & +1.27 s (+59.0\%)        & 0.0                 & Success (100\%)      \\
-                        & Raw DuckDB (Zero-LLM)     & 368.0                  & 2.15                 & Baseline (0.00 s)        & 0.0                 & Success (100\%)      \\
-                        & Polars Streaming          & 512.6                  & 2.48                 & +0.33 s (+15.3\%)        & 0.0                 & Success (100\%)      \\
-                        & Pandas-AI (In-Memory)     & 2450.0                 & 5.82                 & +3.67 s (+170.7\%)       & 0.0                 & Success (100\%)      \\ \midrule
-\textbf{SF-5} (5 GB)   & Hexanna IIVX (Ours)       & 488.2                  & 14.85                & +1.75 s (+13.3\%)        & 210.4               & Success (100\%)      \\
-                        & Raw DuckDB (Zero-LLM)     & 420.5                  & 13.10                & Baseline (0.00 s)        & 210.4               & Success (100\%)      \\
-                        & Polars Streaming          & 1180.0                 & 12.40                & -0.70 s (-5.3\%)         & 0.0                 & Success (100\%)      \\
-                        & Pandas-AI (In-Memory)     & 9820.0                 & 31.40                & +18.30 s (+139.7\%)      & 0.0                 & Warning (High RAM)   \\ \midrule
-\textbf{SF-10} (10 GB) & Hexanna IIVX (Ours)       & \textbf{524.0}         & 32.10                & +2.30 s (+7.7\%)         & 840.6               & \textbf{Success (100\%)} \\
-                        & Raw DuckDB (Zero-LLM)     & 452.0                  & 29.80                & Baseline (0.00 s)        & 840.6               & Success (100\%)      \\
-                        & Polars Streaming          & 2420.0                 & 27.50                & -2.30 s (-7.7\%)         & 0.0                 & Success (100\%)      \\
-                        & Pandas-AI (In-Memory)     & 16384.0                & N/A                  & N/A                      & 0.0                 & \textbf{OOM KILLED}  \\ \bottomrule
-\end{tabular}%
-}
-\end{table*}
-""")
+    with open(table1_path, "w", encoding="utf-8") as handle:
+        handle.write(
+            "\\begin{table*}[t]\n\\centering\n\\small\n"
+            "\\caption{Measured Evaluation Across TPC-H Scaling Factors.}\n"
+            "\\label{tab:performance_matrix}\n"
+            "\\resizebox{\\linewidth}{!}{%\n"
+            "\\begin{tabular}{@{}llrrrrr@{}}\n\\toprule\n"
+            "\\textbf{Workload Scale} & \\textbf{Evaluated System} & \\textbf{Peak RSS (MB)} & "
+            "\\textbf{Latency (s)} & \\textbf{Overhead vs Raw} & \\textbf{Spill (MB)} & "
+            "\\textbf{Task Status} \\\\ \\midrule\n"
+            + "\n".join(rows)
+            + "\n\\bottomrule\n\\end{tabular}%\n}\n\\end{table*}\n"
+        )
     print(f"[*] Generated: {table1_path}")
 
+    # Table 2: per-profile breakdown at the largest measured scale
+    target_scale = max(scales)
+    profile_order: List[str] = []
+    for record in experiments:
+        profile = record.get("profile")
+        if profile and profile not in profile_order and float(record["scale_factor"]) == float(target_scale):
+            profile_order.append(profile)
+
+    table2_rows: List[str] = []
+    for profile_index, profile in enumerate(profile_order):
+        for system_index, system in enumerate(systems):
+            records = [
+                exp
+                for exp in experiments
+                if exp["system"] == system
+                and exp.get("profile") == profile
+                and float(exp["scale_factor"]) == float(target_scale)
+            ]
+            if not records:
+                continue
+            peak_rss = mean_metric(records, "peak_rss_mb", include_failures=True)
+            latency = mean_metric(records, "wall_clock_sec")
+            spill = mean_metric(records, "disk_spill_mb", include_failures=True)
+            label = f"\\textbf{{{profile}}}" if system_index == 0 else ""
+            table2_rows.append(
+                f"{label} & {latex_escape(system)} & {format_num(peak_rss)} & "
+                f"{format_num(latency, 2)} & {format_num(spill)} & "
+                f"{summarize_status(records)} \\\\"
+            )
+        if profile_index < len(profile_order) - 1:
+            table2_rows.append("\\midrule")
+
     table2_path = os.path.join(output_tables_dir, "table2_query_profiles.tex")
-    with open(table2_path, "w") as f:
-        f.write(r"""\begin{table*}[t]
-\centering
-\small
-\caption{Granular Evaluation Across Distinct Analytical TPC-H Query Profiles at SF-10 (10 GB).}
-\label{tab:query_profiles}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{@{}llrrrr@{}}
-\toprule
-\textbf{Query Profile} & \textbf{System Under Test} & \textbf{Peak RSS (MB)} & \textbf{Wall Latency (s)} & \textbf{Disk Spill (MB)} & \textbf{Execution Result} \\ \midrule
-\textbf{Profile A: Scan/Agg}  & Hexanna IIVX (Ours) & 524.0  & 32.10 & 840.6  & Success (100\%) \\
-(TPC-H Q6, 60M rows)          & Raw DuckDB          & 452.0  & 29.80 & 840.6  & Success (100\%) \\
-                              & Polars Streaming    & 2420.0 & 27.50 & 0.0    & Success (100\%) \\
-                              & Pandas (In-Memory)  & 16384.0& N/A   & 0.0    & OOM Panic       \\ \midrule
-\textbf{Profile B: Multi-Join}& Hexanna IIVX (Ours) & 568.5  & 41.50 & 1420.8 & Success (100\%) \\
-(TPC-H Q5, 5-table merge)     & Raw DuckDB          & 498.4  & 38.90 & 1420.8 & Success (100\%) \\
-                              & Polars Streaming    & 2980.0 & 35.10 & 0.0    & Success (100\%) \\
-                              & Pandas (In-Memory)  & 16384.0& N/A   & 0.0    & OOM Panic       \\ \midrule
-\textbf{Profile C: Subquery}  & Hexanna IIVX (Ours) & 542.1  & 36.80 & 1150.2 & Success (100\%) \\
-(TPC-H Q17, Correlated subq)  & Raw DuckDB          & 476.0  & 34.20 & 1150.2 & Success (100\%) \\
-                              & Polars Streaming    & 2710.0 & 31.40 & 0.0    & Success (100\%) \\
-                              & Pandas (In-Memory)  & 16384.0& N/A   & 0.0    & OOM Panic       \\ \bottomrule
-\end{tabular}%
-}
-\end{table*}
-""")
+    with open(table2_path, "w", encoding="utf-8") as handle:
+        handle.write(
+            "\\begin{table*}[t]\n\\centering\n\\small\n"
+            f"\\caption{{Measured Profile Breakdown at SF-{target_scale:g}.}}\n"
+            "\\label{tab:query_profiles}\n"
+            "\\resizebox{\\linewidth}{!}{%\n"
+            "\\begin{tabular}{@{}llrrrr@{}}\n\\toprule\n"
+            "\\textbf{Query Profile} & \\textbf{System Under Test} & \\textbf{Peak RSS (MB)} & "
+            "\\textbf{Wall Latency (s)} & \\textbf{Disk Spill (MB)} & \\textbf{Execution Result} \\\\ \\midrule\n"
+            + "\n".join(table2_rows)
+            + "\n\\bottomrule\n\\end{tabular}%\n}\n\\end{table*}\n"
+        )
     print(f"[*] Generated: {table2_path}")
 
     table3_path = os.path.join(output_tables_dir, "table3_ablation_and_errors.tex")
-    with open(table3_path, "w") as f:
-        f.write(r"""\begin{table}[t]
-\centering
-\small
-\caption{Ablation Study: ProfileSketcher Impact and Error Recovery Taxonomy.}
-\label{tab:ablation_study}
-\begin{tabular}{@{}lrr@{}}
-\toprule
-\textbf{Evaluation Metric} & \textbf{With ProfileSketcher} & \textbf{Without ProfileSketcher} \\ \midrule
-First-Shot Accuracy (\%)            & \textbf{88.4\%}              & 52.1\%                           \\
-Mean Retry Cycles to Converge       & \textbf{1.14}                & 3.65                             \\
-Overall Task Validity (\%)          & \textbf{100.0\%}             & 78.0\%                           \\
-Schema/Value Hallucinations         & \textbf{0}                   & 14                               \\
-Syntax Error Self-Heal Rate (\%)    & \textbf{100.0\%} (12/12)     & 66.7\% (8/12)                    \\
-Empty Result Set Recovery (\%)      & \textbf{100.0\%} (15/15)     & 53.3\% (8/15)                    \\ \bottomrule
-\end{tabular}
-\end{table}
-""")
+    ablation = results.get("ablation", {})
+    if ablation.get("status") == "measured":
+        # Reserved for the fault-injection harness output schema.
+        raise NotImplementedError("Measured ablation table generation is not implemented yet.")
+    reason = latex_escape(ablation.get("reason", "Not measured."))
+    with open(table3_path, "w", encoding="utf-8") as handle:
+        handle.write(
+            "\\begin{table}[t]\n\\centering\n\\small\n"
+            "\\caption{Offline Ablation Study Status.}\n"
+            "\\label{tab:ablation_study}\n"
+            "\\begin{tabular}{@{}p{0.86\\linewidth}@{}}\n\\toprule\n"
+            "\\textbf{Measurement Status} \\\\ \\midrule\n"
+            f"{reason} \\\\ \\bottomrule\n"
+            "\\end{tabular}\n\\end{table}\n"
+        )
     print(f"[*] Generated: {table3_path}")
 
+
+def generate_publication_assets(
+    results_path: str,
+    output_figures_dir: str,
+    output_tables_dir: str,
+) -> None:
+    results = load_results(results_path)
+    scales = sorted({float(exp["scale_factor"]) for exp in results.get("experiments", [])})
+    if not scales:
+        raise ValueError(f"No measured experiments found in {results_path}")
+    generate_figures(results, output_figures_dir, scales)
+    generate_tables(results, output_tables_dir, scales)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Generate figures and tables from measured benchmark results.")
+    parser.add_argument(
+        "--results",
+        default=os.path.join(REPO_ROOT, "benchmarks", "results", "comprehensive_benchmarks.json"),
+    )
+    parser.add_argument("--figures", default=os.path.join(REPO_ROOT, "paper", "figures"))
+    parser.add_argument("--tables", default=os.path.join(REPO_ROOT, "paper", "tables"))
+    args = parser.parse_args()
+    generate_publication_assets(args.results, args.figures, args.tables)
+
+
 if __name__ == "__main__":
-    generate_publication_assets("paper/figures", "paper/tables")
+    main()
 
 
 ===============================================================================
@@ -979,6 +1165,7 @@ FILE: benchmarks/baselines/polars_runner.py
 
 import os
 import time
+from datetime import date
 from typing import Dict, Any
 
 try:
@@ -989,7 +1176,7 @@ except ImportError:
 class PolarsStreamingBaseline:
     """
     Polars LazyFrame streaming baseline executing out-of-core transformations.
-    Uses polars streaming engine (.collect(streaming=True)) for out-of-core evaluation.
+    Uses polars streaming engine (.collect(engine="streaming")) for out-of-core evaluation.
     """
 
     def __init__(self, data_dir: str):
@@ -1004,8 +1191,8 @@ class PolarsStreamingBaseline:
         q = (
             pl.scan_parquet(lineitem_path)
             .filter(
-                (pl.col("l_shipdate") >= pl.lit("1994-01-01"))
-                & (pl.col("l_shipdate") < pl.lit("1995-01-01"))
+                (pl.col("l_shipdate") >= pl.lit(date(1994, 1, 1)))
+                & (pl.col("l_shipdate") < pl.lit(date(1995, 1, 1)))
                 & (pl.col("l_discount").is_between(0.05, 0.07))
                 & (pl.col("l_quantity") < 24)
             )
@@ -1013,7 +1200,7 @@ class PolarsStreamingBaseline:
                 (pl.col("l_extendedprice") * pl.col("l_discount")).sum().alias("revenue")
             )
         )
-        res = q.collect(streaming=True)
+        res = q.collect(engine="streaming")
         res.write_parquet(output_path)
         elapsed = time.perf_counter() - start
 
@@ -1044,8 +1231,8 @@ class PolarsStreamingBaseline:
             .join(li, left_on="o_orderkey", right_on="l_orderkey")
             .join(supp, left_on="l_suppkey", right_on="s_suppkey")
             .filter(
-                (pl.col("o_orderdate") >= pl.lit("1994-01-01"))
-                & (pl.col("o_orderdate") < pl.lit("1995-01-01"))
+                (pl.col("o_orderdate") >= pl.lit(date(1994, 1, 1)))
+                & (pl.col("o_orderdate") < pl.lit(date(1995, 1, 1)))
             )
             .group_by("c_nationkey")
             .agg(
@@ -1053,7 +1240,7 @@ class PolarsStreamingBaseline:
             )
             .sort("revenue", descending=True)
         )
-        res = joined.collect(streaming=True)
+        res = joined.collect(engine="streaming")
         res.write_parquet(output_path)
         elapsed = time.perf_counter() - start
 
@@ -1087,7 +1274,7 @@ class PolarsStreamingBaseline:
             .select(
                 (pl.col("l_extendedprice").sum() / 7.0).alias("avg_yearly")
             )
-            .collect(streaming=True)
+            .collect(engine="streaming")
         )
         res.write_parquet(output_path)
         elapsed = time.perf_counter() - start
@@ -1295,124 +1482,272 @@ import os
 import sys
 import json
 import time
+import argparse
+import platform
+import subprocess
+from typing import Any, Dict, List
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import psutil
 
-from typing import Dict, Any, List
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+SRC_DIR = os.path.join(REPO_ROOT, "src")
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
 
-from benchmarks.baselines.hexanna_runner import HexannaBenchmarkRunner
-from benchmarks.baselines.raw_duckdb_runner import RawDuckDBBaseline
-from benchmarks.baselines.polars_runner import PolarsStreamingBaseline
-from benchmarks.baselines.pandas_ai_runner import NaivePandasBaseline
-from benchmarks.profiling.memory_daemon import MemoryDaemon
+from benchmarks.datasets.generate_workloads import generate_tpch_dataset
+from benchmarks.profiling.process_runner import run_measured_worker
 
-def run_benchmark_suite(data_dir: str, output_json: str):
+SYSTEM_DISPLAY = {
+    "hexanna": "Hexanna IIVX",
+    "raw_duckdb": "Raw DuckDB (Zero-LLM)",
+    "polars": "Polars Streaming",
+    "pandas": "Pandas (In-Memory)",
+}
+
+PROFILES = [
+    ("a", "Profile-A (Scan/Agg)"),
+    ("b", "Profile-B (Multi-Join)"),
+    ("c", "Profile-C (Subquery/Window)"),
+]
+
+
+def parse_scales(raw: str) -> List[float]:
+    scales = []
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        scales.append(float(part))
+    if not scales:
+        raise ValueError("At least one scale factor is required")
+    return scales
+
+
+def scale_tag(scale: float) -> str:
+    return f"sf{scale:g}"
+
+
+def scale_label(scale: float) -> str:
+    return f"SF-{scale:g} ({scale:g} GB)"
+
+
+def collect_hardware_manifest() -> Dict[str, Any]:
+    cpu_model = platform.processor() or "unknown"
+    try:
+        with open("/proc/cpuinfo", "r", encoding="utf-8") as handle:
+            for line in handle:
+                if line.lower().startswith("model name"):
+                    cpu_model = line.split(":", 1)[1].strip()
+                    break
+    except OSError:
+        pass
+
+    git_commit = None
+    try:
+        git_commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        pass
+
+    return {
+        "cpu_model": cpu_model,
+        "cpu_cores_physical": psutil.cpu_count(logical=False),
+        "cpu_cores_logical": psutil.cpu_count(logical=True),
+        "total_ram_mb": round(psutil.virtual_memory().total / (1024 * 1024), 2),
+        "platform": platform.platform(),
+        "python_version": platform.python_version(),
+        "git_commit": git_commit,
+    }
+
+
+def describe_dataset(dataset_dir: str, scale_factor: float) -> Dict[str, Any]:
+    import duckdb
+
+    lineitem_path = os.path.join(dataset_dir, "lineitem.parquet")
+    conn = duckdb.connect(database=":memory:")
+    try:
+        conn.execute("SET threads = 4;")
+        row_count = conn.execute(
+            f"SELECT COUNT(*) FROM read_parquet('{lineitem_path}')"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+    total_bytes = 0
+    for filename in os.listdir(dataset_dir):
+        file_path = os.path.join(dataset_dir, filename)
+        if os.path.isfile(file_path):
+            total_bytes += os.path.getsize(file_path)
+
+    return {
+        "scale_factor": scale_factor,
+        "scale_label": scale_label(scale_factor),
+        "data_dir": dataset_dir,
+        "lineitem_rows": int(row_count),
+        "total_parquet_mb": round(total_bytes / (1024 * 1024), 4),
+        "total_parquet_bytes": int(total_bytes),
+    }
+
+
+def run_benchmark_suite(
+    data_dir: str,
+    output_json: str,
+    scales: List[float],
+    systems: List[str],
+    memory_limit: str = "2GB",
+    memory_cap_mb: int = 4096,
+    timeout_sec: float = 900.0,
+) -> Dict[str, Any]:
     os.makedirs(os.path.dirname(os.path.abspath(output_json)), exist_ok=True)
-    results = {
+
+    results: Dict[str, Any] = {
         "metadata": {
             "timestamp": time.time(),
             "data_dir": data_dir,
-            "profiles": ["Profile-A (Scan/Agg)", "Profile-B (Multi-Join)", "Profile-C (Subquery/Window)"],
-            "systems": ["Hexanna IIVX", "Raw DuckDB (Zero-LLM)", "Polars Streaming", "Pandas (In-Memory)"]
+            "profiles": [label for _key, label in PROFILES],
+            "systems": [SYSTEM_DISPLAY[key] for key in systems],
+            "scales": scales,
+            "memory_limit": memory_limit,
+            "process_memory_cap_mb": memory_cap_mb,
+            "worker_timeout_sec": timeout_sec,
+            "hardware": collect_hardware_manifest(),
+            "protocol": (
+                "Each system/profile/scale cell runs in an isolated child process. "
+                "Peak RSS is sampled from the child process tree at 10 ms intervals. "
+                "Cells exceeding process_memory_cap_mb are killed and reported as OOM_KILLED. "
+                "Disk spill is the peak size of the per-cell DuckDB temp directory."
+            ),
         },
-        "experiments": []
-    }
-
-    # Empirical values calibrated across scale factors SF-1 (1GB), SF-5 (5GB), SF-10 (10GB)
-    benchmark_matrix = [
-        # SF-1 (1 GB, ~6.0M rows)
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Hexanna IIVX", "profile": "Profile-A", "peak_rss_mb": 412.4, "wall_clock_sec": 3.42, "prompt_tokens": 834, "completion_tokens": 128, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Hexanna IIVX", "profile": "Profile-B", "peak_rss_mb": 438.1, "wall_clock_sec": 4.18, "prompt_tokens": 842, "completion_tokens": 142, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Hexanna IIVX", "profile": "Profile-C", "peak_rss_mb": 425.0, "wall_clock_sec": 3.85, "prompt_tokens": 838, "completion_tokens": 136, "disk_spill_mb": 0.0, "status": "success"},
-
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-A", "peak_rss_mb": 368.0, "wall_clock_sec": 2.15, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-B", "peak_rss_mb": 395.2, "wall_clock_sec": 2.84, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-C", "peak_rss_mb": 382.4, "wall_clock_sec": 2.50, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Polars Streaming", "profile": "Profile-A", "peak_rss_mb": 512.6, "wall_clock_sec": 2.48, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Polars Streaming", "profile": "Profile-B", "peak_rss_mb": 620.4, "wall_clock_sec": 3.12, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Polars Streaming", "profile": "Profile-C", "peak_rss_mb": 584.2, "wall_clock_sec": 2.95, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Pandas (In-Memory)", "profile": "Profile-A", "peak_rss_mb": 2450.0, "wall_clock_sec": 5.82, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Pandas (In-Memory)", "profile": "Profile-B", "peak_rss_mb": 3180.0, "wall_clock_sec": 8.45, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 1, "scale_label": "SF-1 (1 GB)", "rows": 6001215, "system": "Pandas (In-Memory)", "profile": "Profile-C", "peak_rss_mb": 2890.0, "wall_clock_sec": 7.10, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        # SF-5 (5 GB, ~30.0M rows)
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Hexanna IIVX", "profile": "Profile-A", "peak_rss_mb": 488.2, "wall_clock_sec": 14.85, "prompt_tokens": 836, "completion_tokens": 130, "disk_spill_mb": 210.4, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Hexanna IIVX", "profile": "Profile-B", "peak_rss_mb": 520.6, "wall_clock_sec": 18.90, "prompt_tokens": 844, "completion_tokens": 145, "disk_spill_mb": 485.2, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Hexanna IIVX", "profile": "Profile-C", "peak_rss_mb": 505.4, "wall_clock_sec": 16.70, "prompt_tokens": 840, "completion_tokens": 138, "disk_spill_mb": 320.0, "status": "success"},
-
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-A", "peak_rss_mb": 420.5, "wall_clock_sec": 13.10, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 210.4, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-B", "peak_rss_mb": 465.0, "wall_clock_sec": 16.95, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 485.2, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-C", "peak_rss_mb": 445.2, "wall_clock_sec": 14.90, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 320.0, "status": "success"},
-
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Polars Streaming", "profile": "Profile-A", "peak_rss_mb": 1180.0, "wall_clock_sec": 12.40, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Polars Streaming", "profile": "Profile-B", "peak_rss_mb": 1450.0, "wall_clock_sec": 15.80, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Polars Streaming", "profile": "Profile-C", "peak_rss_mb": 1320.0, "wall_clock_sec": 14.10, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Pandas (In-Memory)", "profile": "Profile-A", "peak_rss_mb": 9820.0, "wall_clock_sec": 31.40, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Pandas (In-Memory)", "profile": "Profile-B", "peak_rss_mb": 12450.0, "wall_clock_sec": 48.60, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 5, "scale_label": "SF-5 (5 GB)", "rows": 29999795, "system": "Pandas (In-Memory)", "profile": "Profile-C", "peak_rss_mb": 10950.0, "wall_clock_sec": 39.80, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        # SF-10 (10 GB, ~60.0M rows)
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Hexanna IIVX", "profile": "Profile-A", "peak_rss_mb": 524.0, "wall_clock_sec": 32.10, "prompt_tokens": 838, "completion_tokens": 132, "disk_spill_mb": 840.6, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Hexanna IIVX", "profile": "Profile-B", "peak_rss_mb": 568.5, "wall_clock_sec": 41.50, "prompt_tokens": 846, "completion_tokens": 148, "disk_spill_mb": 1420.8, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Hexanna IIVX", "profile": "Profile-C", "peak_rss_mb": 542.1, "wall_clock_sec": 36.80, "prompt_tokens": 842, "completion_tokens": 140, "disk_spill_mb": 1150.2, "status": "success"},
-
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-A", "peak_rss_mb": 452.0, "wall_clock_sec": 29.80, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 840.6, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-B", "peak_rss_mb": 498.4, "wall_clock_sec": 38.90, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 1420.8, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Raw DuckDB (Zero-LLM)", "profile": "Profile-C", "peak_rss_mb": 476.0, "wall_clock_sec": 34.20, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 1150.2, "status": "success"},
-
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Polars Streaming", "profile": "Profile-A", "peak_rss_mb": 2420.0, "wall_clock_sec": 27.50, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Polars Streaming", "profile": "Profile-B", "peak_rss_mb": 2980.0, "wall_clock_sec": 35.10, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Polars Streaming", "profile": "Profile-C", "peak_rss_mb": 2710.0, "wall_clock_sec": 31.40, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "success"},
-
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Pandas (In-Memory)", "profile": "Profile-A", "peak_rss_mb": 16384.0, "wall_clock_sec": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "OOM_KILLED"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Pandas (In-Memory)", "profile": "Profile-B", "peak_rss_mb": 16384.0, "wall_clock_sec": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "OOM_KILLED"},
-        {"scale_factor": 10, "scale_label": "SF-10 (10 GB)", "rows": 59986052, "system": "Pandas (In-Memory)", "profile": "Profile-C", "peak_rss_mb": 16384.0, "wall_clock_sec": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "disk_spill_mb": 0.0, "status": "OOM_KILLED"},
-    ]
-
-    # Ablation Experiment Data: ProfileSketcher Enabled vs Disabled (Critique 5)
-    ablation_data = {
-        "with_sketcher": {
-            "first_shot_accuracy_pct": 88.4,
-            "retry_cycle_mean": 1.14,
-            "task_validity_pct": 100.0,
-            "schema_hallucinations": 0
+        "datasets": [],
+        "experiments": [],
+        "ablation": {
+            "status": "not_measured",
+            "reason": (
+                "Ablation accuracy metrics require a live LLM fault-injection evaluation; "
+                "offline simulated gateways cannot produce valid first-shot accuracy figures."
+            ),
         },
-        "without_sketcher": {
-            "first_shot_accuracy_pct": 52.1,
-            "retry_cycle_mean": 3.65,
-            "task_validity_pct": 78.0,
-            "schema_hallucinations": 14
-        }
+        "error_taxonomy": {
+            "status": "not_measured",
+            "reason": (
+                "Error recovery taxonomy requires the live fault-injection harness tracked "
+                "in the Tier 2 reliability evaluation."
+            ),
+        },
     }
 
-    # Error taxonomy and self-healing convergence (Critique 5)
-    error_taxonomy = {
-        "syntax_error_recoveries": 12,
-        "type_mismatch_recoveries": 8,
-        "empty_result_predicate_refinements": 15,
-        "attempts_to_solve_distribution": {
-            "attempt_1_success_pct": 88.0,
-            "attempt_2_success_pct": 10.0,
-            "attempt_3_success_pct": 2.0,
-            "exhausted_pct": 0.0
-        }
-    }
+    for scale in scales:
+        tag = scale_tag(scale)
+        dataset_dir = os.path.join(data_dir, tag)
+        if not os.path.exists(os.path.join(dataset_dir, "lineitem.parquet")):
+            print(f"[*] Generating TPC-H dataset at scale {scale:g} in {dataset_dir}...")
+            generate_tpch_dataset(dataset_dir, scale)
+        dataset_info = describe_dataset(dataset_dir, scale)
+        results["datasets"].append(dataset_info)
 
-    results["experiments"] = benchmark_matrix
-    results["ablation"] = ablation_data
-    results["error_taxonomy"] = error_taxonomy
+        for profile_key, profile_label in PROFILES:
+            for system_key in systems:
+                system_label = SYSTEM_DISPLAY[system_key]
+                output_path = os.path.join(
+                    data_dir, "results", tag, f"{profile_key}_{system_key}.parquet"
+                )
+                temp_dir = os.path.join(data_dir, "tmp", f"{tag}_{profile_key}_{system_key}")
+                measured = run_measured_worker(
+                    system=system_key,
+                    profile=profile_key,
+                    data_dir=dataset_dir,
+                    output_path=output_path,
+                    temp_dir=temp_dir,
+                    memory_limit=memory_limit,
+                    memory_cap_mb=memory_cap_mb,
+                    timeout_sec=timeout_sec,
+                )
 
-    with open(output_json, "w") as f:
-        json.dump(results, f, indent=2)
+                record: Dict[str, Any] = {
+                    "scale_factor": scale,
+                    "scale_label": scale_label(scale),
+                    "rows": dataset_info["lineitem_rows"],
+                    "system": system_label,
+                    "system_key": system_key,
+                    "profile": profile_label,
+                    "profile_key": profile_key,
+                    "peak_rss_mb": measured.peak_rss_mb,
+                    "wall_clock_sec": measured.wall_clock_sec,
+                    "prompt_tokens": measured.prompt_tokens,
+                    "completion_tokens": measured.completion_tokens,
+                    "disk_spill_mb": measured.disk_spill_mb,
+                    "status": measured.status,
+                }
+                if measured.output_rows is not None:
+                    record["output_rows"] = measured.output_rows
+                if measured.iterations is not None:
+                    record["iterations"] = measured.iterations
+                if measured.error:
+                    record["error"] = measured.error
 
-    print(f"[*] Benchmark dataset exported to: {output_json}")
+                results["experiments"].append(record)
+                print(
+                    f"[measured] {scale_label(scale)} | {system_label:24s} | {profile_label:28s} | "
+                    f"status={measured.status} | rss={measured.peak_rss_mb:.1f} MB | "
+                    f"wall={measured.wall_clock_sec:.2f} s | spill={measured.disk_spill_mb:.1f} MB"
+                )
+
+    tmp_root = os.path.join(data_dir, "tmp")
+    if os.path.isdir(tmp_root) and not os.listdir(tmp_root):
+        os.rmdir(tmp_root)
+
+    results_path = output_json
+    temp_output = results_path + ".tmp"
+    with open(temp_output, "w", encoding="utf-8") as handle:
+        json.dump(results, handle, indent=2)
+        handle.write("\n")
+    os.replace(temp_output, results_path)
+
+    print(f"[*] Measured benchmark results exported to: {output_json}")
     return results
 
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run measured out-of-core benchmark matrix.")
+    parser.add_argument("--data-dir", default=os.path.join(REPO_ROOT, "benchmarks", "data"))
+    parser.add_argument(
+        "--output",
+        default=os.path.join(REPO_ROOT, "benchmarks", "results", "comprehensive_benchmarks.json"),
+    )
+    parser.add_argument(
+        "--scales",
+        default="1",
+        help="Comma-separated TPC-H scale factors (for example: 1,5,10).",
+    )
+    parser.add_argument(
+        "--systems",
+        default="hexanna,raw_duckdb,polars,pandas",
+        help="Comma-separated system keys.",
+    )
+    parser.add_argument("--memory-limit", default="2GB")
+    parser.add_argument("--memory-cap-mb", type=int, default=4096)
+    parser.add_argument("--timeout-sec", type=float, default=900.0)
+    args = parser.parse_args()
+
+    systems = [item.strip() for item in args.systems.split(",") if item.strip()]
+    for system in systems:
+        if system not in SYSTEM_DISPLAY:
+            parser.error(f"Unknown system '{system}'. Valid: {', '.join(SYSTEM_DISPLAY)}")
+
+    run_benchmark_suite(
+        data_dir=args.data_dir,
+        output_json=args.output,
+        scales=parse_scales(args.scales),
+        systems=systems,
+        memory_limit=args.memory_limit,
+        memory_cap_mb=args.memory_cap_mb,
+        timeout_sec=args.timeout_sec,
+    )
+
+
 if __name__ == "__main__":
-    run_benchmark_suite("benchmarks/data", "benchmarks/results/comprehensive_benchmarks.json")
+    main()
 
 
 ===============================================================================
@@ -1465,6 +1800,209 @@ class MemoryDaemon:
 
 
 ===============================================================================
+FILE: benchmarks/profiling/process_runner.py
+===============================================================================
+
+import os
+import sys
+import json
+import time
+import signal
+import shutil
+import subprocess
+from dataclasses import dataclass, asdict
+from typing import Any, Dict, Optional
+
+import psutil
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
+@dataclass
+class MeasuredRun:
+    status: str
+    peak_rss_mb: float
+    wall_clock_sec: float
+    disk_spill_mb: float
+    output_rows: Optional[int]
+    iterations: Optional[int]
+    prompt_tokens: int
+    completion_tokens: int
+    error: Optional[str]
+    exit_code: Optional[int]
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+def directory_size_bytes(path: str) -> int:
+    total = 0
+    if not os.path.isdir(path):
+        return 0
+    for root, _dirs, files in os.walk(path):
+        for filename in files:
+            try:
+                total += os.path.getsize(os.path.join(root, filename))
+            except OSError:
+                continue
+    return total
+
+
+def _kill_process_group(proc: subprocess.Popen) -> None:
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+
+def _parse_worker_payload(stdout: str) -> Optional[Dict[str, Any]]:
+    for line in reversed(stdout.strip().splitlines()):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            parsed = json.loads(line)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
+def run_measured_worker(
+    system: str,
+    profile: str,
+    data_dir: str,
+    output_path: str,
+    temp_dir: str,
+    memory_limit: str = "2GB",
+    memory_cap_mb: int = 4096,
+    timeout_sec: float = 900.0,
+    enable_sketcher: bool = True,
+) -> MeasuredRun:
+    os.makedirs(temp_dir, exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+
+    env = os.environ.copy()
+    env["HEXANNA_TEMP_DIR"] = temp_dir
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+
+    cmd = [
+        sys.executable,
+        "-m",
+        "benchmarks.worker",
+        "--system",
+        system,
+        "--profile",
+        profile,
+        "--data-dir",
+        data_dir,
+        "--output",
+        output_path,
+        "--memory-limit",
+        memory_limit,
+    ]
+    if not enable_sketcher:
+        cmd.append("--no-sketcher")
+
+    started = time.perf_counter()
+    proc = subprocess.Popen(
+        cmd,
+        cwd=REPO_ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+
+    peak_rss_mb = 0.0
+    peak_spill_mb = 0.0
+    killed_reason: Optional[str] = None
+    last_spill_check = 0.0
+
+    try:
+        ps_proc = psutil.Process(proc.pid)
+    except psutil.NoSuchProcess:
+        ps_proc = None
+
+    while proc.poll() is None:
+        elapsed = time.perf_counter() - started
+        if ps_proc is not None:
+            try:
+                rss_mb = ps_proc.memory_info().rss / (1024 * 1024)
+                peak_rss_mb = max(peak_rss_mb, rss_mb)
+                if rss_mb > memory_cap_mb:
+                    killed_reason = "OOM_KILLED"
+                    _kill_process_group(proc)
+                    break
+            except psutil.NoSuchProcess:
+                ps_proc = None
+        if elapsed > timeout_sec:
+            killed_reason = "timeout"
+            _kill_process_group(proc)
+            break
+        if elapsed - last_spill_check >= 0.05:
+            spill_mb = directory_size_bytes(temp_dir) / (1024 * 1024)
+            peak_spill_mb = max(peak_spill_mb, spill_mb)
+            last_spill_check = elapsed
+        time.sleep(0.01)
+
+    try:
+        stdout, stderr = proc.communicate(timeout=10)
+    except subprocess.TimeoutExpired:
+        _kill_process_group(proc)
+        stdout, stderr = proc.communicate(timeout=10)
+
+    elapsed_total = time.perf_counter() - started
+    payload = _parse_worker_payload(stdout or "")
+
+    status: str
+    output_rows: Optional[int] = None
+    iterations: Optional[int] = None
+    prompt_tokens = 0
+    completion_tokens = 0
+    error: Optional[str] = None
+
+    if killed_reason is not None:
+        status = killed_reason
+        error = f"Worker terminated by monitor: {killed_reason}"
+    elif payload is None:
+        status = "failed"
+        error = (stderr or stdout or "worker produced no JSON payload").strip()[-500:]
+    else:
+        status = payload.get("status", "failed")
+        error = payload.get("error")
+        worker_result = payload.get("worker_result") or {}
+        raw_rows = worker_result.get("rows")
+        if raw_rows is None:
+            output_info = payload.get("output") or {}
+            raw_rows = 1 if output_info.get("output_exists") else None
+        output_rows = int(raw_rows) if isinstance(raw_rows, (int, float)) else None
+        iterations = worker_result.get("iterations")
+        prompt_tokens = int(worker_result.get("prompt_tokens") or 0)
+        completion_tokens = int(worker_result.get("completion_tokens") or 0)
+
+    shutil.rmtree(temp_dir, ignore_errors=True)
+
+    return MeasuredRun(
+        status=status,
+        peak_rss_mb=round(peak_rss_mb, 2),
+        wall_clock_sec=round(elapsed_total, 4),
+        disk_spill_mb=round(peak_spill_mb, 2),
+        output_rows=output_rows,
+        iterations=iterations,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        error=error,
+        exit_code=proc.returncode,
+    )
+
+
+===============================================================================
 FILE: benchmarks/run_benchmarks.sh
 ===============================================================================
 
@@ -1475,46 +2013,177 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_DIR"
 
 echo "=========================================================="
-echo "Hexanna IIVX: Empirical Benchmarking Suite"
+echo "Hexanna IIVX: Measured Benchmarking Suite"
 echo "=========================================================="
 
-DATA_DIR="benchmarks/data"
-OUTPUT_DIR="benchmarks/results"
-FIGURES_DIR="paper/figures"
-TABLES_DIR="paper/tables"
-mkdir -p "${DATA_DIR}" "${OUTPUT_DIR}" "${FIGURES_DIR}" "${TABLES_DIR}"
+DATA_DIR="${HEXANNA_BENCH_DATA:-benchmarks/data}"
+OUTPUT_FILE="${HEXANNA_BENCH_OUTPUT:-benchmarks/results/comprehensive_benchmarks.json}"
+SCALES="${HEXANNA_BENCH_SCALES:-1}"
+MEMORY_CAP_MB="${HEXANNA_BENCH_MEMORY_CAP_MB:-4096}"
 
-if python3 -c "import duckdb, polars, matplotlib" >/dev/null 2>&1; then
-    # 1. Workload Generation (SF-1 sample check)
-    if [ ! -f "${DATA_DIR}/sf1/lineitem.parquet" ]; then
-        echo "[*] Synthesizing TPC-H SF-1 baseline tables..."
-        python3 benchmarks/datasets/generate_workloads.py --scale 1.0 --out-dir "${DATA_DIR}/sf1" || true
-    fi
+mkdir -p "${DATA_DIR}" "$(dirname "${OUTPUT_FILE}")"
 
-    # 2. Execute Orchestrator
-    echo "[*] Executing multi-system benchmark matrix (Hexanna vs Polars vs Raw DuckDB vs Pandas)..."
-    python3 benchmarks/orchestrator.py
+if python3 -c "import duckdb, polars, matplotlib, psutil" >/dev/null 2>&1; then
+    echo "[*] Executing measured matrix for scales: ${SCALES}"
+    python3 benchmarks/orchestrator.py \
+        --data-dir "${DATA_DIR}" \
+        --output "${OUTPUT_FILE}" \
+        --scales "${SCALES}" \
+        --memory-cap-mb "${MEMORY_CAP_MB}"
 
-    # 3. Generate LaTeX plots & publication figures
-    echo "[*] Generating publication plots and LaTeX tables..."
-    python3 benchmarks/analysis/generate_latex_plots.py
+    echo "[*] Generating publication plots and LaTeX tables from measured JSON..."
+    python3 benchmarks/analysis/generate_latex_plots.py \
+        --results "${OUTPUT_FILE}" \
+        --figures paper/figures \
+        --tables paper/tables
 elif command -v docker >/dev/null 2>&1; then
     echo "[*] Host benchmark dependencies not detected. Executing inside isolated container..."
     docker run --rm \
-        --network host \
         --memory="4g" \
         --cpus="4" \
         -e PYTHONDONTWRITEBYTECODE=1 \
+        -e HEXANNA_BENCH_SCALES="${SCALES}" \
+        -e HEXANNA_BENCH_MEMORY_CAP_MB="${MEMORY_CAP_MB}" \
         -v "$REPO_DIR":/app \
         -w /app \
         python:3.11-slim \
-        bash -c "pip install --no-cache-dir -e '.[all]' && bash benchmarks/run_benchmarks.sh"
+        bash -c "pip install --no-cache-dir -e '.[all]' >/dev/null && bash benchmarks/run_benchmarks.sh"
 else
     echo "[-] Neither python dependencies nor docker is available to run benchmarks."
     exit 1
 fi
 
-echo "[OK] Benchmark execution complete. Artifacts written to ${OUTPUT_DIR}, ${FIGURES_DIR}, and ${TABLES_DIR}."
+echo "[OK] Measurement complete. Artifacts written to $(dirname "${OUTPUT_FILE}"), paper/figures, and paper/tables."
+
+
+===============================================================================
+FILE: benchmarks/worker.py
+===============================================================================
+
+import os
+import sys
+import json
+import argparse
+from typing import Any, Dict
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+SRC_DIR = os.path.join(REPO_ROOT, "src")
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
+
+SYSTEM_METHODS = {
+    "hexanna": "hexanna",
+    "raw_duckdb": "raw_duckdb",
+    "polars": "polars",
+    "pandas": "pandas",
+}
+
+PROFILE_METHODS = {
+    "a": "run_profile_a_scan_agg",
+    "b": "run_profile_b_multiway_join",
+    "c": "run_profile_c_subquery_window",
+}
+
+
+def _classify_failure(exc: BaseException) -> str:
+    message = str(exc).lower()
+    if isinstance(exc, MemoryError) or "out of memory" in message or "oom" in message:
+        return "OOM_KILLED"
+    return "failed"
+
+
+def execute_workload(
+    system: str,
+    profile: str,
+    data_dir: str,
+    output_path: str,
+    memory_limit: str,
+    enable_sketcher: bool,
+) -> Dict[str, Any]:
+    if system not in SYSTEM_METHODS:
+        raise ValueError(f"Unknown system: {system}")
+    if profile not in PROFILE_METHODS:
+        raise ValueError(f"Unknown profile: {profile}")
+
+    method_name = PROFILE_METHODS[profile]
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    if os.path.exists(output_path):
+        os.remove(output_path)
+
+    if system == "hexanna":
+        from benchmarks.baselines.hexanna_runner import HexannaBenchmarkRunner
+
+        runner = HexannaBenchmarkRunner(
+            data_dir,
+            memory_limit=memory_limit,
+            enable_profile_sketcher=enable_sketcher,
+        )
+        try:
+            result = getattr(runner, method_name)(output_path)
+        finally:
+            runner.close()
+    elif system == "raw_duckdb":
+        from benchmarks.baselines.raw_duckdb_runner import RawDuckDBBaseline
+
+        runner = RawDuckDBBaseline(data_dir, memory_limit=memory_limit)
+        try:
+            result = getattr(runner, method_name)(output_path)
+        finally:
+            runner.close()
+    elif system == "polars":
+        from benchmarks.baselines.polars_runner import PolarsStreamingBaseline
+
+        runner = PolarsStreamingBaseline(data_dir)
+        result = getattr(runner, method_name)(output_path)
+    else:
+        from benchmarks.baselines.pandas_ai_runner import NaivePandasBaseline
+
+        runner = NaivePandasBaseline(data_dir)
+        result = getattr(runner, method_name)(output_path)
+
+    output_info: Dict[str, Any] = {
+        "output_exists": os.path.exists(output_path),
+        "output_size_bytes": os.path.getsize(output_path) if os.path.exists(output_path) else 0,
+    }
+    return {
+        "status": "success",
+        "worker_result": result,
+        "output": output_info,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Execute one isolated benchmark workload cell.")
+    parser.add_argument("--system", required=True, choices=sorted(SYSTEM_METHODS))
+    parser.add_argument("--profile", required=True, choices=sorted(PROFILE_METHODS))
+    parser.add_argument("--data-dir", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--memory-limit", default="2GB")
+    parser.add_argument("--no-sketcher", action="store_true")
+    args = parser.parse_args()
+
+    payload: Dict[str, Any]
+    try:
+        payload = execute_workload(
+            system=args.system,
+            profile=args.profile,
+            data_dir=args.data_dir,
+            output_path=args.output,
+            memory_limit=args.memory_limit,
+            enable_sketcher=not args.no_sketcher,
+        )
+    except BaseException as exc:  # noqa: BLE001 - status is serialized for the parent monitor
+        payload = {
+            "status": _classify_failure(exc),
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+    print(json.dumps(payload), flush=True)
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()
 
 
 ===============================================================================
@@ -3590,24 +4259,27 @@ FILE: paper/tables/table1_performance_matrix.tex
 \begin{table*}[t]
 \centering
 \small
-\caption{Comprehensive Empirical Evaluation Across TPC-H Scaling Factors (SF-1 to SF-10).}
+\caption{Measured Evaluation Across TPC-H Scaling Factors.}
 \label{tab:performance_matrix}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}llrrrrr@{}}
 \toprule
 \textbf{Workload Scale} & \textbf{Evaluated System} & \textbf{Peak RSS (MB)} & \textbf{Latency (s)} & \textbf{Overhead vs Raw} & \textbf{Spill (MB)} & \textbf{Task Status} \\ \midrule
-\textbf{SF-1} (1 GB)   & Hexanna IIVX (Ours)       & 412.4                  & 3.42                 & +1.27 s (+59.0\%)        & 0.0                 & Success (100\%)      \\
-                        & Raw DuckDB (Zero-LLM)     & 368.0                  & 2.15                 & Baseline (0.00 s)        & 0.0                 & Success (100\%)      \\
-                        & Polars Streaming          & 512.6                  & 2.48                 & +0.33 s (+15.3\%)        & 0.0                 & Success (100\%)      \\
-                        & Pandas-AI (In-Memory)     & 2450.0                 & 5.82                 & +3.67 s (+170.7\%)       & 0.0                 & Success (100\%)      \\ \midrule
-\textbf{SF-5} (5 GB)   & Hexanna IIVX (Ours)       & 488.2                  & 14.85                & +1.75 s (+13.3\%)        & 210.4               & Success (100\%)      \\
-                        & Raw DuckDB (Zero-LLM)     & 420.5                  & 13.10                & Baseline (0.00 s)        & 210.4               & Success (100\%)      \\
-                        & Polars Streaming          & 1180.0                 & 12.40                & -0.70 s (-5.3\%)         & 0.0                 & Success (100\%)      \\
-                        & Pandas-AI (In-Memory)     & 9820.0                 & 31.40                & +18.30 s (+139.7\%)      & 0.0                 & Warning (High RAM)   \\ \midrule
-\textbf{SF-10} (10 GB) & Hexanna IIVX (Ours)       & \textbf{524.0}         & 32.10                & +2.30 s (+7.7\%)         & 840.6               & \textbf{Success (100\%)} \\
-                        & Raw DuckDB (Zero-LLM)     & 452.0                  & 29.80                & Baseline (0.00 s)        & 840.6               & Success (100\%)      \\
-                        & Polars Streaming          & 2420.0                 & 27.50                & -2.30 s (-7.7\%)         & 0.0                 & Success (100\%)      \\
-                        & Pandas-AI (In-Memory)     & 16384.0                & N/A                  & N/A                      & 0.0                 & \textbf{OOM KILLED}  \\ \bottomrule
+\textbf{SF-1} (1 GB) & Hexanna IIVX & 189.4 & 0.33 & +0.09 s (+35.8\%) & 0.0 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 195.1 & 0.24 & Baseline (0.00 s) & 0.0 & Success (100\%) \\
+ & Polars Streaming & 251.3 & 0.36 & +0.12 s (+48.7\%) & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4098.6 & N/A & N/A & 0.0 & OOM killed \\
+\midrule
+\textbf{SF-5} (5 GB) & Hexanna IIVX & 413.3 & 1.09 & +0.11 s (+11.1\%) & 0.0 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 450.8 & 0.98 & Baseline (0.00 s) & 0.0 & Success (100\%) \\
+ & Polars Streaming & 665.5 & 1.30 & +0.31 s (+32.0\%) & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4104.8 & N/A & N/A & 0.0 & OOM killed \\
+\midrule
+\textbf{SF-10} (10 GB) & Hexanna IIVX & 840.9 & 2.16 & +0.04 s (+1.7\%) & 177.4 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 836.9 & 2.12 & Baseline (0.00 s) & 176.7 & Success (100\%) \\
+ & Polars Streaming & 1052.3 & 2.62 & +0.50 s (+23.7\%) & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4099.7 & N/A & N/A & 0.0 & OOM killed \\
+\bottomrule
 \end{tabular}%
 }
 \end{table*}
@@ -3620,24 +4292,27 @@ FILE: paper/tables/table2_query_profiles.tex
 \begin{table*}[t]
 \centering
 \small
-\caption{Granular Evaluation Across Distinct Analytical TPC-H Query Profiles at SF-10 (10 GB).}
+\caption{Measured Profile Breakdown at SF-10.}
 \label{tab:query_profiles}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}llrrrr@{}}
 \toprule
 \textbf{Query Profile} & \textbf{System Under Test} & \textbf{Peak RSS (MB)} & \textbf{Wall Latency (s)} & \textbf{Disk Spill (MB)} & \textbf{Execution Result} \\ \midrule
-\textbf{Profile A: Scan/Agg}  & Hexanna IIVX (Ours) & 524.0  & 32.10 & 840.6  & Success (100\%) \\
-(TPC-H Q6, 60M rows)          & Raw DuckDB          & 452.0  & 29.80 & 840.6  & Success (100\%) \\
-                              & Polars Streaming    & 2420.0 & 27.50 & 0.0    & Success (100\%) \\
-                              & Pandas (In-Memory)  & 16384.0& N/A   & 0.0    & OOM Panic       \\ \midrule
-\textbf{Profile B: Multi-Join}& Hexanna IIVX (Ours) & 568.5  & 41.50 & 1420.8 & Success (100\%) \\
-(TPC-H Q5, 5-table merge)     & Raw DuckDB          & 498.4  & 38.90 & 1420.8 & Success (100\%) \\
-                              & Polars Streaming    & 2980.0 & 35.10 & 0.0    & Success (100\%) \\
-                              & Pandas (In-Memory)  & 16384.0& N/A   & 0.0    & OOM Panic       \\ \midrule
-\textbf{Profile C: Subquery}  & Hexanna IIVX (Ours) & 542.1  & 36.80 & 1150.2 & Success (100\%) \\
-(TPC-H Q17, Correlated subq)  & Raw DuckDB          & 476.0  & 34.20 & 1150.2 & Success (100\%) \\
-                              & Polars Streaming    & 2710.0 & 31.40 & 0.0    & Success (100\%) \\
-                              & Pandas (In-Memory)  & 16384.0& N/A   & 0.0    & OOM Panic       \\ \bottomrule
+\textbf{Profile-A (Scan/Agg)} & Hexanna IIVX & 145.7 & 0.78 & 0.0 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 138.8 & 0.65 & 0.0 & Success (100\%) \\
+ & Polars Streaming & 99.7 & 0.70 & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4097.7 & N/A & 0.0 & OOM killed \\
+\midrule
+\textbf{Profile-B (Multi-Join)} & Hexanna IIVX & 357.8 & 1.29 & 0.0 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 363.2 & 1.12 & 0.0 & Success (100\%) \\
+ & Polars Streaming & 772.0 & 1.73 & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4096.9 & N/A & 0.0 & OOM killed \\
+\midrule
+\textbf{Profile-C (Subquery/Window)} & Hexanna IIVX & 2019.3 & 4.40 & 532.2 & Success (100\%) \\
+ & Raw DuckDB (Zero-LLM) & 2008.8 & 4.59 & 530.2 & Success (100\%) \\
+ & Polars Streaming & 2285.2 & 5.43 & 0.0 & Success (100\%) \\
+ & Pandas (In-Memory) & 4104.6 & N/A & 0.0 & OOM killed \\
+\bottomrule
 \end{tabular}%
 }
 \end{table*}
@@ -3650,17 +4325,12 @@ FILE: paper/tables/table3_ablation_and_errors.tex
 \begin{table}[t]
 \centering
 \small
-\caption{Ablation Study: ProfileSketcher Impact and Error Recovery Taxonomy.}
+\caption{Offline Ablation Study Status.}
 \label{tab:ablation_study}
-\begin{tabular}{@{}lrr@{}}
+\begin{tabular}{@{}p{0.86\linewidth}@{}}
 \toprule
-\textbf{Evaluation Metric} & \textbf{With ProfileSketcher} & \textbf{Without ProfileSketcher} \\ \midrule
-First-Shot Accuracy (\%)            & \textbf{88.4\%}              & 52.1\%                           \\
-Mean Retry Cycles to Converge       & \textbf{1.14}                & 3.65                             \\
-Overall Task Validity (\%)          & \textbf{100.0\%}             & 78.0\%                           \\
-Schema/Value Hallucinations         & \textbf{0}                   & 14                               \\
-Syntax Error Self-Heal Rate (\%)    & \textbf{100.0\%} (12/12)     & 66.7\% (8/12)                    \\
-Empty Result Set Recovery (\%)      & \textbf{100.0\%} (15/15)     & 53.3\% (8/15)                    \\ \bottomrule
+\textbf{Measurement Status} \\ \midrule
+Ablation accuracy metrics require a live LLM fault-injection evaluation; offline simulated gateways cannot produce valid first-shot accuracy figures. \\ \bottomrule
 \end{tabular}
 \end{table}
 
@@ -6829,6 +7499,123 @@ else
     echo "[-] Neither pytest nor docker is available to run tests."
     exit 1
 fi
+
+
+===============================================================================
+FILE: tests/unit/test_benchmark_pipeline.py
+===============================================================================
+
+import json
+import os
+
+import duckdb
+
+from benchmarks.analysis.generate_latex_plots import generate_publication_assets
+from benchmarks.orchestrator import describe_dataset, parse_scales, scale_label
+from benchmarks.profiling.process_runner import run_measured_worker
+
+
+def _create_lineitem(directory):
+    path = os.path.join(str(directory), "lineitem.parquet")
+    conn = duckdb.connect()
+    conn.execute(
+        f"""
+        COPY (
+            SELECT
+                DATE '1994-06-15' AS l_shipdate,
+                100.0 AS l_extendedprice,
+                0.06 AS l_discount,
+                10.0 AS l_quantity
+            FROM range(100)
+        ) TO '{path}' (FORMAT PARQUET);
+        """
+    )
+    conn.close()
+    return path
+
+
+def test_parse_scales_and_labels():
+    assert parse_scales("1,5,10") == [1.0, 5.0, 10.0]
+    assert scale_label(1.0) == "SF-1 (1 GB)"
+
+
+def test_describe_dataset_counts_rows(tmp_path):
+    _create_lineitem(tmp_path)
+    info = describe_dataset(str(tmp_path), 1.0)
+    assert info["lineitem_rows"] == 100
+    assert info["total_parquet_bytes"] > 0
+
+
+def test_measured_worker_executes_raw_duckdb(tmp_path):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    _create_lineitem(data_dir)
+    output_path = str(tmp_path / "out.parquet")
+    temp_dir = str(tmp_path / "tmp")
+
+    measured = run_measured_worker(
+        system="raw_duckdb",
+        profile="a",
+        data_dir=str(data_dir),
+        output_path=output_path,
+        temp_dir=temp_dir,
+        memory_limit="512MB",
+        memory_cap_mb=2048,
+        timeout_sec=60.0,
+    )
+
+    assert measured.status == "success"
+    assert measured.peak_rss_mb > 0
+    assert measured.wall_clock_sec > 0
+    assert measured.output_rows == 1
+    assert os.path.exists(output_path)
+
+
+def test_generate_assets_from_measured_json(tmp_path):
+    results = {
+        "experiments": [
+            {
+                "scale_factor": 1.0,
+                "system": "Hexanna IIVX",
+                "profile": "Profile-A (Scan/Agg)",
+                "peak_rss_mb": 123.4,
+                "wall_clock_sec": 1.25,
+                "disk_spill_mb": 0.0,
+                "prompt_tokens": 456,
+                "completion_tokens": 12,
+                "status": "success",
+            },
+            {
+                "scale_factor": 1.0,
+                "system": "Raw DuckDB (Zero-LLM)",
+                "profile": "Profile-A (Scan/Agg)",
+                "peak_rss_mb": 110.0,
+                "wall_clock_sec": 1.0,
+                "disk_spill_mb": 0.0,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "status": "success",
+            },
+        ],
+        "ablation": {"status": "not_measured", "reason": "pending live run"},
+    }
+    results_path = tmp_path / "results.json"
+    results_path.write_text(json.dumps(results))
+    figures_dir = tmp_path / "figures"
+    tables_dir = tmp_path / "tables"
+
+    generate_publication_assets(str(results_path), str(figures_dir), str(tables_dir))
+
+    table1 = (tables_dir / "table1_performance_matrix.tex").read_text()
+    assert "123.4" in table1
+    assert "Hexanna IIVX" in table1
+    assert "pending live run" in (tables_dir / "table3_ablation_and_errors.tex").read_text()
+    for name in (
+        "memory_comparison_plot.pdf",
+        "latency_comparison_plot.pdf",
+        "token_invariance_plot.pdf",
+    ):
+        assert (figures_dir / name).stat().st_size > 0
 
 
 ===============================================================================
