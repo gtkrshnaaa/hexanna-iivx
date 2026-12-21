@@ -1,5 +1,6 @@
 from typing import List, Dict, Any
 from hexanna.tools.base import BaseTool
+from hexanna.harness.error_diagnostics import annotate_tool_result, diagnose_error
 
 class ToolDispatcher:
     """Validates arguments against tool schemas and dispatches execution safely."""
@@ -22,6 +23,8 @@ class ToolDispatcher:
             return {"error": f"Tool '{tool_name}' is unauthorized or does not exist."}
         try:
             tool = self._tools_map[tool_name]
-            return tool.execute(**arguments)
+            return annotate_tool_result(tool.execute(**arguments))
         except Exception as err:
-            return {"error": str(err)}
+            payload: Dict[str, Any] = {"error": str(err)}
+            payload.update(diagnose_error(str(err)))
+            return payload
