@@ -23,7 +23,7 @@ A complete, production-grade guide to constructing, benchmarking, and preparing 
 
 
 5. [Academic LaTeX Manuscript Blueprint](https://www.google.com/search?q=%235-academic-latex-manuscript-blueprint)
-* 5.1 Root Document (`paper/main.tex`)
+* 5.1 Root Document (`paper/tier1-jss/main.tex`)
 * 5.2 Abstract & Sections (`sections/00_abstract.tex` through `06_conclusion.tex`)
 * 5.3 Automated Vector Asset Generation
 
@@ -139,7 +139,7 @@ hexanna-iivx/
 │   ├── run_benchmarks.sh               # Execution script across scale factors (1GB, 5GB, 10GB)
 │   └── analysis/
 │       └── generate_latex_plots.py     # Converts raw benchmark CSVs into vector PDF/PGF plots
-└── paper/
+└── paper/tier1-jss/
     ├── Makefile                        # Compilation pipeline (make paper)
     ├── main.tex                        # Master document
     ├── references.bib                  # BibTeX entries
@@ -767,7 +767,7 @@ class NaivePandasBaseline:
 
 ## 5. Academic LaTeX Manuscript Blueprint
 
-### 5.1 Root Document (`paper/main.tex`)
+### 5.1 Root Document (`paper/tier1-jss/main.tex`)
 
 ```latex
 \documentclass[preprint,12pt]{article}
@@ -826,7 +826,7 @@ class NaivePandasBaseline:
 
 ### 5.2 Abstract & Sections
 
-`paper/sections/00_abstract.tex`:
+`paper/tier1-jss/sections/00_abstract.tex`:
 
 ```latex
 \begin{abstract}
@@ -839,7 +839,7 @@ Evaluated across standardized TPC-H benchmarks scaling from 1~GB to 10~GB on com
 
 ```
 
-`paper/sections/01_introduction.tex`:
+`paper/tier1-jss/sections/01_introduction.tex`:
 
 ```latex
 \section{Introduction}
@@ -880,7 +880,7 @@ OOM Fault Risk & Zero (Guaranteed Disk Spill) & Critical at Scale & Severe Under
 
 ```
 
-`paper/sections/03_system_architecture.tex`:
+`paper/tier1-jss/sections/03_system_architecture.tex`:
 
 ```latex
 \section{System Architecture}
@@ -909,7 +909,7 @@ When analytical pipelines execute joins or window aggregations that exceed the $
 
 ```
 
-`paper/sections/05_results_and_discussion.tex`:
+`paper/tier1-jss/sections/05_results_and_discussion.tex`:
 
 ```latex
 \section{Results and Empirical Evaluation}
@@ -992,7 +992,7 @@ def generate_benchmark_figures(output_dir: str):
     print(f"[*] Generated publication vector figure at: {fig_path}")
 
 if __name__ == "__main__":
-    generate_benchmark_figures("paper/figures")
+    generate_benchmark_figures("paper/tier1-jss/figures")
 
 ```
 
@@ -1041,7 +1041,7 @@ pip install duckdb pydantic openai psutil pandas pyarrow matplotlib pytest
 
 # 4. Create directory structure
 mkdir -p config docs src/hexanna/{domain,ports,adapters/{engine,llm,telemetry},harness,tools}
-mkdir -p tests/{unit,integration} benchmarks/{datasets,baselines,profiling,analysis} paper/{figures,tables,sections}
+mkdir -p tests/{unit,integration} benchmarks/{datasets,baselines,profiling,analysis} paper/tier1-jss/{figures,tables,sections}
 
 # 5. Compile paper draft locally (requires texlive)
 # cd paper && latexmk -pdf main.tex

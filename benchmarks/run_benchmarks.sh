@@ -26,8 +26,8 @@ if python3 -c "import duckdb, polars, matplotlib, psutil" >/dev/null 2>&1; then
     echo "[*] Generating publication plots and LaTeX tables from measured JSON..."
     python3 benchmarks/analysis/generate_latex_plots.py \
         --results "${OUTPUT_FILE}" \
-        --figures paper/figures \
-        --tables paper/tables
+        --figures paper/tier1-jss/figures \
+        --tables paper/tier1-jss/tables
 elif command -v docker >/dev/null 2>&1; then
     echo "[*] Host benchmark dependencies not detected. Executing inside isolated container..."
     docker run --rm \
@@ -45,4 +45,4 @@ else
     exit 1
 fi
 
-echo "[OK] Measurement complete. Artifacts written to $(dirname "${OUTPUT_FILE}"), paper/figures, and paper/tables."
+echo "[OK] Measurement complete. Artifacts written to $(dirname "${OUTPUT_FILE}"), paper/tier1-jss/figures, and paper/tier1-jss/tables."

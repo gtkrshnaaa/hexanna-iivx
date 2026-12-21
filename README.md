@@ -31,7 +31,8 @@ hexanna-iivx/
 │   ├── baselines/                      # In-memory pandas and shell agent baselines
 │   ├── profiling/                      # C-level memory daemon tracker
 │   └── analysis/                       # LaTeX vector plot generator
-├── paper/                              # Reproducible LaTeX manuscript and figures
+├── paper/                              # Three-tier manuscript workspace (tier1-jss, tier2-ase, tier3-ijseke, shared)
+├── reference/                          # Downloaded Q1-Q3 reference corpus (q1, q2, q3)
 ├── pyproject.toml                      # Modern packaging configuration
 └── Dockerfile                          # Containerized execution environment
 ```
@@ -166,7 +167,7 @@ Configuration through environment variables:
 
 ## Research Publication and Citation
 
-This research manuscript is submitted to the **Journal of Systems and Software** (Elsevier). The preprint manuscript is available at [paper/main.pdf](paper/main.pdf).
+This research manuscript is submitted to the **Journal of Systems and Software** (Elsevier). The preprint manuscript is available at [paper/tier1-jss/main.pdf](paper/tier1-jss/main.pdf).
 
 If you use Hexanna IIVX or its benchmark harnesses in your scientific work, please cite:
 

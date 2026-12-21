@@ -355,8 +355,8 @@ def main() -> None:
         "--results",
         default=os.path.join(REPO_ROOT, "benchmarks", "results", "comprehensive_benchmarks.json"),
     )
-    parser.add_argument("--figures", default=os.path.join(REPO_ROOT, "paper", "figures"))
-    parser.add_argument("--tables", default=os.path.join(REPO_ROOT, "paper", "tables"))
+    parser.add_argument("--figures", default=os.path.join(REPO_ROOT, "paper", "tier1-jss", "figures"))
+    parser.add_argument("--tables", default=os.path.join(REPO_ROOT, "paper", "tier1-jss", "tables"))
     args = parser.parse_args()
     generate_publication_assets(args.results, args.figures, args.tables)
 

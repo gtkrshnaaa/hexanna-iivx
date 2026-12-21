@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 85
+Files: 90
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -323,7 +323,8 @@ hexanna-iivx/
 │   ├── baselines/                      # In-memory pandas and shell agent baselines
 │   ├── profiling/                      # C-level memory daemon tracker
 │   └── analysis/                       # LaTeX vector plot generator
-├── paper/                              # Reproducible LaTeX manuscript and figures
+├── paper/                              # Three-tier manuscript workspace (tier1-jss, tier2-ase, tier3-ijseke, shared)
+├── reference/                          # Downloaded Q1-Q3 reference corpus (q1, q2, q3)
 ├── pyproject.toml                      # Modern packaging configuration
 └── Dockerfile                          # Containerized execution environment
 ```
@@ -458,7 +459,7 @@ Configuration through environment variables:
 
 ## Research Publication and Citation
 
-This research manuscript is submitted to the **Journal of Systems and Software** (Elsevier). The preprint manuscript is available at [paper/main.pdf](paper/main.pdf).
+This research manuscript is submitted to the **Journal of Systems and Software** (Elsevier). The preprint manuscript is available at [paper/tier1-jss/main.pdf](paper/tier1-jss/main.pdf).
 
 If you use Hexanna IIVX or its benchmark harnesses in your scientific work, please cite:
 
@@ -839,8 +840,8 @@ def main() -> None:
         "--results",
         default=os.path.join(REPO_ROOT, "benchmarks", "results", "comprehensive_benchmarks.json"),
     )
-    parser.add_argument("--figures", default=os.path.join(REPO_ROOT, "paper", "figures"))
-    parser.add_argument("--tables", default=os.path.join(REPO_ROOT, "paper", "tables"))
+    parser.add_argument("--figures", default=os.path.join(REPO_ROOT, "paper", "tier1-jss", "figures"))
+    parser.add_argument("--tables", default=os.path.join(REPO_ROOT, "paper", "tier1-jss", "tables"))
     args = parser.parse_args()
     generate_publication_assets(args.results, args.figures, args.tables)
 
@@ -2034,8 +2035,8 @@ if python3 -c "import duckdb, polars, matplotlib, psutil" >/dev/null 2>&1; then
     echo "[*] Generating publication plots and LaTeX tables from measured JSON..."
     python3 benchmarks/analysis/generate_latex_plots.py \
         --results "${OUTPUT_FILE}" \
-        --figures paper/figures \
-        --tables paper/tables
+        --figures paper/tier1-jss/figures \
+        --tables paper/tier1-jss/tables
 elif command -v docker >/dev/null 2>&1; then
     echo "[*] Host benchmark dependencies not detected. Executing inside isolated container..."
     docker run --rm \
@@ -2053,7 +2054,7 @@ else
     exit 1
 fi
 
-echo "[OK] Measurement complete. Artifacts written to $(dirname "${OUTPUT_FILE}"), paper/figures, and paper/tables."
+echo "[OK] Measurement complete. Artifacts written to $(dirname "${OUTPUT_FILE}"), paper/tier1-jss/figures, and paper/tier1-jss/tables."
 
 
 ===============================================================================
@@ -2289,7 +2290,7 @@ A complete, production-grade guide to constructing, benchmarking, and preparing 
 
 
 5. [Academic LaTeX Manuscript Blueprint](https://www.google.com/search?q=%235-academic-latex-manuscript-blueprint)
-* 5.1 Root Document (`paper/main.tex`)
+* 5.1 Root Document (`paper/tier1-jss/main.tex`)
 * 5.2 Abstract & Sections (`sections/00_abstract.tex` through `06_conclusion.tex`)
 * 5.3 Automated Vector Asset Generation
 
@@ -2405,7 +2406,7 @@ hexanna-iivx/
 │   ├── run_benchmarks.sh               # Execution script across scale factors (1GB, 5GB, 10GB)
 │   └── analysis/
 │       └── generate_latex_plots.py     # Converts raw benchmark CSVs into vector PDF/PGF plots
-└── paper/
+└── paper/tier1-jss/
     ├── Makefile                        # Compilation pipeline (make paper)
     ├── main.tex                        # Master document
     ├── references.bib                  # BibTeX entries
@@ -3033,7 +3034,7 @@ class NaivePandasBaseline:
 
 ## 5. Academic LaTeX Manuscript Blueprint
 
-### 5.1 Root Document (`paper/main.tex`)
+### 5.1 Root Document (`paper/tier1-jss/main.tex`)
 
 ```latex
 \documentclass[preprint,12pt]{article}
@@ -3092,7 +3093,7 @@ class NaivePandasBaseline:
 
 ### 5.2 Abstract & Sections
 
-`paper/sections/00_abstract.tex`:
+`paper/tier1-jss/sections/00_abstract.tex`:
 
 ```latex
 \begin{abstract}
@@ -3105,7 +3106,7 @@ Evaluated across standardized TPC-H benchmarks scaling from 1~GB to 10~GB on com
 
 ```
 
-`paper/sections/01_introduction.tex`:
+`paper/tier1-jss/sections/01_introduction.tex`:
 
 ```latex
 \section{Introduction}
@@ -3146,7 +3147,7 @@ OOM Fault Risk & Zero (Guaranteed Disk Spill) & Critical at Scale & Severe Under
 
 ```
 
-`paper/sections/03_system_architecture.tex`:
+`paper/tier1-jss/sections/03_system_architecture.tex`:
 
 ```latex
 \section{System Architecture}
@@ -3175,7 +3176,7 @@ When analytical pipelines execute joins or window aggregations that exceed the $
 
 ```
 
-`paper/sections/05_results_and_discussion.tex`:
+`paper/tier1-jss/sections/05_results_and_discussion.tex`:
 
 ```latex
 \section{Results and Empirical Evaluation}
@@ -3258,7 +3259,7 @@ def generate_benchmark_figures(output_dir: str):
     print(f"[*] Generated publication vector figure at: {fig_path}")
 
 if __name__ == "__main__":
-    generate_benchmark_figures("paper/figures")
+    generate_benchmark_figures("paper/tier1-jss/figures")
 
 ```
 
@@ -3307,7 +3308,7 @@ pip install duckdb pydantic openai psutil pandas pyarrow matplotlib pytest
 
 # 4. Create directory structure
 mkdir -p config docs src/hexanna/{domain,ports,adapters/{engine,llm,telemetry},harness,tools}
-mkdir -p tests/{unit,integration} benchmarks/{datasets,baselines,profiling,analysis} paper/{figures,tables,sections}
+mkdir -p tests/{unit,integration} benchmarks/{datasets,baselines,profiling,analysis} paper/tier1-jss/{figures,tables,sections}
 
 # 5. Compile paper draft locally (requires texlive)
 # cd paper && latexmk -pdf main.tex
@@ -3318,7 +3319,88 @@ This cookbook provides the entire foundational system, empirical harness, and sc
 
 
 ===============================================================================
-FILE: paper/Makefile
+FILE: paper/README.md
+===============================================================================
+
+# Manuscript Workspace: Three-Tier Publication Portfolio
+
+One project, three independently reviewable manuscripts. Each tier has a distinct research question, distinct evidence, and a distinct target venue so that an early acceptance in any tier can anchor the master's thesis without duplicate-publication conflicts.
+
+## Tier Matrix
+
+| Tier | Directory | Working Title | Target Venue | Scopus Quartile (SJR 2025) | Core Contribution |
+|------|-----------|---------------|--------------|----------------------------|-------------------|
+| Q1 | `tier1-jss/` | A Deterministic, Metadata-Driven Agent Harness for Out-of-Core Local Data Engineering | Journal of Systems and Software (Elsevier) | Q1 in all three subject categories, SJR 0.950 | System architecture, metadata-first protocol, measured out-of-core matrix, formal O(1) wire-size argument |
+| Q2 | `tier2-ase/` | Bounded Autonomy: An Empirical Study of Failure Recovery and Loop Protection in Local LLM Data Engineering Agents | Automated Software Engineering (Springer) | Q2 in Software, SJR 0.795 | Fault-injection study, error taxonomy, self-healing convergence, circuit-breaker reliability across models |
+| Q3 | `tier3-ijseke/` | Metadata-First Querying for Out-of-Core Data Engineering on Commodity Laptops: Design, Protocol, and Replication | International Journal of Software Engineering and Knowledge Engineering (World Scientific) | Q3 in all four subject categories, SJR 0.281 | Portability and replication study on constrained laptops, protocol design, reproduction package |
+
+Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 and Scopus source data. Quartiles are recalculated annually and must be re-verified against the Scopus Source List before each submission. Alternative venues and secondary options are recorded in each tier README.
+
+## Rules to Prevent Salami Slicing
+
+1. Each tier asks a different research question and requires evidence that the other tiers do not report.
+2. Each manuscript cites the companion manuscripts explicitly and discloses their status in the cover letter.
+3. Text is written fresh per venue; no section is copied verbatim across tiers. Run a similarity check before every submission.
+4. Tier 1 prose currently reflects pre-measurement figures. Reconciling that prose with measured JSON is tracked in task 032 before any revised submission.
+
+## Shared Assets
+
+- Measured evidence: `benchmarks/results/comprehensive_benchmarks.json`
+- Benchmark harness: `benchmarks/orchestrator.py`, `benchmarks/worker.py`, `benchmarks/profiling/process_runner.py`
+- Reference corpus: `reference/q1/`, `reference/q2/`, `reference/q3/`
+- Shared documentation: `paper/shared/README.md`
+
+## Build Commands
+
+Tier 1 compiles inside its own directory:
+
+```bash
+cd paper/tier1-jss
+latexmk -pdf -interaction=nonstopmode -synctex=1 main.tex
+```
+
+Regenerate tier 1 figures and tables from measured results:
+
+```bash
+python3 benchmarks/analysis/generate_latex_plots.py
+```
+
+
+===============================================================================
+FILE: paper/shared/README.md
+===============================================================================
+
+# Shared Research Assets
+
+This directory documents evidence shared across the three manuscript tiers. It contains no duplicated manuscript prose.
+
+## Evidence of Record
+
+| Asset | Path | Producer |
+|-------|------|----------|
+| Measured benchmark JSON | `benchmarks/results/comprehensive_benchmarks.json` | `benchmarks/orchestrator.py` |
+| Isolated benchmark worker | `benchmarks/worker.py` | Executed once per system/profile/scale cell |
+| Process monitor | `benchmarks/profiling/process_runner.py` | Samples peak RSS and temp-directory spill |
+| Regenerated plots | `paper/tier1-jss/figures/*.pdf` | `benchmarks/analysis/generate_latex_plots.py` |
+| Regenerated tables | `paper/tier1-jss/tables/*.tex` | `benchmarks/analysis/generate_latex_plots.py` |
+| Reference corpus | `reference/q1/`, `reference/q2/`, `reference/q3/` | `reference/README.md` manifest |
+
+## Measurement Contract
+
+- Every benchmark cell executes in a fresh child process.
+- Peak RSS is sampled at 10 ms intervals and cells exceeding the configured memory cap are killed and recorded as `OOM_KILLED`.
+- Disk spill is the peak size of the per-cell DuckDB temp directory.
+- Ablation and error-taxonomy metrics are marked `not_measured` until the live fault-injection harness exists; offline simulated gateways are not accepted as accuracy evidence.
+
+## Tier Boundaries
+
+- Tier 1 reports the measured scale matrix and architecture.
+- Tier 2 requires a new fault-injection experiment and does not reuse Tier 1 performance tables as its primary evidence.
+- Tier 3 requires a portability and replication study on constrained hardware with its own protocol and artifact package.
+
+
+===============================================================================
+FILE: paper/tier1-jss/Makefile
 ===============================================================================
 
 .PHONY: all paper clean
@@ -3334,7 +3416,7 @@ clean:
 
 
 ===============================================================================
-FILE: paper/RESPONSE_TO_REVIEWERS.md
+FILE: paper/tier1-jss/RESPONSE_TO_REVIEWERS.md
 ===============================================================================
 
 # Response to Editors and Reviewers
@@ -3382,7 +3464,7 @@ Sri Redjeki
 
 
 ===============================================================================
-FILE: paper/main.tex
+FILE: paper/tier1-jss/main.tex
 ===============================================================================
 
 \documentclass[11pt,a4paper]{article}
@@ -3533,7 +3615,7 @@ FILE: paper/main.tex
 
 
 ===============================================================================
-FILE: paper/references.bib
+FILE: paper/tier1-jss/references.bib
 ===============================================================================
 
 @article{raasveldt2023duckdb,
@@ -3825,7 +3907,7 @@ FILE: paper/references.bib
 
 
 ===============================================================================
-FILE: paper/sections/00_abstract.tex
+FILE: paper/tier1-jss/sections/00_abstract.tex
 ===============================================================================
 
 \begin{abstract}
@@ -3838,7 +3920,7 @@ Evaluated across standardized TPC-H benchmarks scaling from 1~GB to 10~GB on com
 
 
 ===============================================================================
-FILE: paper/sections/01_introduction.tex
+FILE: paper/tier1-jss/sections/01_introduction.tex
 ===============================================================================
 
 \section{Introduction}
@@ -3895,7 +3977,7 @@ The remainder of this paper is structured as follows. Section~\ref{sec:related_w
 
 
 ===============================================================================
-FILE: paper/sections/02_related_work.tex
+FILE: paper/tier1-jss/sections/02_related_work.tex
 ===============================================================================
 
 \section{Related Work}
@@ -3929,7 +4011,7 @@ Recent empirical evaluations by Li et al. \cite{li2024evaluating} underscore tha
 
 
 ===============================================================================
-FILE: paper/sections/03_system_architecture.tex
+FILE: paper/tier1-jss/sections/03_system_architecture.tex
 ===============================================================================
 
 \section{System Architecture}
@@ -4046,7 +4128,7 @@ Autonomous agent harnesses operating over remote language models are inherently 
 
 
 ===============================================================================
-FILE: paper/sections/04_experimental_setup.tex
+FILE: paper/tier1-jss/sections/04_experimental_setup.tex
 ===============================================================================
 
 \section{Experimental Setup}
@@ -4115,7 +4197,7 @@ To guarantee code correctness and eliminate mock theater, all architectural modu
 
 
 ===============================================================================
-FILE: paper/sections/05_results_and_discussion.tex
+FILE: paper/tier1-jss/sections/05_results_and_discussion.tex
 ===============================================================================
 
 \section{Results and Empirical Evaluation}
@@ -4225,7 +4307,7 @@ We identify three primary threats to validity:
 
 
 ===============================================================================
-FILE: paper/sections/06_conclusion.tex
+FILE: paper/tier1-jss/sections/06_conclusion.tex
 ===============================================================================
 
 \section{Conclusion and Future Directions}
@@ -4253,7 +4335,7 @@ Hexanna IIVX is fully open-sourced under a permissive academic license, providin
 
 
 ===============================================================================
-FILE: paper/tables/table1_performance_matrix.tex
+FILE: paper/tier1-jss/tables/table1_performance_matrix.tex
 ===============================================================================
 
 \begin{table*}[t]
@@ -4286,7 +4368,7 @@ FILE: paper/tables/table1_performance_matrix.tex
 
 
 ===============================================================================
-FILE: paper/tables/table2_query_profiles.tex
+FILE: paper/tier1-jss/tables/table2_query_profiles.tex
 ===============================================================================
 
 \begin{table*}[t]
@@ -4319,7 +4401,7 @@ FILE: paper/tables/table2_query_profiles.tex
 
 
 ===============================================================================
-FILE: paper/tables/table3_ablation_and_errors.tex
+FILE: paper/tier1-jss/tables/table3_ablation_and_errors.tex
 ===============================================================================
 
 \begin{table}[t]
@@ -4333,6 +4415,85 @@ FILE: paper/tables/table3_ablation_and_errors.tex
 Ablation accuracy metrics require a live LLM fault-injection evaluation; offline simulated gateways cannot produce valid first-shot accuracy figures. \\ \bottomrule
 \end{tabular}
 \end{table}
+
+
+===============================================================================
+FILE: paper/tier2-ase/README.md
+===============================================================================
+
+# Tier 2 Manuscript (Q2 Target): Automated Software Engineering
+
+## Working Title
+
+Bounded Autonomy: An Empirical Study of Failure Recovery and Loop Protection in Local LLM Data Engineering Agents
+
+## Venue
+
+- Primary target: Automated Software Engineering (Springer), Scopus SJR 2025 Q2, SJR 0.795
+- Secondary candidate: Journal of Software: Evolution and Process (Wiley), Scopus SJR 2025 Q2, SJR 0.473
+- Re-verify quartile and scope on the Scopus Source List before submission.
+
+## Distinct Contribution
+
+Tier 2 is an empirical reliability study, not a system performance paper. It evaluates how bounded local data agents fail and recover under controlled faults.
+
+## Research Questions
+
+1. What is the distribution of execution failures in bounded-memory SQL agent runs?
+2. How quickly does self-healing dispatch converge across syntax, type, and empty-result faults?
+3. When do circuit breakers trip, and what is their overhead on successful runs?
+4. How do failure recovery rates differ across open-weight and commercial flash models?
+
+## Required New Evidence
+
+- Seeded fault-injection harness producing reproducible failure episodes.
+- Error taxonomy with per-class recovery and convergence metrics.
+- Circuit-breaker trip matrix under cyclic calls, consecutive errors, and API-call caps.
+- Multi-model comparison using live endpoints or a documented deterministic replay corpus.
+
+The measured performance matrix in `benchmarks/results/comprehensive_benchmarks.json` is background context only and must not be the primary evidence of this manuscript.
+
+## Status
+
+Scaffold only. Experiment design and manuscript authoring are not started.
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/README.md
+===============================================================================
+
+# Tier 3 Manuscript (Q3 Target): IJSEKE
+
+## Working Title
+
+Metadata-First Querying for Out-of-Core Data Engineering on Commodity Laptops: Design, Protocol, and Replication
+
+## Venue
+
+- Primary target: International Journal of Software Engineering and Knowledge Engineering (World Scientific), Scopus SJR 2025 Q3 in all four subject categories, SJR 0.281
+- Secondary candidate: IET Software (Wiley), Scopus SJR 2025 Q2, SJR 0.428
+- Re-verify quartile and scope on the Scopus Source List before submission.
+
+## Distinct Contribution
+
+Tier 3 is a design and replication study focused on constrained commodity hardware and reproducibility. It packages the metadata-first protocol so another team can reproduce the workflow on a low-memory laptop.
+
+## Research Questions
+
+1. Can the metadata-first protocol complete representative out-of-core transformations under a 4 GB memory ceiling?
+2. How does the protocol behave across CSV and Parquet inputs and heterogeneous schemas?
+3. What reproduction steps and failure modes appear when an independent operator follows the artifact package?
+
+## Required New Evidence
+
+- Portability runs at a 4 GB cap on constrained hardware.
+- Mixed-format dataset evaluation including CSV and Parquet.
+- Reproduction package with deterministic dataset generation and expected outputs.
+- Operator walkthrough notes documenting setup and failure recovery.
+
+## Status
+
+Scaffold only. Experiment design and manuscript authoring are not started.
 
 
 ===============================================================================
@@ -7882,6 +8043,50 @@ def test_openai_gateway_timeout_configuration():
     gateway = OpenAIGateway(api_key="test-key", timeout=45.0)
     assert gateway.timeout == 45.0
     assert gateway.client.timeout == 45.0
+
+
+===============================================================================
+FILE: tests/unit/test_manuscript_structure.py
+===============================================================================
+
+import os
+import re
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+PAPER_ROOT = os.path.join(REPO_ROOT, "paper")
+TIER1_ROOT = os.path.join(PAPER_ROOT, "tier1-jss")
+
+
+def test_tier_directories_and_docs_exist():
+    for relative in (
+        "README.md",
+        "shared/README.md",
+        "tier1-jss/main.tex",
+        "tier1-jss/main.pdf",
+        "tier2-ase/README.md",
+        "tier3-ijseke/README.md",
+    ):
+        assert os.path.exists(os.path.join(PAPER_ROOT, relative)), relative
+
+
+def test_tier1_latex_inputs_and_figures_resolve():
+    main_tex_path = os.path.join(TIER1_ROOT, "main.tex")
+    content = open(main_tex_path, "r", encoding="utf-8").read()
+
+    inputs = re.findall(r"\\input\{([^}]+)\}", content)
+    assert inputs, "expected at least one \\input in main.tex"
+    for relative in inputs:
+        candidate = relative if relative.endswith(".tex") else relative + ".tex"
+        assert os.path.exists(os.path.join(TIER1_ROOT, candidate)), candidate
+
+    for section_name in os.listdir(os.path.join(TIER1_ROOT, "sections")):
+        section_path = os.path.join(TIER1_ROOT, "sections", section_name)
+        section_content = open(section_path, "r", encoding="utf-8").read()
+        for table_ref in re.findall(r"\\input\{(tables/[^}]+)\}", section_content):
+            candidate = table_ref if table_ref.endswith(".tex") else table_ref + ".tex"
+            assert os.path.exists(os.path.join(TIER1_ROOT, candidate)), candidate
+        for figure_ref in re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", section_content):
+            assert os.path.exists(os.path.join(TIER1_ROOT, figure_ref)), figure_ref
 
 
 ===============================================================================
