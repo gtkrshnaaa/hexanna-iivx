@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 124
+Files: 128
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -2407,6 +2407,7 @@ import csv
 import hashlib
 import json
 import os
+import random
 from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -2451,10 +2452,6 @@ def _sha256(path: str) -> str:
     return digest.hexdigest()
 
 
-def _order_date(order_index: int, seed: int) -> date:
-    return BASE_ORDER_DATE + timedelta(days=(order_index * 13 + seed) % 366)
-
-
 def _money(value: Decimal) -> Decimal:
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
@@ -2471,14 +2468,15 @@ def generate_mixed_dataset(
     orders_path = os.path.join(target_dir, "orders.csv")
     items_path = os.path.join(target_dir, "line_items.parquet")
 
+    rng = random.Random(seed)
     with open(customers_path, "w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(["customer_id", "segment", "region", "signup_date"])
         for index in range(customers):
             customer_id = index + 1
-            segment = SEGMENTS[(index * 5 + seed) % len(SEGMENTS)]
-            region = REGIONS[(index * 11 + seed) % len(REGIONS)]
-            signup_date = date(2023, 1, 1) + timedelta(days=(index * 3 + seed) % 365)
+            segment = rng.choice(SEGMENTS)
+            region = rng.choice(REGIONS)
+            signup_date = date(2023, 1, 1) + timedelta(days=rng.randrange(365))
             writer.writerow([customer_id, segment, region, signup_date.isoformat()])
 
     order_dates: List[date] = []
@@ -2487,11 +2485,11 @@ def generate_mixed_dataset(
         writer.writerow(["order_id", "customer_id", "order_date", "status", "amount"])
         for index in range(orders):
             order_id = index + 1
-            customer_id = 1 + ((index * 37 + seed) % customers)
-            order_date = _order_date(index, seed)
+            customer_id = rng.randint(1, customers)
+            order_date = BASE_ORDER_DATE + timedelta(days=rng.randrange(366))
             order_dates.append(order_date)
-            status = STATUSES[(index * 7 + seed) % len(STATUSES)]
-            amount = Decimal(5 + ((index * 17 + seed) % 99500)) / Decimal(100)
+            status = rng.choice(STATUSES)
+            amount = Decimal(rng.randint(500, 99999)) / Decimal(100)
             writer.writerow(
                 [order_id, customer_id, order_date.isoformat(), status, f"{_money(amount):.2f}"]
             )
@@ -2506,11 +2504,11 @@ def generate_mixed_dataset(
         order_id = 1 + (item_index // items_per_order)
         item_ids.append(item_index + 1)
         order_ids.append(order_id)
-        categories.append(CATEGORIES[(item_index * 7 + seed) % len(CATEGORIES)])
-        quantities.append(1 + ((item_index * 19 + seed) % 5))
-        price = Decimal(5 + ((item_index * 23 + seed) % 49500)) / Decimal(100)
+        categories.append(rng.choice(CATEGORIES))
+        quantities.append(rng.randint(1, 5))
+        price = Decimal(rng.randint(500, 49999)) / Decimal(100)
         unit_prices.append(float(_money(price)))
-        ship_dates.append(order_dates[order_id - 1] + timedelta(days=item_index % 5))
+        ship_dates.append(order_dates[order_id - 1] + timedelta(days=rng.randrange(6)))
 
     table = pa.table(
         {
@@ -7683,6 +7681,95 @@ Tier 3 is a design and replication study focused on constrained commodity hardwa
 ## Status
 
 Scaffold only. Experiment design and manuscript authoring are not started.
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/tables/table1_dataset_manifest.tex
+===============================================================================
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Deterministic mixed-format dataset manifest recorded by the portability study.}
+\label{tab:dataset_manifest}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+\textbf{File} & \textbf{Format} & \textbf{Rows} & \textbf{Size (MB)} & \textbf{SHA-256 prefix} \\ \midrule
+\texttt{customers.csv} & CSV & 6000 & 0.17 & \texttt{c2f9062e58d4} \\
+\texttt{orders.csv} & CSV & 120000 & 4.21 & \texttt{d613a6d5decd} \\
+\texttt{line\_items.parquet} & PARQUET & 480000 & 2.65 & \texttt{c89525c98ae8} \\
+\bottomrule
+\end{tabular}%
+}%
+\end{table}
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/tables/table2_metadata_footprint.tex
+===============================================================================
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Measured metadata-first protocol footprint per source file. Token counts are serialized byte length divided by four.}
+\label{tab:metadata_footprint}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+\textbf{File} & \textbf{Format} & \textbf{Inspect (ms)} & \textbf{Schema (B)} & \textbf{Schema tok.} & \textbf{Profile column} & \textbf{Profile (ms)} & \textbf{Profile tok.} \\ \midrule
+\texttt{customers.csv} & CSV & 23.23 & 305 & 76 & segment & 11.70 & 26 \\
+\texttt{orders.csv} & CSV & 44.09 & 341 & 85 & status & 28.44 & 28 \\
+\texttt{line\_items.parquet} & PARQUET & 1.21 & 399 & 99 & product\_category & 8.85 & 26 \\
+\bottomrule
+\end{tabular}%
+}%
+\end{table}
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/tables/table3_portability_workloads.tex
+===============================================================================
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Portability results for four mixed-format workloads under a 4~GB container cap with a 256~MB DuckDB memory limit.}
+\label{tab:portability_workloads}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcrrrrrr@{}}
+\toprule
+\textbf{Workload} & \textbf{Status} & \textbf{Peak RSS (MB)} & \textbf{Wall (s)} & \textbf{Spill (MB)} & \textbf{Output rows} & \textbf{Verified} & \textbf{Prompt tok.} \\ \midrule
+W1 CSV aggregation & success & 154.48 & 1.032 & 0.00 & 4 & Yes & 2148 \\
+W2 Parquet aggregation & success & 147.22 & 0.933 & 0.00 & 4 & Yes & 2203 \\
+W3 three-table join & success & 168.51 & 1.046 & 0.00 & 3 & Yes & 2223 \\
+W4 filtered mixed join & success & 164.49 & 1.031 & 0.00 & 4 & Yes & 2277 \\
+\bottomrule
+\end{tabular}%
+}%
+\end{table}
+
+
+===============================================================================
+FILE: paper/tier3-ijseke/tables/table4_failure_probes.tex
+===============================================================================
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Failure recovery probes executed through the real dispatcher and SQL tool.}
+\label{tab:failure_probes}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Probe} & \textbf{Error present} & \textbf{Error class} & \textbf{Hint present} & \textbf{Outcome} \\ \midrule
+missing\_dataset\_path & Yes & unknown & Yes & captured \\
+wrong\_column\_query & Yes & schema & Yes & captured \\
+corrected\_query\_after\_schema\_error & No & N/A & N/A & success, rows=1 \\
+\bottomrule
+\end{tabular}%
+}%
+\end{table}
 
 
 ===============================================================================

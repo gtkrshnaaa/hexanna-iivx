@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import os
+import random
 from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -48,10 +49,6 @@ def _sha256(path: str) -> str:
     return digest.hexdigest()
 
 
-def _order_date(order_index: int, seed: int) -> date:
-    return BASE_ORDER_DATE + timedelta(days=(order_index * 13 + seed) % 366)
-
-
 def _money(value: Decimal) -> Decimal:
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
@@ -68,14 +65,15 @@ def generate_mixed_dataset(
     orders_path = os.path.join(target_dir, "orders.csv")
     items_path = os.path.join(target_dir, "line_items.parquet")
 
+    rng = random.Random(seed)
     with open(customers_path, "w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(["customer_id", "segment", "region", "signup_date"])
         for index in range(customers):
             customer_id = index + 1
-            segment = SEGMENTS[(index * 5 + seed) % len(SEGMENTS)]
-            region = REGIONS[(index * 11 + seed) % len(REGIONS)]
-            signup_date = date(2023, 1, 1) + timedelta(days=(index * 3 + seed) % 365)
+            segment = rng.choice(SEGMENTS)
+            region = rng.choice(REGIONS)
+            signup_date = date(2023, 1, 1) + timedelta(days=rng.randrange(365))
             writer.writerow([customer_id, segment, region, signup_date.isoformat()])
 
     order_dates: List[date] = []
@@ -84,11 +82,11 @@ def generate_mixed_dataset(
         writer.writerow(["order_id", "customer_id", "order_date", "status", "amount"])
         for index in range(orders):
             order_id = index + 1
-            customer_id = 1 + ((index * 37 + seed) % customers)
-            order_date = _order_date(index, seed)
+            customer_id = rng.randint(1, customers)
+            order_date = BASE_ORDER_DATE + timedelta(days=rng.randrange(366))
             order_dates.append(order_date)
-            status = STATUSES[(index * 7 + seed) % len(STATUSES)]
-            amount = Decimal(5 + ((index * 17 + seed) % 99500)) / Decimal(100)
+            status = rng.choice(STATUSES)
+            amount = Decimal(rng.randint(500, 99999)) / Decimal(100)
             writer.writerow(
                 [order_id, customer_id, order_date.isoformat(), status, f"{_money(amount):.2f}"]
             )
@@ -103,11 +101,11 @@ def generate_mixed_dataset(
         order_id = 1 + (item_index // items_per_order)
         item_ids.append(item_index + 1)
         order_ids.append(order_id)
-        categories.append(CATEGORIES[(item_index * 7 + seed) % len(CATEGORIES)])
-        quantities.append(1 + ((item_index * 19 + seed) % 5))
-        price = Decimal(5 + ((item_index * 23 + seed) % 49500)) / Decimal(100)
+        categories.append(rng.choice(CATEGORIES))
+        quantities.append(rng.randint(1, 5))
+        price = Decimal(rng.randint(500, 49999)) / Decimal(100)
         unit_prices.append(float(_money(price)))
-        ship_dates.append(order_dates[order_id - 1] + timedelta(days=item_index % 5))
+        ship_dates.append(order_dates[order_id - 1] + timedelta(days=rng.randrange(6)))
 
     table = pa.table(
         {
