@@ -57,6 +57,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\small",
         r"\caption{Deterministic replay profiles used in the 48-episode seeded fault-injection corpus.}",
         r"\label{tab:corpus_profiles}",
+        r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{@{}lcccc@{}}",
         r"\toprule",
         r"\textbf{Profile} & \textbf{Seed} & \textbf{One-retry} & \textbf{Two-retry} & \textbf{Episodes} \\ \midrule",
@@ -71,7 +72,8 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\midrule",
         f"\\multicolumn{{5}}{{@{{}}l}}{{Total episodes: {len(results['episodes'])}}} \\\\",
         r"\bottomrule",
-        r"\end{tabular}",
+        r"\end{tabular}%",
+        r"}%",
         r"\end{table}",
         "",
     ]
@@ -84,6 +86,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\small",
         r"\caption{Error taxonomy detection and recovery across replay profiles. Rate is the share of episodes that produced a non-empty output artifact.}",
         r"\label{tab:taxonomy_recovery}",
+        r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{@{}llccccc@{}}",
         r"\toprule",
         r"\textbf{Profile} & \textbf{Fault class} & \textbf{Episodes} & \textbf{Detected} & \textbf{Recovered} & \textbf{Rate (\%)} & \textbf{Mean retries} \\ \midrule",
@@ -100,7 +103,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
             f"{row['episodes']} & {row['fault_detected']} & {row['recovered']} & "
             f"{row['recovery_rate'] * 100:.1f} & {mean_retries} \\\\"
         )
-    lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]
+    lines += [r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table}", ""]
     with open(os.path.join(tables_dir, "table2_taxonomy_recovery.tex"), "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines))
 
@@ -110,6 +113,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\small",
         r"\caption{Circuit-breaker trip matrix measured against the real runtime with default \texttt{ResourcePolicy}.}",
         r"\label{tab:circuit_breakers}",
+        r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{@{}lccccc@{}}",
         r"\toprule",
         r"\textbf{Trigger} & \textbf{Expected bound} & \textbf{Observed calls} & \textbf{Tripped} & \textbf{Exception} & \textbf{Wall (ms)} \\ \midrule",
@@ -121,7 +125,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
             f"{name} & {row['expected_threshold']} & {row['api_calls_observed']} & {tripped} & "
             f"\\texttt{{{latex_escape(row['exception'] or 'None')}}} & {row['wall_clock_ms']:.1f} \\\\"
         )
-    lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]
+    lines += [r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table}", ""]
     with open(os.path.join(tables_dir, "table3_circuit_breaker_matrix.tex"), "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines))
 
@@ -132,6 +136,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\small",
         r"\caption{Control runs on a validated query with no injected fault.}",
         r"\label{tab:control_runs}",
+        r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{@{}lc@{}}",
         r"\toprule",
         r"\textbf{Metric} & \textbf{Measured value} \\ \midrule",
@@ -142,7 +147,8 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         f"Mean runtime execution (ms) & {control['mean_runtime_ms']:.3f} \\\\",
         f"Mean harness overhead (ms) & {control['mean_overhead_ms']:.3f} \\\\",
         r"\bottomrule",
-        r"\end{tabular}",
+        r"\end{tabular}%",
+        r"}%",
         r"\end{table}",
         "",
     ]

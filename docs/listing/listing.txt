@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 107
+Files: 117
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -322,7 +322,8 @@ hexanna-iivx/
 │   ├── datasets/                       # TPC-H data generation scripts
 │   ├── baselines/                      # In-memory pandas and shell agent baselines
 │   ├── profiling/                      # C-level memory daemon tracker
-│   └── analysis/                       # LaTeX vector plot generator
+│   ├── reliability/                    # Seeded fault-injection corpus and runner
+│   └── analysis/                       # LaTeX vector plot generators
 ├── paper/                              # Three-tier manuscript workspace (tier1-jss, tier2-ase, tier3-ijseke, shared)
 ├── reference/                          # Downloaded Q1-Q3 reference corpus (q1, q2, q3)
 ├── pyproject.toml                      # Modern packaging configuration
@@ -421,6 +422,12 @@ Execute an out-of-core analytical transformation directly to disk:
 
 ```bash
 hexanna query "SELECT category, SUM(price) FROM 'data/sales.parquet' GROUP BY category" "output/summary.parquet"
+```
+
+Replay a deterministic JSON tool-call trace through the real runtime and tools (useful for reproducible reliability tests):
+
+```bash
+hexanna replay path/to/trace.json --max-memory 256MB --json
 ```
 
 Run an autonomous goal:
@@ -921,6 +928,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\small",
         r"\caption{Deterministic replay profiles used in the 48-episode seeded fault-injection corpus.}",
         r"\label{tab:corpus_profiles}",
+        r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{@{}lcccc@{}}",
         r"\toprule",
         r"\textbf{Profile} & \textbf{Seed} & \textbf{One-retry} & \textbf{Two-retry} & \textbf{Episodes} \\ \midrule",
@@ -935,7 +943,8 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\midrule",
         f"\\multicolumn{{5}}{{@{{}}l}}{{Total episodes: {len(results['episodes'])}}} \\\\",
         r"\bottomrule",
-        r"\end{tabular}",
+        r"\end{tabular}%",
+        r"}%",
         r"\end{table}",
         "",
     ]
@@ -948,6 +957,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\small",
         r"\caption{Error taxonomy detection and recovery across replay profiles. Rate is the share of episodes that produced a non-empty output artifact.}",
         r"\label{tab:taxonomy_recovery}",
+        r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{@{}llccccc@{}}",
         r"\toprule",
         r"\textbf{Profile} & \textbf{Fault class} & \textbf{Episodes} & \textbf{Detected} & \textbf{Recovered} & \textbf{Rate (\%)} & \textbf{Mean retries} \\ \midrule",
@@ -964,7 +974,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
             f"{row['episodes']} & {row['fault_detected']} & {row['recovered']} & "
             f"{row['recovery_rate'] * 100:.1f} & {mean_retries} \\\\"
         )
-    lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]
+    lines += [r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table}", ""]
     with open(os.path.join(tables_dir, "table2_taxonomy_recovery.tex"), "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines))
 
@@ -974,6 +984,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\small",
         r"\caption{Circuit-breaker trip matrix measured against the real runtime with default \texttt{ResourcePolicy}.}",
         r"\label{tab:circuit_breakers}",
+        r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{@{}lccccc@{}}",
         r"\toprule",
         r"\textbf{Trigger} & \textbf{Expected bound} & \textbf{Observed calls} & \textbf{Tripped} & \textbf{Exception} & \textbf{Wall (ms)} \\ \midrule",
@@ -985,7 +996,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
             f"{name} & {row['expected_threshold']} & {row['api_calls_observed']} & {tripped} & "
             f"\\texttt{{{latex_escape(row['exception'] or 'None')}}} & {row['wall_clock_ms']:.1f} \\\\"
         )
-    lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]
+    lines += [r"\bottomrule", r"\end{tabular}%", r"}", r"\end{table}", ""]
     with open(os.path.join(tables_dir, "table3_circuit_breaker_matrix.tex"), "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines))
 
@@ -996,6 +1007,7 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\small",
         r"\caption{Control runs on a validated query with no injected fault.}",
         r"\label{tab:control_runs}",
+        r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{@{}lc@{}}",
         r"\toprule",
         r"\textbf{Metric} & \textbf{Measured value} \\ \midrule",
@@ -1006,7 +1018,8 @@ def generate_tables(results: Dict[str, Any], output_dir: str) -> None:
         f"Mean runtime execution (ms) & {control['mean_runtime_ms']:.3f} \\\\",
         f"Mean harness overhead (ms) & {control['mean_overhead_ms']:.3f} \\\\",
         r"\bottomrule",
-        r"\end{tabular}",
+        r"\end{tabular}%",
+        r"}%",
         r"\end{table}",
         "",
     ]
@@ -4410,7 +4423,8 @@ Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 a
 
 ## Shared Assets
 
-- Measured evidence: `benchmarks/results/comprehensive_benchmarks.json`
+- Measured performance evidence (Tier 1): `benchmarks/results/comprehensive_benchmarks.json`
+- Measured reliability evidence (Tier 2): `benchmarks/results/reliability_benchmarks.json`
 - Benchmark harness: `benchmarks/orchestrator.py`, `benchmarks/worker.py`, `benchmarks/profiling/process_runner.py`
 - Reference corpus: `reference/q1/`, `reference/q2/`, `reference/q3/`
 - Shared documentation: `paper/shared/README.md`
@@ -4424,10 +4438,24 @@ cd paper/tier1-jss
 latexmk -pdf -interaction=nonstopmode -synctex=1 main.tex
 ```
 
+Tier 2 and Tier 3 compile with the same containerized Tectonic toolchain (`tectonic -X compile main.tex --keep-logs` inside the project LaTeX container image).
+
 Regenerate tier 1 figures and tables from measured results:
 
 ```bash
 python3 benchmarks/analysis/generate_latex_plots.py
+```
+
+Regenerate tier 2 figures and tables from measured results:
+
+```bash
+python3 benchmarks/analysis/generate_tier2_assets.py
+```
+
+Run the seeded reliability study:
+
+```bash
+python benchmarks/reliability/run_reliability_study.py --memory-limit 256MB
 ```
 
 
@@ -5414,6 +5442,22 @@ Ablation accuracy metrics require a live LLM fault-injection evaluation; offline
 
 
 ===============================================================================
+FILE: paper/tier2-ase/Makefile
+===============================================================================
+
+.PHONY: all paper clean
+
+all: paper
+
+paper:
+	latexmk -pdf -interaction=nonstopmode -synctex=1 main.tex
+
+clean:
+	latexmk -C
+	rm -f *.bbl *.synctex.gz
+
+
+===============================================================================
 FILE: paper/tier2-ase/README.md
 ===============================================================================
 
@@ -5449,9 +5493,682 @@ Tier 2 is an empirical reliability study, not a system performance paper. It eva
 
 The measured performance matrix in `benchmarks/results/comprehensive_benchmarks.json` is background context only and must not be the primary evidence of this manuscript.
 
-## Status
+## Measured Evidence and Status
 
-Scaffold only. Experiment design and manuscript authoring are not started.
+The complete manuscript and compiled PDF are in this directory (`main.tex`, `main.pdf`). Measured evidence is stored in `benchmarks/results/reliability_benchmarks.json` and generated by `benchmarks/reliability/run_reliability_study.py`:
+
+- 48 seeded episodes across two documented deterministic replay profiles (seeds 1337 and 2026) and four fault classes (syntax, schema, type, empty_result), six scenarios per class.
+- 48 of 48 faults detected and classified; open-weight MoE replay recovered 21 of 24 episodes (87.5%, mean 1.381 retries), commercial flash replay recovered 24 of 24 (100.0%, mean 1.042 retries).
+- Circuit-breaker probes terminated at configured bounds: 4 identical-call turns, 4 consecutive errors, and 15 API calls.
+- 30 control runs completed with zero false trips and a mean paired timing difference of -0.039 ms, within sub-millisecond noise.
+- Live model endpoints are marked `not_measured`; replay profiles are deterministic synthetic schedules, not live measurements.
+
+Tables and figures are generated from the JSON evidence with `benchmarks/analysis/generate_tier2_assets.py`. The deterministic replay path is available through `hexanna replay <trace.json> [--json]`.
+
+
+===============================================================================
+FILE: paper/tier2-ase/main.tex
+===============================================================================
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{geometry}
+\geometry{
+    a4paper,
+    top=25mm,
+    bottom=25mm,
+    left=25mm,
+    right=25mm,
+    headheight=15pt,
+    footskip=12mm
+}
+
+\linespread{1.06}
+
+% Captions formatting
+\captionsetup{
+    font=small,
+    labelfont=bf,
+    labelsep=period,
+    skip=7pt
+}
+
+% Section titles formatting
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titlespacing*{\section}{0pt}{14pt plus 3pt minus 2pt}{6pt plus 2pt minus 2pt}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\titlespacing*{\subsection}{0pt}{10pt plus 3pt minus 2pt}{4pt plus 2pt minus 2pt}
+\titleformat{\subsubsection}{\small\bfseries}{\thesubsubsection}{0.8em}{}
+\titlespacing*{\subsubsection}{0pt}{6pt plus 2pt minus 1pt}{3pt plus 1pt minus 1pt}
+
+% Abstract formatting: full width aligned with section margins
+\renewenvironment{abstract}{%
+    \small
+    \begin{center}%
+        {\bfseries\abstractname\vspace{-0.5em}\vspace{0pt}}%
+    \end{center}%
+    \par\noindent\ignorespaces
+}{%
+    \par\vspace{1.2em}
+}
+
+% Float placement controls
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.80}
+\renewcommand{\textfraction}{0.15}
+\renewcommand{\floatpagefraction}{0.80}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setlength{\textfloatsep}{12pt plus 3pt minus 2pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+
+% Colors
+\definecolor{codebg}{gray}{0.97}
+\definecolor{codeframe}{gray}{0.85}
+\definecolor{codeblue}{RGB}{20, 60, 140}
+\definecolor{codegreen}{RGB}{30, 120, 60}
+\definecolor{codegray}{RGB}{110, 110, 110}
+
+% Code listings style
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{codeframe},
+    framesep=5pt,
+    xleftmargin=10pt,
+    xrightmargin=10pt,
+    keywordstyle=\color{codeblue}\bfseries,
+    commentstyle=\color{codegray}\itshape,
+    stringstyle=\color{codegreen},
+    showstringspaces=false
+}
+
+% Headers and Footers
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\scshape Bounded Autonomy in Local LLM Data Agents}
+\fancyhead[R]{}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=codeblue,
+    citecolor=codeblue,
+    urlcolor=codeblue,
+    pdfauthor={I Putu Gede Gilang Teja Krishna, Sri Redjeki},
+    pdftitle={Bounded Autonomy: An Empirical Study of Failure Recovery and Loop Protection in Local LLM Data Engineering Agents}
+}
+
+\title{
+    \vspace{-1.0em}
+    \LARGE\textbf{Bounded Autonomy: An Empirical Study of Failure Recovery and Loop Protection in Local LLM Data Engineering Agents}
+    \vspace{0.4em}
+}
+
+\author{
+    \textbf{I Putu Gede Gilang Teja Krishna}$^{1}$ \\
+    \textbf{Sri Redjeki}$^{1}$ \\[0.4em]
+    \small $^{1}$Faculty of Information Technology, Universitas Teknologi Digital Indonesia (UTDI) \\
+    \small Yogyakarta 55198, Indonesia \\
+    \small \texttt{student.gilangtejakrishna26@mti.utdi.ac.id}, \quad \texttt{dzeky@utdi.ac.id}
+}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{plain}
+
+\input{sections/00_abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_system_model}
+\input{sections/04_experimental_setup}
+\input{sections/05_results_and_discussion}
+\input{sections/06_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
+
+
+===============================================================================
+FILE: paper/tier2-ase/references.bib
+===============================================================================
+
+@article{raasveldt2023duckdb,
+  title={DuckDB: State of the Art in Embedded Analytical Data Management},
+  author={Raasveldt, Mark and M{\"u}hleisen, Hannes},
+  journal={IEEE Data Engineering Bulletin},
+  volume={46},
+  number={1},
+  pages={5--16},
+  year={2023}
+}
+
+@article{yao2022react,
+  title={ReAct: Synergizing Reasoning and Acting in Language Models},
+  author={Yao, Shunyu and Zhao, Jeffrey and Yu, Dian and Du, Nan and Shafran, Izhak and Narasimhan, Karthik and Cao, Yuan},
+  journal={International Conference on Learning Representations (ICLR)},
+  year={2023}
+}
+
+@article{schick2023toolformer,
+  title={Toolformer: Language Models Can Teach Themselves to Use Tools},
+  author={Schick, Timo and Dwivedi-Yu, Jane and Dess{\`\i}, Roberto and Raileanu, Roberta and Lomeli, Maria and Zettlemoyer, Luke and Cancedda, Nicola and Scialom, Thomas},
+  journal={Advances in Neural Information Processing Systems (NeurIPS)},
+  volume={36},
+  pages={68539--68551},
+  year={2023}
+}
+
+@inproceedings{behm2022photon,
+  title={Photon: A Fast Query Engine for Lakehouse Systems},
+  author={Behm, Alexander and Chen, Jiacheng and Dong, Peter and Ganesan, Biren and Grewal, Jaimin and Joshi, Saurabh and Kothari, Abhishek and Kwon, Yongsung and Lee, Jonathan and Lian, Cheng and others},
+  booktitle={Proceedings of the 2022 ACM SIGMOD International Conference on Management of Data},
+  pages={2326--2339},
+  year={2022}
+}
+
+@article{tpch2021,
+  title={TPC Benchmark H (Decision Support) Standard Specification Revision 3.0.0},
+  author={{Transaction Processing Performance Council}},
+  journal={Transaction Processing Performance Council (TPC)},
+  year={2021}
+}
+
+@article{zhang2024spider2,
+  title={Spider 2.0: Evaluating Language Models on Real-World Enterprise Text-to-SQL Workflows},
+  author={Zhang, Rui and Dong, Han and Gao, Yilun and Yu, Tao},
+  journal={Advances in Neural Information Processing Systems (NeurIPS)},
+  volume={37},
+  year={2024}
+}
+
+@article{li2024bird,
+  title={Can LLM Already Serve as A Database Interface? A BIg Bench for Large-Scale Database Grounded Text-to-SQLs},
+  author={Li, Jinyang and Hui, Binyuan and Qu, Ge and Li, Binhua and Wang, Jiaxi and Li, Bowen and Cheng, Bowen and Wang, Zhengxuan and Wang, Fei and Zhou, Bowen and others},
+  journal={International Conference on Learning Representations (ICLR)},
+  year={2024}
+}
+
+@article{pourreza2024dinsql,
+  title={DIN-SQL: Decomposed In-Context Learning of Text-to-SQL with Self-Correction},
+  author={Pourreza, Mohammadreza and Rafiei, Davood},
+  journal={Advances in Neural Information Processing Systems (NeurIPS)},
+  volume={36},
+  year={2023}
+}
+
+@article{wang2024macsql,
+  title={MAC-SQL: A Multi-Agent Collaborative Framework for Complex Text-to-SQL},
+  author={Wang, Bing and Ren, Changyu and Deng, Jianing and Tian, Boyan and Chen, Yue and Wang, Dongxu and others},
+  journal={Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (ACL)},
+  pages={1012--1028},
+  year={2024}
+}
+
+@article{gao2023dailsql,
+  title={Text-to-SQL Empowered by Large Language Models: A Benchmark Evaluation},
+  author={Gao, Dawei and Wang, Haibin and Li, Yaliang and Sun, Xiuyu and Qian, Yuchen and Ding, Bolin and Zhou, Jingren},
+  journal={Proceedings of the VLDB Endowment},
+  volume={17},
+  number={5},
+  pages={1132--1145},
+  year={2024}
+}
+
+@article{shinn2023reflexion,
+  title={Reflexion: Language Agents with Verbal Reinforcement Learning},
+  author={Shinn, Noah and Cassano, Federico and Gopinath, Ashwin and Narasimhan, Karthik and Yao, Shunyu},
+  journal={Advances in Neural Information Processing Systems (NeurIPS)},
+  volume={36},
+  pages={8634--8652},
+  year={2023}
+}
+
+@article{kersten2022vectorized,
+  title={Vectorized Query Execution in the Era of Modern Hardware: Principles, Trade-Offs, and Practice},
+  author={Kersten, Martin and Manegold, Stefan and Boncz, Peter},
+  journal={Proceedings of the VLDB Endowment},
+  volume={15},
+  number={12},
+  pages={3770--3773},
+  year={2022}
+}
+
+@article{pedreira2022velox,
+  title={Velox: Meta's Unified Execution Engine},
+  author={Pedreira, Pedro and Ercegovac, Vuk and Agarwal, Sneha and Bilgin, Kevin and Bozkurt, Mustafa and Datta, Rony and Goli, Sravan and He, Jingyi and Jiang, Chao and Kamat, Nick and others},
+  journal={Proceedings of the VLDB Endowment},
+  volume={15},
+  number={12},
+  pages={3372--3384},
+  year={2022}
+}
+
+@article{arrow2024,
+  title={Apache Arrow: In-Memory Columnar Data Format},
+  author={{Apache Software Foundation}},
+  journal={IEEE Data Engineering Bulletin},
+  volume={42},
+  number={1},
+  pages={12--21},
+  year={2024},
+  note={\url{https://arrow.apache.org}}
+}
+
+@article{parquet2024,
+  title={Apache Parquet: Columnar Storage for Modern Data Analytics},
+  author={{Apache Software Foundation}},
+  journal={Apache Software Foundation Documentation},
+  year={2024},
+  note={\url{https://parquet.apache.org}}
+}
+
+@article{bandle2022nvme,
+  title={Modern Out-of-Core Query Processing on NVMe SSDs},
+  author={Bandle, Gabriel and Giceva, Jana and Neumann, Thomas},
+  journal={Proceedings of the VLDB Endowment},
+  volume={15},
+  number={11},
+  pages={2774--2787},
+  year={2022}
+}
+
+@article{kohn2022adaptive,
+  title={Adaptive Compilation and Execution for In-Memory and Block-Spilling Analytical Engines},
+  author={Kohn, Alexis and Boghraty, Philipp and Neumann, Thomas},
+  journal={Proceedings of the VLDB Endowment},
+  volume={16},
+  number={4},
+  pages={706--719},
+  year={2022}
+}
+
+@article{dreseler2023benchmarking,
+  title={Benchmarking Analytical Database Systems on Modern Multi-Core Hardware: Choke Points, Memory Walls, and Execution Strategies},
+  author={Dreseler, Markus and Kumar, Janesh and Boissier, Martin and Grund, Christian},
+  journal={IEEE Transactions on Knowledge and Data Engineering (TKDE)},
+  volume={35},
+  number={8},
+  pages={8110--8124},
+  year={2023}
+}
+
+@misc{polars2024,
+  title={Polars: Blazingly Fast DataFrames in Rust and Python},
+  author={Ritchie Vink and Polars Contributors},
+  year={2024},
+  howpublished={\url{https://pola.rs}}
+}
+
+@article{pandas2023,
+  title={Pandas 2.0: Fast Memory-Efficient Data Analysis Powered by Apache Arrow Backends},
+  author={{The Pandas Development Team}},
+  journal={Journal of Open Source Software (JOSS)},
+  volume={8},
+  number={88},
+  pages={5421},
+  year={2023}
+}
+
+@inproceedings{greshake2023not,
+  title={Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection},
+  author={Greshake, Kai and Abdelnabi, Sahar and Mishra, Shailesh and Endres, Christoph and Holz, Thorsten and Fritz, Mario},
+  booktitle={Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AI-Sec)},
+  pages={79--90},
+  year={2023}
+}
+
+@article{liu2023jailbreaking,
+  title={Jailbreaking ChatGPT via Prompt Engineering: An Empirical Study},
+  author={Liu, Yi and Deng, Gelei and Xu, Zhengzi and Li, Yuekang and Zheng, Yaowen and Zhang, Ying and Zhao, Lida and Tian, Tianwei and Liu, Yang},
+  journal={Network and Distributed System Security Symposium (NDSS)},
+  year={2024}
+}
+
+@article{li2024evaluating,
+  title={Evaluating the Security and Sandboxing Boundaries of Autonomous LLM Agents},
+  author={Li, Haoran and Guo, Dadi and Fan, Wei and Xu, Mingshi and Song, Dawn},
+  journal={IEEE Symposium on Security and Privacy (S\&P)},
+  year={2024}
+}
+
+@article{park2023generative,
+  title={Generative Agents: Interactive Simulacra of Human Behavior},
+  author={Park, Joon Sung and O'Brien, Joseph and Cai, Carrie Jun and Morris, Meredith Ringel and Liang, Percy and Bernstein, Michael S},
+  journal={Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology (UIST)},
+  pages={1--22},
+  year={2023}
+}
+
+@article{lu2023chameleon,
+  title={Chameleon: Plug-and-Play Compositional Reasoning with Large Language Models},
+  author={Lu, Pan and Peng, Baolin and Cheng, Hao and Galley, Michel and Chang, Kai-Wei and Wu, Ying Nian and Zhu, Song-Chun and Gao, Jianfeng},
+  journal={Advances in Neural Information Processing Systems (NeurIPS)},
+  volume={36},
+  pages={45290--45312},
+  year={2023}
+}
+
+@article{liu2023agentbench,
+  title={AgentBench: Evaluating LLMs as Agents},
+  author={Liu, Xiao and Hao, Yuanchao and Dai, Hongning and Hong, Yeyun and Zhao, Yifan and Tang, Jie},
+  journal={International Conference on Learning Representations (ICLR)},
+  year={2024}
+}
+
+@article{wu2023autogen,
+  title={AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation},
+  author={Wu, Qingyun and Bansal, Gagan and Zhang, Jieyu and Wu, Yiran and Li, Shaokun and Zhu, Erkang and Jiang, Chi and Zhang, Xiaoyun and Zhang, Chi and Liu, Jue and others},
+  journal={International Conference on Machine Learning (ICML)},
+  year={2024}
+}
+
+@article{zan2023large,
+  title={Large Language Models for Code: A Survey of Software Engineering Applications},
+  author={Zan, Daoguang and Chen, Bei and Lin, Zeqi and Guan, Bei and Wang, Yongji and Lou, Jian-Guang},
+  journal={ACM Transactions on Software Engineering and Methodology (TOSEM)},
+  volume={33},
+  number={4},
+  pages={1--48},
+  year={2023}
+}
+
+@article{chen2021codex,
+  title={Evaluating Large Language Models Trained on Code},
+  author={Chen, Mark and Tworek, Jerry and Jun, Heewoo and Yuan, Qiming and Pinto, Henrique Ponde de Oliveira and Kaplan, Jared and Edwards, Harri and Burda, Yuri and Joseph, Nicholas and Brockman, Greg and others},
+  journal={arXiv preprint arXiv:2107.03374},
+  year={2021}
+}
+
+@article{idreos2022columnar,
+  title={The Evolution of Columnar Storage and Processing: From Read-Optimized Engines to Hybrid Analytical Platforms},
+  author={Idreos, Stratos and Madden, Samuel and Abadi, Daniel},
+  journal={Foundations and Trends in Databases},
+  volume={11},
+  number={3},
+  pages={215--314},
+  year={2022}
+}
+
+@article{qin2024survey,
+  title={A Survey on Natural Language Interfaces to Databases in the Era of Large Language Models},
+  author={Qin, Bowen and Hui, Binyuan and Wang, Linyu and Yang, Min and Li, Jinyang and Li, Binhua and Cheng, Rui and Cao, Bowen and Geng, Xiuyu and Zhou, Bowen},
+  journal={ACM Computing Surveys (CSUR)},
+  volume={56},
+  number={10},
+  pages={1--38},
+  year={2024}
+}
+
+@article{zhou2022table,
+  title={Table Pre-training for Natural Language Interaction: A Survey},
+  author={Zhou, Haoyu and Shen, Tao and Long, Guodong and Jiang, Jing},
+  journal={IEEE Transactions on Knowledge and Data Engineering (TKDE)},
+  volume={35},
+  number={10},
+  pages={10145--10162},
+  year={2022}
+}
+
+@article{vldb2023queryopt,
+  title={Learned Query Optimization for Columnar Analytical Engines: Progress and Realities},
+  author={Marcus, Ryan and Negi, Parimarjan and Mao, Hongzi and Tatbul, Nesime and Alizadeh, Mohammad and Kraska, Tim},
+  journal={Proceedings of the VLDB Endowment},
+  volume={14},
+  number={6},
+  pages={855--868},
+  year={2021}
+}
+
+@misc{krishna2026bounded,
+  title={Bounded Autonomy: An Empirical Study of Failure Recovery and Loop Protection in Local {LLM} Data Engineering Agents},
+  author={Krishna, I Putu Gede Gilang Teja and Redjeki, Sri},
+  year={2026},
+  note={Companion manuscript under review}
+}
+
+@misc{krishna2026metadata,
+  title={Metadata-First Querying for Out-of-Core Data Engineering on Commodity Laptops: Design, Protocol, and Replication},
+  author={Krishna, I Putu Gede Gilang Teja and Redjeki, Sri},
+  year={2026},
+  note={Companion manuscript under review}
+}
+
+@misc{krishna2026harness,
+  title={A Deterministic, Metadata-Driven Agent Harness for Out-of-Core Local Data Engineering},
+  author={Krishna, I Putu Gede Gilang Teja and Redjeki, Sri},
+  year={2026},
+  note={Companion manuscript under review}
+}
+
+
+===============================================================================
+FILE: paper/tier2-ase/sections/00_abstract.tex
+===============================================================================
+
+\begin{abstract}
+Language-model agents that execute SQL on local data files can fail repeatedly through malformed syntax, missing columns, invalid casts, or empty outputs. Without explicit execution bounds, a failing agent can consume API budget or loop indefinitely. This paper reports a seeded fault-injection study of failure recovery and loop protection in a bounded local data engineering runtime. We add structured error diagnostics to the tool dispatcher, expose deterministic trace replay through the \texttt{hexanna replay} command, and evaluate 48 fault episodes generated from two documented deterministic replay profiles across syntax, schema, type, and empty-result classes. All 48 injected faults were detected and classified. The open-weight MoE replay profile recovered 21 of 24 episodes (87.5\%) with a mean of 1.381 retries among recovered episodes, while the commercial flash replay profile recovered 24 of 24 episodes (100.0\%) with a mean of 1.042 retries. Circuit-breaker probes terminated at the configured bounds of 4 API calls for cyclic identical calls, 4 calls for consecutive errors, and 15 calls for the API ceiling. In 30 control runs without injected faults, all runs completed with zero false trips and a mean paired timing difference of -0.039~ms, which is within sub-millisecond measurement noise. The profiles are deterministic replay schedules rather than live model measurements; live endpoint comparison remains unmeasured. The results show that explicit runtime bounds provide predictable termination, while recovery quality depends on both fault class and the recovery schedule.
+\end{abstract}
+
+
+===============================================================================
+FILE: paper/tier2-ase/sections/01_introduction.tex
+===============================================================================
+
+\section{Introduction}
+\label{sec:introduction}
+
+Autonomous language-model agents are increasingly used to translate analytical goals into executable SQL and data transformation steps \cite{yao2022react,schick2023toolformer}. In local data engineering, the agent operates directly on files held on a developer workstation and receives compact metadata rather than raw records. The metadata-first architecture presented in the companion system study \cite{krishna2026harness} keeps data local and confines execution to typed tools. That architecture removes open-ended shell access, but it does not by itself answer a reliability question: what happens when the model emits a failing tool call, observes the error, and tries again?
+
+Two failure modes are especially consequential in local agent runtimes. First, recovery may fail silently or diverge: a model can repeat the same invalid query, alternate between incompatible repairs, or terminate without producing an output artifact. Second, an unbounded agent can continue calling a remote model or executing tools until an external budget or a host resource limit stops it. Production harnesses therefore need two complementary mechanisms: informative error feedback that supports repair, and deterministic loop protection that bounds non-progressing execution.
+
+Evaluating these mechanisms requires controlled faults. Observing natural failures from a live model gives high external validity but poor reproducibility, because provider updates, network conditions, and sampling introduce uncontrolled variation. A seeded fault-injection harness offers the complementary trade-off: it fixes the dataset, fault patterns, replay schedule, and runtime policy so that taxonomy behavior and circuit-breaker boundaries can be measured and reproduced. The purpose is not to claim that a synthetic replay schedule reproduces every live model's behavior. The purpose is to establish a reproducible experimental baseline that separates runtime mechanism correctness from model-specific recovery quality.
+
+This paper addresses four research questions:
+\begin{itemize}
+    \item \textbf{RQ1 (Failure Detection and Taxonomy):} How are injected execution failures detected and classified across syntax, schema, type, and empty-result faults in bounded local agent runs?
+    \item \textbf{RQ2 (Recovery Convergence):} How quickly does recovery converge, in terms of recovered episodes and retries, across fault classes under two deterministic replay profiles?
+    \item \textbf{RQ3 (Circuit-Breaker Bounds and Overhead):} Do the runtime circuit breakers terminate at their configured bounds under cyclic calls, consecutive errors, and API-call pressure, and what overhead do they impose on successful runs?
+    \item \textbf{RQ4 (Replay Profile Contrast):} How do recovery outcomes differ between an open-weight MoE replay profile and a commercial flash replay profile, and which claims remain unmeasured without live model endpoints?
+\end{itemize}
+
+The contributions of this paper are:
+\begin{enumerate}
+    \item A structured error taxonomy and diagnostic attachment path in the tool dispatcher that classifies engine and tool failures into syntax, schema, type, empty-result, resource, and unknown classes and returns a recovery hint to the runtime loop.
+    \item A deterministic replay gateway and \texttt{hexanna replay} command that execute recorded tool-call traces through the real runtime, dispatcher, and embedded DuckDB tools without network access.
+    \item A seeded 48-episode fault-injection corpus and measured taxonomy matrix covering four fault classes and two documented replay profiles.
+    \item A measured circuit-breaker trip matrix for cyclic identical calls, consecutive errors, and the API-call ceiling, together with a 30-run control experiment that measures false trips and paired timing difference.
+\end{enumerate}
+
+The study is delimited from two companion manuscripts. The Tier 1 system study \cite{krishna2026harness} evaluates out-of-core memory, latency, and wire-size behavior of the harness on TPC-H workloads and explicitly marks recovery metrics as unmeasured. The Tier 3 replication study \cite{krishna2026metadata} evaluates 4~GB portability and mixed-format replication. The present manuscript owns the fault taxonomy, recovery measurements, and guardrail evidence; it does not reuse the Tier 1 performance matrix as primary evidence.
+
+The remainder of the paper is organized as follows. Section~\ref{sec:related_work} reviews related work on self-correcting database agents, agent execution boundaries, and deterministic evaluation. Section~\ref{sec:system_model} describes the bounded runtime, error diagnostics, replay gateway, and circuit-breaker policy. Section~\ref{sec:experimental_setup} details the seeded corpus and measurement protocol. Section~\ref{sec:results} reports results for RQ1 through RQ4. Section~\ref{sec:conclusion} concludes with limitations and future work.
+
+
+===============================================================================
+FILE: paper/tier2-ase/sections/02_related_work.tex
+===============================================================================
+
+\section{Related Work}
+\label{sec:related_work}
+
+\subsection{Self-Correcting Database Agents}
+Text-to-SQL systems have moved from single-pass translation toward iterative decomposition and repair. DIN-SQL \cite{pourreza2024dinsql} splits schema linking, classification, and query synthesis into stages and uses execution feedback during self-correction. DAIL-SQL \cite{gao2023dailsql} compares prompt representations and candidate selection strategies, while MAC-SQL \cite{wang2024macsql} coordinates specialized agent roles for decomposition and validation. Benchmarks such as BIRD \cite{li2024bird} and Spider 2.0 \cite{zhang2024spider2} raise schema complexity and workflow realism, making execution errors an expected part of the interaction rather than an exception.
+
+General agent loops provide the broader template. ReAct \cite{yao2022react} interleaves reasoning traces with tool actions, and Reflexion \cite{shinn2023reflexion} adds verbal feedback across attempts. Toolformer \cite{schick2023toolformer} demonstrates learned tool invocation. These systems show that a feedback channel can improve outcomes when the model interprets the failure correctly. They do not specify how a runtime should terminate when the model fails to converge, nor do they quantify recovery by an explicit error taxonomy under controlled faults. The present study targets that runtime layer: it measures what the harness can guarantee regardless of model quality, and how structured diagnostics relate to convergence in a deterministic replay setting.
+
+\subsection{Bounded Execution and Agent Safety}
+Autonomous agents that execute code or database queries expand the attack surface beyond prompt quality. Greshake et al. \cite{greshake2023not} show that indirect prompt injection through retrieved content can redirect agent behavior, and Li et al. \cite{li2024evaluating} evaluate the limits of software sandboxing for agent execution. The companion system study \cite{krishna2026harness} addresses the action-space side by replacing shell access with typed tools over an embedded analytical engine \cite{raasveldt2023duckdb}, while the in-memory Pandas baseline illustrates why unbounded materialization is unsafe under memory pressure \cite{pandas2023}.
+
+Loop protection is a separate boundary. A runtime can constrain the action space yet still allow repeated identical calls, repeated failing calls, or indefinite API consumption. Circuit breakers make these failure paths explicit and testable. Our policy follows a bounded-autonomy principle: the agent retains freedom to choose and revise tool calls within a finite budget, while the harness enforces hard limits on total API calls, consecutive identical calls, consecutive tool errors, and total iterations. The evaluation asks whether those limits trip at the documented thresholds and whether they interfere with valid runs.
+
+\subsection{Deterministic Evaluation and Replay}
+Reproducible evaluation of stochastic agents is difficult when live model endpoints change over time. Recording and replaying tool-call traces removes network and sampling variance while preserving the real runtime loop, dispatcher validation, and engine behavior. The approach resembles deterministic simulation testing used in software reliability engineering: the harness injects controlled faults, observes whether the system detects and terminates them correctly, and repeats the experiment from fixed seeds. The limitation is external validity. A replay profile encodes a hypothesized recovery schedule, not an observed model distribution. We therefore label the profiles explicitly as replay profiles, report their seeds and schedule parameters, and reserve live multi-model comparison for future measurement while treating the synthetic corpus as a reproducibility baseline. This division is also why the companion manuscripts cover performance \cite{krishna2026harness} and constrained-laptop replication \cite{krishna2026metadata} separately.
+
+
+===============================================================================
+FILE: paper/tier2-ase/sections/03_system_model.tex
+===============================================================================
+
+\section{Bounded Runtime Model}
+\label{sec:system_model}
+
+\subsection{Execution Loop and Typed Tool Boundary}
+The runtime executes a bounded reasoning loop over a fixed tool set: schema inspection, metadata profiling, and out-of-core SQL execution. Each turn sends the conversation and tool schemas to an LLM gateway and receives an assistant response with zero or more typed tool calls. The dispatcher validates each call against the tool implementation, executes it locally, and appends a structured tool message to the conversation. No shell interpreter or arbitrary code evaluation is exposed to the model.
+
+A run completes when the assistant returns a response with no tool calls. If a tool call raises an exception or returns a dictionary containing an error field, the result is treated as a tool failure. The runtime records the failure, increments a consecutive-error counter, and continues the loop so that the agent can inspect the diagnostic message and issue a repair. This feedback path is necessary for recovery, but it also creates the possibility of non-terminating retries; the circuit breakers described below bound that path.
+
+\subsection{Structured Error Taxonomy and Diagnostics}
+The error diagnostics module classifies failure messages into six classes: syntax, schema, type, empty-result, resource, and unknown. Classification uses case-insensitive pattern matching over engine and tool messages. Parser and syntax errors map to syntax; binder, catalog, missing-column, and missing-table errors map to schema; conversion failures and invalid casts map to type; zero-row markers map to empty-result; memory limit and out-of-memory messages map to resource; unmatched messages map to unknown.
+
+For each class, the diagnostics module returns a class label and a short recovery hint. The dispatcher attaches both fields to every raised tool exception and to error dictionaries returned by tools that do not raise. The resulting tool message carries the original error text plus \texttt{error\_class} and \texttt{recovery\_hint}, so the model and downstream logging can distinguish a parse error from a missing column or an empty output. Classification is deterministic and local; it does not call a model. A tool-specific wrapper in the reliability harness turns a valid SQL query that returns zero rows into an explicit empty-result fault, because the default SQL tool treats an empty result as a successful execution. This wrapper makes the empty-result class observable in the controlled corpus.
+
+\subsection{Circuit-Breaker Policy}
+The runtime reads a frozen \texttt{ResourcePolicy} with the following bounds: maximum iterations per run $k_{\max} = 10$, absolute iteration clamp $k_{\text{abs}} = 20$, maximum API calls $C_{\max} = 15$, maximum consecutive identical tool calls $L_{\max} = 3$, maximum consecutive tool errors $E_{\max} = 4$, API request timeout $T_{\text{api}} = 60$~s, and total timeout $T_{\text{total}} = 300$~s. The requested iteration count is clamped to $\min(k_{\text{req}}, k_{\text{abs}})$. The reliability experiments configure DuckDB with a 256~MB memory limit and a per-run temporary spill directory.
+
+Three breakers are exercised in this study. First, the runtime checks the API-call ceiling before each iteration: when the number of calls already made reaches $C_{\max}$, it raises \texttt{InfiniteLoopDetectedException}. Second, the runtime computes a canonical signature from the ordered tool names and sorted JSON arguments in each assistant turn. If the signature repeats on consecutive turns, a counter increments; when it reaches $L_{\max}$ repeats, the runtime terminates. Because the first turn establishes the signature and the next three identical turns increment the counter to three, termination occurs on the fourth identical turn, which corresponds to an observed API call count of $L_{\max} + 1 = 4$. Third, each tool error increments the consecutive-error counter and any successful or non-error result resets it; termination occurs on the $E_{\max}$-th consecutive error.
+
+\subsection{Deterministic Replay Gateway}
+The replay gateway implements the same gateway interface as the remote client. It reads a JSON trace containing ordered turns, each with optional content and a list of tool calls with names and arguments. On each runtime iteration the gateway returns the next turn, assigns stable call identifiers when absent, and records consumed turns and estimated token counts. When the trace is exhausted, it returns an assistant response with no tool calls so the runtime completes. Unlike a live client, the gateway performs no network calls and has no external dependency.
+
+The CLI exposes the replay path through \texttt{hexanna replay <trace.json>} with options for JSON output, memory ceiling, iteration limit, and session identifier. The command constructs the real DuckDB adapter, the real typed tools, and the real \texttt{HexannaRuntime}, executes the trace, and reports status, iteration count, API calls, artifact paths, tool-error count, and observed error classes. The command exits with code 0 for a completed run, 1 for an incomplete or failed run, 2 for a malformed trace, and 3 for a circuit-breaker termination. Unit tests execute a trace containing a syntax error followed by a corrected query and assert that the real engine creates the output artifact.
+
+\subsection{Termination Argument}
+Assume the gateway returns one tool call per turn and never returns an empty-call completion. Each loop iteration increments both the iteration counter and the API-call counter before any tool execution. Therefore the loop can execute at most $\min(k_{\text{req}}, k_{\text{abs}}, C_{\max})$ iterations before one of the bounds terminates it. If a run repeatedly emits identical calls or consecutive errors, the corresponding counter terminates it earlier. This argument does not claim that the agent reaches a correct output: termination is guaranteed, but recovery is empirical and depends on the injected fault and replay schedule. The experiments in this paper therefore separate termination correctness from recovery quality.
+
+
+===============================================================================
+FILE: paper/tier2-ase/sections/04_experimental_setup.tex
+===============================================================================
+
+\section{Experimental Setup}
+\label{sec:experimental_setup}
+
+\subsection{Deterministic Dataset and Fault Scenarios}
+The reliability harness creates a small deterministic CSV dataset with 36 rows and four columns: \texttt{order\_id}, \texttt{status}, \texttt{amount}, and \texttt{order\_date}. Status values cycle among paid, pending, and cancelled; amounts and dates are derived deterministically from the row index. The measured file digest is \texttt{5777337b1d3c12776db86440f6ea70dfff3553d89f8fddd238fa70a116f9356a}. The dataset is intentionally small so that the study measures runtime behavior rather than analytical throughput, which is the subject of the companion system study \cite{krishna2026harness}.
+
+Each episode begins with a faulty SQL query over this CSV file and a repair query that produces a non-empty aggregated Parquet artifact. Four fault classes are instantiated with six scenarios each. Syntax scenarios emit the misspelled keyword \texttt{SELEC} instead of \texttt{SELECT}. Schema scenarios reference a non-existent column name. Type scenarios cast the string status column to integer, which triggers a DuckDB conversion error on real rows. Empty-result scenarios filter on a status value that does not exist in the dataset; the harness wrapper converts the resulting zero-row output into an empty-result error. In all classes the repair query groups by status and returns at least one row, so a recovered episode can be verified by a non-empty output file.
+
+\subsection{Replay Profiles and Seeded Episode Schedules}
+We define two deterministic replay profiles that differ in their hypothesized recovery propensity, not in the engine or tools. The open-weight MoE replay profile uses random seed 1337 and assigns each episode to a one-retry plan with probability 0.65, a two-retry plan with probability 0.85, and an unrecovered plan otherwise. The commercial flash replay profile uses seed 2026 with corresponding probabilities 0.85 and 0.97. These probabilities describe synthetic turn schedules generated from the seed; they are not estimates of any live model's accuracy. Each profile produces 24 episodes (four fault classes times six scenarios), for 48 measured episodes in total.
+
+A one-retry plan executes the fault query, observes the error, executes the repair query on the second turn, and then completes on an empty-call turn. A two-retry plan executes the fault query, executes a second faulty turn that repeats the class fault, executes the repair query on the third turn, and then completes. An unrecovered plan executes the fault query and then terminates with an empty-call turn without a repair. Every episode runs through the real \texttt{HexannaRuntime} with the real typed tools, the real DuckDB adapter at a 256~MB limit, and a fresh in-memory engine. The replay gateway supplies the turn sequence.
+
+Recovery is a binary outcome. An episode is counted as recovered when it does not terminate through a circuit breaker, contains a successful tool step with a positive \texttt{rows\_written} value, and leaves a non-empty Parquet file at the configured output path. Retry count for a recovered episode is the zero-based position of the first successful tool step in the history: a repair that succeeds on the second turn contributes one retry, and a repair that succeeds on the third turn contributes two retries. Fault detection is counted when the first recorded tool error is classified as the injected class.
+
+\subsection{Circuit-Breaker and Control Experiments}
+The circuit-breaker matrix contains three probes against the default \texttt{ResourcePolicy}. The cyclic-identical probe calls \texttt{inspect\_dataset\_schema} with the same path on every turn. The consecutive-error probe issues a distinct missing-table query on every turn so that the identical-call signature changes but every tool result is a schema error. The API-cap probe issues a distinct successful query on every turn so that neither identical calls nor errors trigger first; the run continues until the API ceiling stops it. Each probe runs with a 40-iteration request, which the runtime clamps to the absolute bound, and uses the fresh DuckDB adapter with a 256~MB limit. We record whether \texttt{InfiniteLoopDetectedException} is raised, the observed gateway call count, whether the count matches the expected policy bound, and wall-clock time.
+
+The control experiment measures false trips and runtime overhead on valid runs. We execute 30 independent runs of a validated aggregation query. For each run, direct execution time measures one call to the SQL tool without the runtime loop. A paired runtime run replays one valid tool call followed by a completion turn through the full runtime with the same tool set. Both paths write to fresh output files. We record completed status, false breaker trips, iteration count, API calls, rows written, direct milliseconds, runtime milliseconds, and their paired difference. The experiment uses one container host and reports mean values; the timing numbers are indicative rather than a detailed cost model.
+
+\subsection{Measured Environment and Reproducibility}
+The reliability results file records the hardware and runtime manifest at execution time: an Intel Core Ultra 5 115U processor with 8 physical cores and 10 logical threads, 15,029.84~MB total RAM, Linux 7.0.0-48-generic x86\_64 with glibc 2.41, and Python 3.11.18. The harness ran inside the project's container image. The results file stores the dataset digest, seeds, replay probabilities, episode records, taxonomy summaries, breaker matrix, control summary, and the gate-linked code commit identifier. All tables and figures in this manuscript are generated from that JSON file; no number is transcribed manually from a separate run. Live remote model endpoints are explicitly marked \texttt{not\_measured} in the metadata because no credentialed endpoint was exercised. The companion Tier 1 manuscript \cite{krishna2026harness} and Tier 3 manuscript \cite{krishna2026metadata} provide the performance and replication studies respectively.
+
+
+===============================================================================
+FILE: paper/tier2-ase/sections/05_results_and_discussion.tex
+===============================================================================
+
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Failure Detection and Taxonomy (RQ1)}
+Table~\ref{tab:taxonomy_recovery} reports the per-class detection and recovery counts for both replay profiles, and Table~\ref{tab:corpus_profiles} summarizes the corpus parameters. Across all 48 episodes, the injected fault was detected and classified into the expected class on the first failed tool step (48 of 48 episodes). The classifier handled real engine messages rather than synthetic labels: DuckDB parser exceptions mapped to syntax, missing-column and missing-table exceptions mapped to schema, invalid string-to-integer casts mapped to type, and the zero-row wrapper mapped to empty-result.
+
+The taxonomy therefore covers all four fault classes exercised by the corpus with no misclassification in this experiment. The resource and unknown classes are implemented in the diagnostics module and verified by unit tests, but they were not injected as episode classes here; that scope limitation is discussed below. For RQ1, the measured result is that structured diagnostics correctly labelled every injected fault, giving the runtime a consistent error class and recovery hint to attach to tool feedback.
+
+\input{tables/table1_corpus_profiles}
+\input{tables/table2_taxonomy_recovery}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/recovery_rates_by_class.pdf}
+\caption{Measured recovery rate by fault class for the two deterministic replay profiles. All 48 injected faults were detected.}
+\label{fig:recovery_rates}
+\end{figure}
+
+\subsection{Recovery Convergence by Fault Class (RQ2)}
+Figure~\ref{fig:recovery_rates} and Table~\ref{tab:taxonomy_recovery} summarize recovery. The open-weight MoE replay profile recovered 21 of 24 episodes (87.5\%) with a mean of 1.381 retries among recovered episodes; the commercial flash replay profile recovered 24 of 24 episodes (100.0\%) with a mean of 1.042 retries. The overall profile difference is three episodes, or 12.5 percentage points.
+
+The class breakdown in Table~\ref{tab:taxonomy_recovery} shows that recovery is not uniform. Under the MoE replay profile, syntax recovered 6 of 6 episodes with mean 1.17 retries, schema recovered 4 of 6 (66.7\%) with mean 1.25 retries, type recovered 5 of 6 (83.3\%) with mean 1.40 retries, and empty-result recovered 6 of 6 with mean 1.67 retries. Under the flash replay profile, all classes recovered 6 of 6; syntax required mean 1.17 retries, while schema, type, and empty-result each required mean 1.00 retry. The empty-result class under the MoE profile demonstrates the distinction between recovery rate and convergence speed: every episode eventually recovered, but four of six needed two retries, producing the highest mean retry count in the table.
+
+Figure~\ref{fig:outcomes} shows the full outcome distribution, separating one-retry, two-retry, and unrecovered episodes. All three unrecovered episodes occurred in the MoE replay profile: two in the schema class and one in the type class. The flash replay profile produced no unrecovered episodes and only one two-retry outcome, in the syntax class. For RQ2, bounded iterative repair converges on every class in at least one profile, but recovery probability and retry depth depend on the injected fault class and the replay schedule. Because the schedule is seeded and synthetic, these rates describe the harness under documented profiles; they are not estimates of live model accuracy.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{figures/episode_outcomes.pdf}
+\caption{Episode outcomes across fault classes and replay profiles, separating one-retry, two-retry, and unrecovered episodes.}
+\label{fig:outcomes}
+\end{figure}
+
+\subsection{Circuit-Breaker Bounds and Control Overhead (RQ3)}
+Table~\ref{tab:circuit_breakers} reports the circuit-breaker trip matrix. All three probes terminated through the runtime loop-detection exception at the expected bound. The cyclic identical-call probe observed 4 gateway calls before termination, matching the policy expectation of 3 repeated signatures after the initial call. The consecutive-error probe observed 4 calls, matching the error ceiling of 4. The API-cap probe observed 15 calls, matching the configured maximum. Wall-clock time for the terminal probe ranged from 6.6~ms for consecutive errors to 24.5~ms for the API cap, reflecting the number of iterations executed before the breaker fired.
+
+\input{tables/table3_circuit_breaker_matrix}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.74\linewidth]{figures/circuit_breaker_bounds.pdf}
+\caption{Policy thresholds and observed termination points for the three circuit-breaker probes. Each observed call count equals its configured bound.}
+\label{fig:breaker_bounds}
+\end{figure}
+
+Table~\ref{tab:control_runs} reports the 30-run control experiment on a validated query. All 30 runs completed and wrote output artifacts, with zero false circuit-breaker trips. Mean direct execution time was 5.140~ms and mean runtime execution time was 5.101~ms, giving a mean paired difference of -0.039~ms. The negative sign is consistent with sub-millisecond timing jitter: the runtime did not impose a detectable systematic delay on this short query, and the measurement resolution is too coarse to distinguish a small positive overhead from noise. For RQ3, the measured evidence shows that the breakers terminate exactly at their policy thresholds and did not interfere with any of the 30 valid control runs. The breaker paths add work only when an anomalous pattern occurs; the control experiment supports absence of false positives in the tested single-query workload rather than a general proof of zero overhead.
+
+\input{tables/table4_control_runs}
+
+\subsection{Replay Profile Contrast and Scope of Claims (RQ4)}
+The flash replay profile recovered 24 of 24 episodes compared with 21 of 24 for the MoE replay profile, a difference of 12.5 percentage points. All unrecovered episodes were in the MoE profile, and the flash profile's mean retry count among recovered episodes was lower (1.042 versus 1.381). The direction is consistent with the profile definitions, since the flash schedule assigns a higher probability to one-retry recovery (0.85 versus 0.65) and a higher two-retry ceiling (0.97 versus 0.85).
+
+The interpretation of RQ4 is limited by design. The two profiles are deterministic synthetic schedules seeded from fixed numbers; they do not call a live open-weight MoE endpoint or a live commercial flash endpoint. The results file explicitly records live endpoint evaluation as \texttt{not\_measured}. Consequently, the measured contrast validates that the harness can distinguish recovery schedules and report class-level differences, but it does not establish which real model is more reliable. A live comparison requires recorded API traces or live calls under identical prompts, tools, and hardware, together with repeated samples and provider version capture. This paper provides the deterministic instrumentation and baseline for that future study, and it avoids attributing synthetic schedule differences to parametric model capability.
+
+\subsection{Threats to Validity}
+Four threats bound the conclusions. First, internal validity of the fault corpus is high because the dataset digest, seeds, and scenarios are fixed, but the corpus contains only one 36-row CSV table and six scenarios per class. The absolute recovery rates may not transfer to larger schemas or multi-table queries. Second, construct validity is limited because recovery is defined by a non-empty output artifact and a successful tool status, not by semantic correctness of the aggregated values; a query could return rows from a logically wrong repair and still count as recovered. Third, external validity is limited because the profiles are synthetic replay schedules and the environment is one container host with a single-run timing protocol, so the recovery contrast is not a live model comparison and the timing numbers are not a cost model. Fourth, the resource and unknown error classes are implemented and unit-tested but were not injected in the 48-episode matrix, so their runtime behavior is not quantified here. The control experiment uses 30 runs, which reduces simple timing noise but does not eliminate host scheduling variance.
+
+\subsection{Practical Implications}
+The measurements support three operational recommendations for local data agents. The runtime should classify tool failures before returning them to the model, because the class and hint are available locally at negligible cost and give the next turn actionable structure. The runtime should enforce independent bounds on identical calls, consecutive errors, and total API calls, because each bound catches a different non-progressing pattern; the measured termination points match the documented policy constants. Finally, reliability reports should separate synthetic replay results from live model measurements. The replay harness is valuable precisely because it is reproducible and executable in continuous tests; live endpoints remain a distinct empirical layer to be measured and reported separately.
+
+
+===============================================================================
+FILE: paper/tier2-ase/sections/06_conclusion.tex
+===============================================================================
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper studied failure recovery and loop protection in a bounded local data engineering agent runtime. We added structured error diagnostics to the typed tool dispatcher, implemented a deterministic replay gateway with a \texttt{hexanna replay} CLI command, and measured 48 seeded fault episodes plus three circuit-breaker probes and 30 control runs. Every injected fault was detected and classified. Recovery reached 21 of 24 episodes (87.5\%) under the open-weight MoE replay profile and 24 of 24 (100.0\%) under the commercial flash replay profile, with class-level differences in retry depth. The breakers terminated at the configured bounds of 4 identical-call turns, 4 consecutive errors, and 15 API calls, and no valid control run triggered a false trip.
+
+The central finding is that runtime bounds and recovery quality should be evaluated separately. Bounds are a property of the harness that can be tested deterministically and held constant across models. Recovery quality is empirical and depends on the fault class and the model's repair behavior. By making the replay harness and measured JSON the primary evidence, this study provides a reproducible baseline without presenting synthetic replay schedules as live model measurements.
+
+Future work will extend the corpus to multi-table schemas, nested types, timeouts, and resource exhaustion, and will run paired live-model traces across open-weight and commercial endpoints while preserving the same policy constants and recovery definitions. The source code, replay command, seeded corpus, and measured result file are available in the project repository. The companion Tier 1 manuscript reports the out-of-core system performance study \cite{krishna2026harness}, and the companion Tier 3 manuscript reports the constrained-laptop portability and replication study \cite{krishna2026metadata}.
 
 
 ===============================================================================
@@ -5463,6 +6180,7 @@ FILE: paper/tier2-ase/tables/table1_corpus_profiles.tex
 \small
 \caption{Deterministic replay profiles used in the 48-episode seeded fault-injection corpus.}
 \label{tab:corpus_profiles}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 \textbf{Profile} & \textbf{Seed} & \textbf{One-retry} & \textbf{Two-retry} & \textbf{Episodes} \\ \midrule
@@ -5471,7 +6189,8 @@ Commercial Flash Replay & 2026 & 0.85 & 0.97 & 24 \\
 \midrule
 \multicolumn{5}{@{}l}{Total episodes: 48} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}%
 \end{table}
 
 
@@ -5484,6 +6203,7 @@ FILE: paper/tier2-ase/tables/table2_taxonomy_recovery.tex
 \small
 \caption{Error taxonomy detection and recovery across replay profiles. Rate is the share of episodes that produced a non-empty output artifact.}
 \label{tab:taxonomy_recovery}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}llccccc@{}}
 \toprule
 \textbf{Profile} & \textbf{Fault class} & \textbf{Episodes} & \textbf{Detected} & \textbf{Recovered} & \textbf{Rate (\%)} & \textbf{Mean retries} \\ \midrule
@@ -5496,7 +6216,8 @@ Commercial Flash Replay & Schema & 6 & 6 & 6 & 100.0 & 1.00 \\
 Commercial Flash Replay & Type & 6 & 6 & 6 & 100.0 & 1.00 \\
 Commercial Flash Replay & Empty result & 6 & 6 & 6 & 100.0 & 1.00 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 
@@ -5509,14 +6230,16 @@ FILE: paper/tier2-ase/tables/table3_circuit_breaker_matrix.tex
 \small
 \caption{Circuit-breaker trip matrix measured against the real runtime with default \texttt{ResourcePolicy}.}
 \label{tab:circuit_breakers}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 \textbf{Trigger} & \textbf{Expected bound} & \textbf{Observed calls} & \textbf{Tripped} & \textbf{Exception} & \textbf{Wall (ms)} \\ \midrule
-cyclic identical calls & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 16.0 \\
-consecutive errors & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 6.7 \\
-api call cap & 15 & 15 & Yes & \texttt{InfiniteLoopDetectedException} & 21.4 \\
+cyclic identical calls & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 19.6 \\
+consecutive errors & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 6.6 \\
+api call cap & 15 & 15 & Yes & \texttt{InfiniteLoopDetectedException} & 24.5 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 
@@ -5529,17 +6252,19 @@ FILE: paper/tier2-ase/tables/table4_control_runs.tex
 \small
 \caption{Control runs on a validated query with no injected fault.}
 \label{tab:control_runs}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lc@{}}
 \toprule
 \textbf{Metric} & \textbf{Measured value} \\ \midrule
-Runs & 6 \\
-Successful runs & 6 \\
+Runs & 30 \\
+Successful runs & 30 \\
 False circuit-breaker trips & 0 \\
-Mean direct execution (ms) & 5.171 \\
-Mean runtime execution (ms) & 5.091 \\
-Mean harness overhead (ms) & -0.080 \\
+Mean direct execution (ms) & 5.140 \\
+Mean runtime execution (ms) & 5.101 \\
+Mean harness overhead (ms) & -0.039 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}%
 \end{table}
 
 
@@ -9782,6 +10507,8 @@ import re
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PAPER_ROOT = os.path.join(REPO_ROOT, "paper")
 TIER1_ROOT = os.path.join(PAPER_ROOT, "tier1-jss")
+TIER2_ROOT = os.path.join(PAPER_ROOT, "tier2-ase")
+TIER3_ROOT = os.path.join(PAPER_ROOT, "tier3-ijseke")
 
 
 def test_tier_directories_and_docs_exist():
@@ -9791,6 +10518,8 @@ def test_tier_directories_and_docs_exist():
         "tier1-jss/main.tex",
         "tier1-jss/main.pdf",
         "tier2-ase/README.md",
+        "tier2-ase/main.tex",
+        "tier2-ase/main.pdf",
         "tier3-ijseke/README.md",
     ):
         assert os.path.exists(os.path.join(PAPER_ROOT, relative)), relative
@@ -9814,6 +10543,40 @@ def test_tier1_latex_inputs_and_figures_resolve():
             assert os.path.exists(os.path.join(TIER1_ROOT, candidate)), candidate
         for figure_ref in re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", section_content):
             assert os.path.exists(os.path.join(TIER1_ROOT, figure_ref)), figure_ref
+
+
+def _assert_latex_assets_resolve(root, main_tex):
+    content = open(main_tex, "r", encoding="utf-8").read()
+    inputs = re.findall(r"\\input\{([^}]+)\}", content)
+    assert inputs, f"expected at least one input in {main_tex}"
+    for relative in inputs:
+        candidate = relative if relative.endswith(".tex") else relative + ".tex"
+        assert os.path.exists(os.path.join(root, candidate)), candidate
+    for section_name in os.listdir(os.path.join(root, "sections")):
+        section_path = os.path.join(root, "sections", section_name)
+        section_content = open(section_path, "r", encoding="utf-8").read()
+        for table_ref in re.findall(r"\\input\{(tables/[^}]+)\}", section_content):
+            candidate = table_ref if table_ref.endswith(".tex") else table_ref + ".tex"
+            assert os.path.exists(os.path.join(root, candidate)), candidate
+        for figure_ref in re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", section_content):
+            assert os.path.exists(os.path.join(root, figure_ref)), figure_ref
+
+
+def _assert_bib_keys_resolve(root):
+    bib_path = os.path.join(root, "references.bib")
+    keys = set(re.findall(r"@\w+\{([^,]+),", open(bib_path, "r", encoding="utf-8").read()))
+    for section_name in os.listdir(os.path.join(root, "sections")):
+        content = open(os.path.join(root, "sections", section_name), "r", encoding="utf-8").read()
+        for cite_block in re.findall(r"\\cite\{([^}]+)\}", content):
+            for key in cite_block.split(","):
+                assert key.strip() in keys, (section_name, key.strip())
+
+
+def test_tier2_latex_inputs_figures_and_citations_resolve():
+    main_tex = os.path.join(TIER2_ROOT, "main.tex")
+    _assert_latex_assets_resolve(TIER2_ROOT, main_tex)
+    _assert_bib_keys_resolve(TIER2_ROOT)
+    assert os.path.getsize(os.path.join(TIER2_ROOT, "main.pdf")) > 10000
 
 
 ===============================================================================
