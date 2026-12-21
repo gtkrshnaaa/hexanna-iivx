@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "hexanna-iivx",
-  "generatedAt": "2026-12-21T11:55:28.000Z",
+  "generatedAt": "2026-12-21T15:54:38.000Z",
   "status": "verified",
   "score": 100,
   "minimumScore": 100,
@@ -10,23 +10,23 @@
       "scopeType": "task",
       "scopeId": "task-035",
       "path": "tasks/task-035-final-delivery/audit-001",
-      "revision": 1,
+      "revision": 2,
       "status": "verified",
       "score": 100,
       "screenshots": 8,
-      "seal": "094aba25f0883ac59676058f0a897dbf9b1d895f3fb1061ebd7595880e5f981e"
+      "seal": "bcf037481ea3990178a81919049e5b3ccf6e80ad01efa81f9f3d857df58f3c1c"
     }
   ],
   "verifiedScreenshots": 8,
-  "markdownSha256": "b6d53c53bcc5fd55bc8ccf9a8cc8b13715c2649612f4d305f619b7f25b5e3161",
-  "pdfSha256": "175895fc02d124b11a63f56ea9e794d449cffa0ab4543b21738b37063c841aed",
+  "markdownSha256": "96bd0d9eaceb24885ca67ac874bd7299ff553ac0be534c9a351eec97bec31b03",
+  "pdfSha256": "b4b63ae031c6c5f1c005211e7af6fd1643093dbe43f4a7c3659db7c83cc4d5bc",
   "screenshots": [
     {
       "id": "papers/overview",
       "pagePath": "/papers",
       "feature": "overview",
       "relativePath": "screenshots/papers/overview/three-manuscript-covers.png",
-      "sha256": "045c0f9471063994a94eabcabda1183a1fe01ebfd8faa031b693c04d11a70c8e",
+      "sha256": "14ca897545d9ce59815b7da73601233ca960e923a777e5cb25c817581ec466ab",
       "score": 100
     },
     {
@@ -34,7 +34,7 @@
       "pagePath": "/papers/tier1-jss",
       "feature": "results",
       "relativePath": "screenshots/papers/tier1-jss/results/measured-results.png",
-      "sha256": "95e8ae16b286695f640a8c8cd2cd7e0db33595b841c661d9d1b044f3dd9b7661",
+      "sha256": "e526683488f73755a7225f958c5c2f52502dbcdd44c93ac0714bad0ab724ae07",
       "score": 100
     },
     {
@@ -42,7 +42,7 @@
       "pagePath": "/papers/tier2-ase",
       "feature": "results",
       "relativePath": "screenshots/papers/tier2-ase/results/recovery-results.png",
-      "sha256": "462e8a2fc4a459591d2506e11c4d2fbee09ad9b03d59d906ce98bbc80e8cac11",
+      "sha256": "66bc387fa3c3d7049bdcea117f8c67befc36d398191b8a63ae02461ed9cf8b45",
       "score": 100
     },
     {
@@ -50,7 +50,7 @@
       "pagePath": "/papers/tier3-ijseke",
       "feature": "results",
       "relativePath": "screenshots/papers/tier3-ijseke/results/portability-results.png",
-      "sha256": "9743d6f2ae2a03da8162129542910723b0d5de7f7a9aba489bd838c84fd337c6",
+      "sha256": "27f112901fc01faac8438604a44f7ef9d097ddf8458dae33ef59205d5363da6e",
       "score": 100
     },
     {
@@ -58,7 +58,7 @@
       "pagePath": "/tests",
       "feature": "suite",
       "relativePath": "screenshots/tests/suite/full-container-pytest.png",
-      "sha256": "8e4854b2c84fb1e76482d956e0e8871da95ab4749bef54afb3572e4049b2bb1b",
+      "sha256": "e1091ec938f6c8eaf0eb6056bb855834bd0c9c7436026ba5868fd0e1f5e48476",
       "score": 100
     },
     {
@@ -66,7 +66,7 @@
       "pagePath": "/benchmarks",
       "feature": "evidence",
       "relativePath": "screenshots/benchmarks/evidence/measured-evidence-board.png",
-      "sha256": "3cbc3e75c0d83df12b068c4401338ebf86f4560112bd48ae068f9f23d47258d6",
+      "sha256": "19104a1a1dbc2a9b58be690bf6aff961cc30726abc5dfe7660e97559d7ba8068",
       "score": 100
     },
     {
@@ -74,7 +74,7 @@
       "pagePath": "/cli",
       "feature": "commands",
       "relativePath": "screenshots/cli/commands/doctor-inspect-query-walkthrough.png",
-      "sha256": "0a326cf087b2750aa12db47531318a0a82d8b76ccb85fa26a265e3f785ed46d4",
+      "sha256": "4627fa51fc75013908b43ec33868da68b855440e33b3e881a044b16757ee2d0d",
       "score": 100
     },
     {
@@ -82,7 +82,7 @@
       "pagePath": "/reproduction",
       "feature": "package",
       "relativePath": "screenshots/reproduction/package/verification-gates.png",
-      "sha256": "789da35530aabb1768bf8156f8aac421548bdab86a30900be00928e6510f8f78",
+      "sha256": "f833492aaccb1d708440807438da035d523fae5857d955fc151aa208dd5b7a0c",
       "score": 100
     }
   ],
