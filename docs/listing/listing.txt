@@ -10276,8 +10276,9 @@ docker run --rm \
     -e PYTHONPATH=/app/src:/app \
     -v "${REPO_DIR}":/app \
     -w /app \
+    --entrypoint bash \
     "${IMAGE}" \
-    bash -c '
+    -c '
 set -euo pipefail
 python3 benchmarks/portability/runner.py \
     --output benchmarks/results/portability_benchmarks.json \
