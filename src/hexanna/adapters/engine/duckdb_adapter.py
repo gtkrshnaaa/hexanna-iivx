@@ -4,6 +4,11 @@ from typing import Dict, Any, List, Optional
 from hexanna.ports.data_engine import IDataEngine
 from hexanna.domain.models import DatasetMetadata, ColumnSchema
 from hexanna.domain.exceptions import HexannaDomainException
+from hexanna.adapters.engine.dataset_readers import (
+    dataset_expression,
+    file_format_label,
+    quote_identifier,
+)
 
 class DuckDBAdapter(IDataEngine):
     def __init__(self, memory_limit: str = "2GB", temp_directory: Optional[str] = None, threads: int = 4):
@@ -32,17 +37,17 @@ class DuckDBAdapter(IDataEngine):
             raise HexannaDomainException(f"Dataset path not found: {file_path}")
 
         file_size = os.path.getsize(file_path)
-        ext = os.path.splitext(file_path)[1].lower()
+        try:
+            source = dataset_expression(file_path)
+        except ValueError as err:
+            raise HexannaDomainException(str(err)) from err
 
-        describe_query = f"DESCRIBE SELECT * FROM '{file_path}'"
-        desc_records = self._conn.execute(describe_query).fetchall()
-
-        count_query = f"SELECT COUNT(*) FROM '{file_path}'"
-        total_rows = self._conn.execute(count_query).fetchone()[0]
+        describe_records = self._conn.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()
+        total_rows = self._conn.execute(f"SELECT COUNT(*) FROM {source}").fetchone()[0]
 
         columns = [
             ColumnSchema(name=row[0], data_type=row[1], nullable=(row[2] == "YES"))
-            for row in desc_records
+            for row in describe_records
         ]
 
         return DatasetMetadata(
@@ -51,7 +56,7 @@ class DuckDBAdapter(IDataEngine):
             column_count=len(columns),
             columns=columns,
             size_in_bytes=file_size,
-            file_format=ext.replace(".", "")
+            file_format=file_format_label(file_path)
         )
 
     def execute_out_of_core_query(self, query: str, output_path: str) -> Dict[str, Any]:
@@ -73,14 +78,20 @@ class DuckDBAdapter(IDataEngine):
         if not os.path.exists(file_path):
             raise HexannaDomainException(f"Dataset path not found: {file_path}")
 
+        try:
+            source = dataset_expression(file_path)
+        except ValueError as err:
+            raise HexannaDomainException(str(err)) from err
+        column = quote_identifier(column_name)
+
         sql = f"""
-            SELECT 
-                COUNT({column_name}) as non_null_count,
-                COUNT(*) - COUNT({column_name}) as null_count,
-                COUNT(DISTINCT {column_name}) as approx_distinct,
-                MIN({column_name}) as min_val,
-                MAX({column_name}) as max_val
-            FROM '{file_path}'
+            SELECT
+                COUNT({column}) as non_null_count,
+                COUNT(*) - COUNT({column}) as null_count,
+                COUNT(DISTINCT {column}) as approx_distinct,
+                MIN({column}) as min_val,
+                MAX({column}) as max_val
+            FROM {source}
         """
         cursor = self._conn.execute(sql)
         row = cursor.fetchone()

@@ -105,10 +105,18 @@ List persisted artifacts from SQLite:
 hexanna artifacts --limit 20
 ```
 
-Inspect a dataset schema without loading records into memory:
+Inspect a dataset schema without loading records into memory (Parquet, CSV, TSV, or JSON):
 
 ```bash
 hexanna inspect "data/sample.parquet"
+hexanna inspect "data/sample.csv" --max-memory 1GB
+```
+
+Check runtime, DuckDB, hardware, memory ceiling, temporary-directory readiness, and credential presence (secrets are never printed):
+
+```bash
+hexanna doctor
+hexanna doctor --json
 ```
 
 Calculate statistical sketches for a column:

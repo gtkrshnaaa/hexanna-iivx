@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 92
+Files: 95
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -397,10 +397,18 @@ List persisted artifacts from SQLite:
 hexanna artifacts --limit 20
 ```
 
-Inspect a dataset schema without loading records into memory:
+Inspect a dataset schema without loading records into memory (Parquet, CSV, TSV, or JSON):
 
 ```bash
 hexanna inspect "data/sample.parquet"
+hexanna inspect "data/sample.csv" --max-memory 1GB
+```
+
+Check runtime, DuckDB, hardware, memory ceiling, temporary-directory readiness, and credential presence (secrets are never printed):
+
+```bash
+hexanna doctor
+hexanna doctor --json
 ```
 
 Calculate statistical sketches for a column:
@@ -5011,6 +5019,7 @@ from hexanna.tools.profile_sketcher import ProfileSketcherTool
 from hexanna.harness.runtime import HexannaRuntime
 from hexanna.tui.repl import HexannaREPL
 from hexanna.domain.exceptions import InfiniteLoopDetectedException
+from hexanna.diagnostics import build_doctor_report
 
 def resolve_runtime_config(args: argparse.Namespace, history_db: Optional[SQLiteChatHistory] = None) -> Dict[str, Any]:
     """Resolves configuration hierarchically: CLI -> Env -> SQLite -> Local Config -> Fallback."""
@@ -5103,11 +5112,18 @@ def build_parser() -> argparse.ArgumentParser:
     # Command: inspect
     inspect_p = subparsers.add_parser("inspect", help="Inspect dataset schema without loading data")
     inspect_p.add_argument("file_path", type=str, help="Path to CSV or Parquet file")
+    inspect_p.add_argument("--max-memory", type=str, default=None, help="DuckDB memory ceiling")
 
     # Command: profile
     profile_p = subparsers.add_parser("profile", help="Compute summary sketch for a column")
     profile_p.add_argument("file_path", type=str, help="Target dataset path")
     profile_p.add_argument("column", type=str, help="Column name to profile")
+    profile_p.add_argument("--max-memory", type=str, default=None, help="DuckDB memory ceiling")
+
+    # Command: doctor
+    doctor_p = subparsers.add_parser("doctor", help="Report runtime, engine, and hardware readiness")
+    doctor_p.add_argument("--max-memory", type=str, default=None, help="DuckDB memory ceiling")
+    doctor_p.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
 
     # Command: history, sessions, artifacts
     hist_p = subparsers.add_parser("history", help="List recent commands from SQLite history")
@@ -5164,7 +5180,7 @@ def main():
             sys.exit(0)
 
         elif args.command == "inspect":
-            engine = DuckDBAdapter()
+            engine = DuckDBAdapter(memory_limit=args.max_memory or os.getenv("HEXANNA_MAX_MEMORY", "2GB"))
             try:
                 tool = SchemaInspectorTool(engine)
                 res = tool.execute(file_path=args.file_path)
@@ -5174,7 +5190,7 @@ def main():
                 engine.close()
 
         elif args.command == "profile":
-            engine = DuckDBAdapter()
+            engine = DuckDBAdapter(memory_limit=args.max_memory or os.getenv("HEXANNA_MAX_MEMORY", "2GB"))
             try:
                 tool = ProfileSketcherTool(engine)
                 res = tool.execute(file_path=args.file_path, column_name=args.column)
@@ -5182,6 +5198,28 @@ def main():
                 sys.exit(0)
             finally:
                 engine.close()
+
+        elif args.command == "doctor":
+            cfg = resolve_runtime_config(args, history_db)
+            report = build_doctor_report(
+                memory_limit=cfg["max_memory"],
+                model_name=cfg["model"],
+                base_url_configured=bool(cfg.get("base_url") or os.getenv("LLM_BASE_URL")),
+                api_key_configured=bool(cfg.get("api_key") or os.getenv("LLM_API_KEY"))
+            )
+            if args.json:
+                print(json.dumps(report, indent=2))
+            else:
+                hw = report["hardware"]
+                rt = report["runtime"]
+                print(f"[*] Hexanna IIVX {report['hexanna_version']} doctor: {report['status']}")
+                print(f"[*] Python {report['python_version']} | DuckDB {report['duckdb_version']} | {report['platform']}")
+                print(f"[*] CPU {hw['cpu_logical_cores']} logical ({hw['cpu_physical_cores']} physical) | "
+                      f"RAM {hw['available_ram_mb']:.0f}/{hw['total_ram_mb']:.0f} MB available")
+                print(f"[*] Memory ceiling {rt['memory_limit']} | Temp {rt['temp_directory']['path']} "
+                      f"({'writable' if rt['temp_directory']['writable'] else 'blocked'})")
+                print(f"[*] Formats: {', '.join(rt['supported_formats'])}")
+            sys.exit(0 if report["status"] == "ok" else 1)
 
         elif args.command == "query":
             cfg = resolve_runtime_config(args, history_db)
@@ -5320,6 +5358,41 @@ __all__ = ["DuckDBAdapter"]
 
 
 ===============================================================================
+FILE: src/hexanna/adapters/engine/dataset_readers.py
+===============================================================================
+
+import os
+
+SUPPORTED_FORMATS = (".parquet", ".pq", ".csv", ".tsv", ".json", ".ndjson")
+
+
+def _escape_sql_literal(value: str) -> str:
+    return value.replace("'", "''")
+
+
+def quote_identifier(identifier: str) -> str:
+    return '"' + identifier.replace('"', '""') + '"'
+
+
+def dataset_expression(file_path: str) -> str:
+    extension = os.path.splitext(file_path)[1].lower()
+    if extension not in SUPPORTED_FORMATS:
+        raise ValueError(f"Unsupported dataset format '{extension or 'none'}' for path: {file_path}")
+    literal = _escape_sql_literal(file_path)
+    if extension in (".parquet", ".pq"):
+        return f"read_parquet('{literal}')"
+    if extension == ".csv":
+        return f"read_csv_auto('{literal}', header=true)"
+    if extension == ".tsv":
+        return f"read_csv_auto('{literal}', header=true, delim='\\t')"
+    return f"read_json_auto('{literal}')"
+
+
+def file_format_label(file_path: str) -> str:
+    return os.path.splitext(file_path)[1].lower().lstrip(".")
+
+
+===============================================================================
 FILE: src/hexanna/adapters/engine/duckdb_adapter.py
 ===============================================================================
 
@@ -5329,6 +5402,11 @@ from typing import Dict, Any, List, Optional
 from hexanna.ports.data_engine import IDataEngine
 from hexanna.domain.models import DatasetMetadata, ColumnSchema
 from hexanna.domain.exceptions import HexannaDomainException
+from hexanna.adapters.engine.dataset_readers import (
+    dataset_expression,
+    file_format_label,
+    quote_identifier,
+)
 
 class DuckDBAdapter(IDataEngine):
     def __init__(self, memory_limit: str = "2GB", temp_directory: Optional[str] = None, threads: int = 4):
@@ -5357,17 +5435,17 @@ class DuckDBAdapter(IDataEngine):
             raise HexannaDomainException(f"Dataset path not found: {file_path}")
 
         file_size = os.path.getsize(file_path)
-        ext = os.path.splitext(file_path)[1].lower()
+        try:
+            source = dataset_expression(file_path)
+        except ValueError as err:
+            raise HexannaDomainException(str(err)) from err
 
-        describe_query = f"DESCRIBE SELECT * FROM '{file_path}'"
-        desc_records = self._conn.execute(describe_query).fetchall()
-
-        count_query = f"SELECT COUNT(*) FROM '{file_path}'"
-        total_rows = self._conn.execute(count_query).fetchone()[0]
+        describe_records = self._conn.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()
+        total_rows = self._conn.execute(f"SELECT COUNT(*) FROM {source}").fetchone()[0]
 
         columns = [
             ColumnSchema(name=row[0], data_type=row[1], nullable=(row[2] == "YES"))
-            for row in desc_records
+            for row in describe_records
         ]
 
         return DatasetMetadata(
@@ -5376,7 +5454,7 @@ class DuckDBAdapter(IDataEngine):
             column_count=len(columns),
             columns=columns,
             size_in_bytes=file_size,
-            file_format=ext.replace(".", "")
+            file_format=file_format_label(file_path)
         )
 
     def execute_out_of_core_query(self, query: str, output_path: str) -> Dict[str, Any]:
@@ -5398,14 +5476,20 @@ class DuckDBAdapter(IDataEngine):
         if not os.path.exists(file_path):
             raise HexannaDomainException(f"Dataset path not found: {file_path}")
 
+        try:
+            source = dataset_expression(file_path)
+        except ValueError as err:
+            raise HexannaDomainException(str(err)) from err
+        column = quote_identifier(column_name)
+
         sql = f"""
-            SELECT 
-                COUNT({column_name}) as non_null_count,
-                COUNT(*) - COUNT({column_name}) as null_count,
-                COUNT(DISTINCT {column_name}) as approx_distinct,
-                MIN({column_name}) as min_val,
-                MAX({column_name}) as max_val
-            FROM '{file_path}'
+            SELECT
+                COUNT({column}) as non_null_count,
+                COUNT(*) - COUNT({column}) as null_count,
+                COUNT(DISTINCT {column}) as approx_distinct,
+                MIN({column}) as min_val,
+                MAX({column}) as max_val
+            FROM {source}
         """
         cursor = self._conn.execute(sql)
         row = cursor.fetchone()
@@ -5958,6 +6042,82 @@ class PsutilTracker(ITelemetrySampler):
                 "vms_mb": 0.0,
                 "cpu_percent": 0.0
             }
+
+
+===============================================================================
+FILE: src/hexanna/diagnostics.py
+===============================================================================
+
+import os
+import platform
+import shutil
+import sys
+import tempfile
+from typing import Any, Dict, Optional
+
+import duckdb
+import psutil
+
+from hexanna import __version__
+from hexanna.adapters.engine.dataset_readers import SUPPORTED_FORMATS
+
+
+def _temp_directory_status(directory: str) -> Dict[str, Any]:
+    path = os.path.abspath(directory)
+    try:
+        os.makedirs(path, exist_ok=True)
+        probe = tempfile.NamedTemporaryFile(dir=path, prefix=".hexanna_probe_", delete=True)
+        probe.close()
+        writable = True
+        error = None
+    except OSError as err:
+        writable = False
+        error = str(err)
+    usage = shutil.disk_usage(path if os.path.isdir(path) else os.path.dirname(path) or ".")
+    return {
+        "path": path,
+        "writable": writable,
+        "error": error,
+        "free_disk_gb": round(usage.free / (1024 ** 3), 2),
+    }
+
+
+def build_doctor_report(
+    memory_limit: str = "2GB",
+    model_name: Optional[str] = None,
+    base_url_configured: bool = False,
+    api_key_configured: bool = False,
+    temp_directory: Optional[str] = None,
+) -> Dict[str, Any]:
+    temp_dir = temp_directory or os.getenv("HEXANNA_TEMP_DIR", os.path.expanduser("~/.hexanna_tmp"))
+    temp_status = _temp_directory_status(temp_dir)
+    memory = psutil.virtual_memory()
+    return {
+        "hexanna_version": __version__,
+        "python_version": platform.python_version(),
+        "python_executable": sys.executable,
+        "platform": platform.platform(),
+        "duckdb_version": duckdb.__version__,
+        "hardware": {
+            "cpu_physical_cores": psutil.cpu_count(logical=False),
+            "cpu_logical_cores": psutil.cpu_count(logical=True),
+            "total_ram_mb": round(memory.total / (1024 ** 2), 2),
+            "available_ram_mb": round(memory.available / (1024 ** 2), 2),
+        },
+        "runtime": {
+            "memory_limit": memory_limit,
+            "threads": 4,
+            "temp_directory": temp_status,
+            "supported_formats": [item.lstrip(".") for item in SUPPORTED_FORMATS],
+        },
+        "credentials": {
+            "model_name": model_name,
+            "base_url_configured": bool(base_url_configured),
+            "api_key_configured": bool(api_key_configured),
+            "secrets_redacted": True,
+        },
+        "status": "ok" if temp_status["writable"] else "degraded",
+    }
 
 
 ===============================================================================
@@ -8183,6 +8343,157 @@ def test_tier1_latex_inputs_and_figures_resolve():
             assert os.path.exists(os.path.join(TIER1_ROOT, candidate)), candidate
         for figure_ref in re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", section_content):
             assert os.path.exists(os.path.join(TIER1_ROOT, figure_ref)), figure_ref
+
+
+===============================================================================
+FILE: tests/unit/test_mixed_format_cli.py
+===============================================================================
+
+import csv
+import json
+import os
+import subprocess
+import sys
+
+import duckdb
+import pytest
+
+from hexanna.adapters.engine.duckdb_adapter import DuckDBAdapter
+from hexanna.adapters.engine.dataset_readers import dataset_expression
+from hexanna.domain.exceptions import HexannaDomainException
+
+
+def _create_csv(path, rows, fieldnames):
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+    return str(path)
+
+
+@pytest.fixture
+def mixed_inputs(tmp_path):
+    csv_path = _create_csv(
+        tmp_path / "orders.csv",
+        [
+            {"order id": 1, "customer_id": 10, "status": "paid", "amount": 12.5},
+            {"order id": 2, "customer_id": 11, "status": "pending", "amount": 7.5},
+            {"order id": 3, "customer_id": 10, "status": "paid", "amount": 20.0},
+            {"order id": 4, "customer_id": 11, "status": "paid", "amount": 5.0},
+        ],
+        ["order id", "customer_id", "status", "amount"],
+    )
+    parquet_path = str(tmp_path / "customers.parquet")
+    conn = duckdb.connect()
+    conn.execute(
+        f"""
+        COPY (
+            SELECT * FROM (VALUES (10, 'north'), (11, 'south')) AS customers(customer_id, region)
+        ) TO '{parquet_path}' (FORMAT PARQUET);
+        """
+    )
+    conn.close()
+    return csv_path, parquet_path
+
+
+def test_dataset_expression_rejects_unknown_extension(tmp_path):
+    with pytest.raises(ValueError):
+        dataset_expression(str(tmp_path / "data.txt"))
+
+
+def test_csv_metadata_and_profile_handle_spaces_in_column(mixed_inputs):
+    csv_path, _parquet_path = mixed_inputs
+    adapter = DuckDBAdapter(memory_limit="256MB")
+    try:
+        metadata = adapter.inspect_metadata(csv_path)
+        assert metadata.file_format == "csv"
+        assert metadata.row_count == 4
+        assert [col.name for col in metadata.columns] == ["order id", "customer_id", "status", "amount"]
+
+        sketch = adapter.compute_summary_sketches(csv_path, "order id")
+        assert sketch["non_null_count"] == 4
+        assert sketch["null_count"] == 0
+        assert sketch["min_val"] == 1
+        assert sketch["max_val"] == 4
+    finally:
+        adapter.close()
+
+
+def test_mixed_csv_parquet_join_streams_to_parquet(mixed_inputs, tmp_path):
+    csv_path, parquet_path = mixed_inputs
+    output_path = str(tmp_path / "paid_by_region.parquet")
+    adapter = DuckDBAdapter(memory_limit="256MB")
+    try:
+        query = f"""
+            SELECT c.region, count(*) AS paid_orders, sum(o.amount) AS revenue
+            FROM '{csv_path}' o
+            JOIN read_parquet('{parquet_path}') c ON o.customer_id = c.customer_id
+            WHERE o.status = 'paid'
+            GROUP BY c.region
+            ORDER BY c.region
+        """
+        result = adapter.execute_out_of_core_query(query, output_path)
+        assert result["status"] == "success"
+        assert result["rows_written"] == 2
+
+        exported = adapter._conn.execute(
+            f"SELECT region, paid_orders, revenue FROM '{output_path}' ORDER BY region"
+        ).fetchall()
+        assert exported == [("north", 2, 32.5), ("south", 1, 5.0)]
+    finally:
+        adapter.close()
+
+
+def test_unsupported_format_raises_domain_error(tmp_path):
+    path = tmp_path / "notes.txt"
+    path.write_text("not a dataset", encoding="utf-8")
+    adapter = DuckDBAdapter(memory_limit="256MB")
+    try:
+        with pytest.raises(HexannaDomainException):
+            adapter.inspect_metadata(str(path))
+    finally:
+        adapter.close()
+
+
+def test_doctor_cli_json_reports_capabilities_without_secrets(tmp_path):
+    env = os.environ.copy()
+    env["HOME"] = str(tmp_path)
+    env["PYTHONPATH"] = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
+    env["LLM_API_KEY"] = "sk-doctor-secret-should-not-leak"
+    proc = subprocess.run(
+        [sys.executable, "-m", "hexanna", "doctor", "--json", "--max-memory", "1GB"],
+        cwd=str(tmp_path),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    report = json.loads(proc.stdout)
+    assert report["status"] == "ok"
+    assert report["runtime"]["memory_limit"] == "1GB"
+    assert report["credentials"]["api_key_configured"] is True
+    assert report["credentials"]["secrets_redacted"] is True
+    assert "csv" in report["runtime"]["supported_formats"]
+    assert "sk-doctor-secret-should-not-leak" not in proc.stdout
+    assert report["runtime"]["temp_directory"]["writable"] is True
+
+
+def test_inspect_cli_accepts_csv_and_memory_flag(mixed_inputs):
+    csv_path, _parquet_path = mixed_inputs
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
+    proc = subprocess.run(
+        [sys.executable, "-m", "hexanna", "inspect", csv_path, "--max-memory", "256MB"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(proc.stdout)
+    assert payload["total_rows"] == 4
+    assert payload["columns"][0]["name"] == "order id"
 
 
 ===============================================================================

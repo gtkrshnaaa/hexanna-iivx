@@ -14,6 +14,7 @@ from hexanna.tools.profile_sketcher import ProfileSketcherTool
 from hexanna.harness.runtime import HexannaRuntime
 from hexanna.tui.repl import HexannaREPL
 from hexanna.domain.exceptions import InfiniteLoopDetectedException
+from hexanna.diagnostics import build_doctor_report
 
 def resolve_runtime_config(args: argparse.Namespace, history_db: Optional[SQLiteChatHistory] = None) -> Dict[str, Any]:
     """Resolves configuration hierarchically: CLI -> Env -> SQLite -> Local Config -> Fallback."""
@@ -106,11 +107,18 @@ def build_parser() -> argparse.ArgumentParser:
     # Command: inspect
     inspect_p = subparsers.add_parser("inspect", help="Inspect dataset schema without loading data")
     inspect_p.add_argument("file_path", type=str, help="Path to CSV or Parquet file")
+    inspect_p.add_argument("--max-memory", type=str, default=None, help="DuckDB memory ceiling")
 
     # Command: profile
     profile_p = subparsers.add_parser("profile", help="Compute summary sketch for a column")
     profile_p.add_argument("file_path", type=str, help="Target dataset path")
     profile_p.add_argument("column", type=str, help="Column name to profile")
+    profile_p.add_argument("--max-memory", type=str, default=None, help="DuckDB memory ceiling")
+
+    # Command: doctor
+    doctor_p = subparsers.add_parser("doctor", help="Report runtime, engine, and hardware readiness")
+    doctor_p.add_argument("--max-memory", type=str, default=None, help="DuckDB memory ceiling")
+    doctor_p.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
 
     # Command: history, sessions, artifacts
     hist_p = subparsers.add_parser("history", help="List recent commands from SQLite history")
@@ -167,7 +175,7 @@ def main():
             sys.exit(0)
 
         elif args.command == "inspect":
-            engine = DuckDBAdapter()
+            engine = DuckDBAdapter(memory_limit=args.max_memory or os.getenv("HEXANNA_MAX_MEMORY", "2GB"))
             try:
                 tool = SchemaInspectorTool(engine)
                 res = tool.execute(file_path=args.file_path)
@@ -177,7 +185,7 @@ def main():
                 engine.close()
 
         elif args.command == "profile":
-            engine = DuckDBAdapter()
+            engine = DuckDBAdapter(memory_limit=args.max_memory or os.getenv("HEXANNA_MAX_MEMORY", "2GB"))
             try:
                 tool = ProfileSketcherTool(engine)
                 res = tool.execute(file_path=args.file_path, column_name=args.column)
@@ -185,6 +193,28 @@ def main():
                 sys.exit(0)
             finally:
                 engine.close()
+
+        elif args.command == "doctor":
+            cfg = resolve_runtime_config(args, history_db)
+            report = build_doctor_report(
+                memory_limit=cfg["max_memory"],
+                model_name=cfg["model"],
+                base_url_configured=bool(cfg.get("base_url") or os.getenv("LLM_BASE_URL")),
+                api_key_configured=bool(cfg.get("api_key") or os.getenv("LLM_API_KEY"))
+            )
+            if args.json:
+                print(json.dumps(report, indent=2))
+            else:
+                hw = report["hardware"]
+                rt = report["runtime"]
+                print(f"[*] Hexanna IIVX {report['hexanna_version']} doctor: {report['status']}")
+                print(f"[*] Python {report['python_version']} | DuckDB {report['duckdb_version']} | {report['platform']}")
+                print(f"[*] CPU {hw['cpu_logical_cores']} logical ({hw['cpu_physical_cores']} physical) | "
+                      f"RAM {hw['available_ram_mb']:.0f}/{hw['total_ram_mb']:.0f} MB available")
+                print(f"[*] Memory ceiling {rt['memory_limit']} | Temp {rt['temp_directory']['path']} "
+                      f"({'writable' if rt['temp_directory']['writable'] else 'blocked'})")
+                print(f"[*] Formats: {', '.join(rt['supported_formats'])}")
+            sys.exit(0 if report["status"] == "ok" else 1)
 
         elif args.command == "query":
             cfg = resolve_runtime_config(args, history_db)
