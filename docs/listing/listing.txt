@@ -1647,20 +1647,23 @@ def _write_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\begin{table}[htbp]",
         r"\centering",
         r"\small",
-        r"\caption{Portability results for four mixed-format workloads under a 4~GB container cap with a 256~MB DuckDB memory limit.}",
+        r"\caption{Portability results for four mixed-format workloads under a 4~GB container cap with baseline (256~MB) and tight (64~MB) DuckDB memory limits.}",
         r"\label{tab:portability_workloads}",
         r"\resizebox{\columnwidth}{!}{%",
-        r"\begin{tabular}{@{}lcrrrrrr@{}}",
+        r"\begin{tabular}{@{}llcrrrrr@{}}",
         r"\toprule",
-        r"\textbf{Workload} & \textbf{Status} & \textbf{Peak RSS (MB)} & \textbf{Wall (s)} & \textbf{Spill (MB)} & \textbf{Output rows} & \textbf{Verified} & \textbf{Prompt tok.} \\ \midrule",
+        r"\textbf{Workload} & \textbf{Memory} & \textbf{Status} & \textbf{Peak RSS (MB)} & \textbf{Wall (s)} & \textbf{Spill (MB)} & \textbf{Output rows} & \textbf{Verified} \\ \midrule",
     ]
-    for item in results["workloads"]:
+    for index, item in enumerate(results["workloads"]):
         verified = "Yes" if item["verified"] else "No"
+        memory_label = item.get("memory_limit", results["metadata"].get("memory_limit", ""))
         lines.append(
-            f"{WORKLOAD_LABELS[item['workload_id']]} & {item['status']} & "
+            f"{WORKLOAD_LABELS[item['workload_id']]} & {memory_label} & {item['status']} & "
             f"{item['peak_rss_mb']:.2f} & {item['wall_clock_sec']:.3f} & {item['disk_spill_mb']:.2f} & "
-            f"{item['verification']['actual_row_count']} & {verified} & {item['prompt_tokens']} \\\\"
+            f"{item['verification']['actual_row_count']} & {verified} \\\\"
         )
+        if index == 3 and len(results["workloads"]) > 4:
+            lines.append(r"\midrule")
     lines += [
         r"\bottomrule",
         r"\end{tabular}%",
@@ -1756,23 +1759,55 @@ def _write_figures(results: Dict[str, Any], output_dir: str) -> None:
     plt.close(fig)
 
     workloads = results["workloads"]
-    short_labels = [WORKLOAD_LABELS[item["workload_id"]].split(" ", 1)[0] for item in workloads]
-    positions = np.arange(len(workloads))
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.6), dpi=300)
-    rss = [item["peak_rss_mb"] for item in workloads]
-    wall = [item["wall_clock_sec"] for item in workloads]
-    bars = axes[0].bar(
-        positions, rss, color="#3b6ea5", edgecolor="#222222", linewidth=0.5, width=0.58
-    )
-    for bar in bars:
-        axes[0].annotate(
-            f"{bar.get_height():.1f}",
-            (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
-            textcoords="offset points",
-            xytext=(0, 4),
-            ha="center",
-            fontsize=8,
+    memory_limits = results["metadata"].get("memory_limits") or [
+        results["metadata"].get("memory_limit", "default")
+    ]
+    short_labels = [WORKLOAD_LABELS[item["workload_id"]].split(" ", 1)[0] for item in workloads[:4]]
+    positions = np.arange(len(short_labels))
+    fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.8), dpi=300)
+    width = 0.8 / max(1, len(memory_limits))
+    colors = ["#3b6ea5", "#c46a2e", "#5b7c5a"]
+    for condition_index, condition in enumerate(memory_limits):
+        subset = [item for item in workloads if item.get("memory_limit", memory_limits[0]) == condition]
+        rss = [item["peak_rss_mb"] for item in subset[: len(short_labels)]]
+        spill = [item["disk_spill_mb"] for item in subset[: len(short_labels)]]
+        offset = (condition_index - (len(memory_limits) - 1) / 2.0) * width
+        bars = axes[0].bar(
+            positions + offset,
+            rss,
+            width=width,
+            label=f"DuckDB {condition}",
+            color=colors[condition_index % len(colors)],
+            edgecolor="#222222",
+            linewidth=0.5,
         )
+        for bar in bars:
+            axes[0].annotate(
+                f"{bar.get_height():.0f}",
+                (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
+                textcoords="offset points",
+                xytext=(0, 3),
+                ha="center",
+                fontsize=7.5,
+            )
+        bars = axes[1].bar(
+            positions + offset,
+            spill,
+            width=width,
+            label=f"DuckDB {condition}",
+            color=colors[condition_index % len(colors)],
+            edgecolor="#222222",
+            linewidth=0.5,
+        )
+        for bar in bars:
+            axes[1].annotate(
+                f"{bar.get_height():.1f}",
+                (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
+                textcoords="offset points",
+                xytext=(0, 3),
+                ha="center",
+                fontsize=7.5,
+            )
     axes[0].set_xticks(positions)
     axes[0].set_xticklabels(short_labels)
     axes[0].set_ylabel("Peak RSS (MB)")
@@ -1785,22 +1820,12 @@ def _write_figures(results: Dict[str, Any], output_dir: str) -> None:
         fontsize=8,
         color="#a6403a",
     )
-    bars = axes[1].bar(
-        positions, wall, color="#c46a2e", edgecolor="#222222", linewidth=0.5, width=0.58
-    )
-    for bar in bars:
-        axes[1].annotate(
-            f"{bar.get_height():.2f}",
-            (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
-            textcoords="offset points",
-            xytext=(0, 4),
-            ha="center",
-            fontsize=8,
-        )
+    axes[0].legend(frameon=False, fontsize=7.5, loc="upper left", bbox_to_anchor=(0.0, 0.86))
     axes[1].set_xticks(positions)
     axes[1].set_xticklabels(short_labels)
-    axes[1].set_ylabel("Wall-clock time (s)")
-    axes[1].set_title("Workload latency")
+    axes[1].set_ylabel("Peak disk spill (MB)")
+    axes[1].set_title("Out-of-core spill")
+    axes[1].legend(frameon=False, fontsize=7.5, loc="upper right")
     fig.suptitle("Mixed-format portability under the 4 GB cap")
     fig.tight_layout()
     fig.savefig(os.path.join(figures_dir, "portability_resources.pdf"), format="pdf")
@@ -3542,6 +3567,7 @@ def run_study(
     expected_output_path: str,
     work_root: Optional[str] = None,
     memory_limit: str = "256MB",
+    memory_limits: Optional[List[str]] = None,
     process_cap_mb: int = 4096,
     timeout_sec: float = 300.0,
     threads: int = 2,
@@ -3550,6 +3576,8 @@ def run_study(
     orders_rows: int = DEFAULT_ORDERS,
     items_per_order: int = DEFAULT_ITEMS_PER_ORDER,
 ) -> Dict[str, Any]:
+    conditions = memory_limits or [memory_limit]
+    primary_memory_limit = conditions[0]
     started_at = time.time()
     temp_context = None
     if work_root is None:
@@ -3568,56 +3596,65 @@ def run_study(
         expected = compute_expected_outputs(dataset_info, dataset_dir)
         write_expected_outputs(expected, expected_output_path)
 
-        metadata_inspections = _measure_metadata(dataset_dir, memory_limit, work_root, threads)
+        metadata_inspections = _measure_metadata(
+            dataset_dir, primary_memory_limit, work_root, threads
+        )
         queries = build_queries(dataset_dir)
         workload_results: List[Dict[str, Any]] = []
-        for workload_id in WORKLOAD_IDS:
-            output_file = os.path.join(work_root, "outputs", f"{workload_id}.parquet")
-            measured = _run_isolated_workload(
-                workload_id,
-                dataset_dir,
-                output_file,
-                os.path.join(work_root, "tmp", workload_id),
-                memory_limit,
-                process_cap_mb,
-                timeout_sec,
-                threads,
-            )
-            actual_rows: List[Dict[str, Any]] = []
-            if measured["output_exists"]:
-                try:
-                    actual_rows = pq.read_table(output_file).to_pylist()
-                except Exception:
-                    actual_rows = []
-            normalized = normalize_rows(workload_id, actual_rows)
-            actual_digest = rows_digest(normalized)
-            expected_entry = expected["workloads"][workload_id]
-            verification = {
-                "expected_row_count": expected_entry["row_count"],
-                "actual_row_count": len(normalized),
-                "expected_digest": expected_entry["digest"],
-                "actual_digest": actual_digest,
-                "row_count_match": len(normalized) == expected_entry["row_count"],
-                "digest_match": actual_digest == expected_entry["digest"],
-            }
-            verified = bool(
-                measured["status"] == "success"
-                and measured["output_exists"]
-                and verification["row_count_match"]
-                and verification["digest_match"]
-            )
-            workload_results.append(
-                {
-                    "workload_id": workload_id,
-                    "description": WORKLOAD_DESCRIPTIONS[workload_id],
-                    "query": queries[workload_id],
-                    **measured,
-                    "verification": verification,
-                    "verified": verified,
+        for condition in conditions:
+            condition_tag = condition.lower().replace(" ", "")
+            for workload_id in WORKLOAD_IDS:
+                output_file = os.path.join(
+                    work_root, "outputs", condition_tag, f"{workload_id}.parquet"
+                )
+                measured = _run_isolated_workload(
+                    workload_id,
+                    dataset_dir,
+                    output_file,
+                    os.path.join(work_root, "tmp", condition_tag, workload_id),
+                    condition,
+                    process_cap_mb,
+                    timeout_sec,
+                    threads,
+                )
+                actual_rows: List[Dict[str, Any]] = []
+                if measured["output_exists"]:
+                    try:
+                        actual_rows = pq.read_table(output_file).to_pylist()
+                    except Exception:
+                        actual_rows = []
+                normalized = normalize_rows(workload_id, actual_rows)
+                actual_digest = rows_digest(normalized)
+                expected_entry = expected["workloads"][workload_id]
+                verification = {
+                    "expected_row_count": expected_entry["row_count"],
+                    "actual_row_count": len(normalized),
+                    "expected_digest": expected_entry["digest"],
+                    "actual_digest": actual_digest,
+                    "row_count_match": len(normalized) == expected_entry["row_count"],
+                    "digest_match": actual_digest == expected_entry["digest"],
                 }
-            )
+                verified = bool(
+                    measured["status"] == "success"
+                    and measured["output_exists"]
+                    and verification["row_count_match"]
+                    and verification["digest_match"]
+                )
+                workload_results.append(
+                    {
+                        "workload_id": workload_id,
+                        "description": WORKLOAD_DESCRIPTIONS[workload_id],
+                        "memory_limit": condition,
+                        "query": queries[workload_id],
+                        **measured,
+                        "verification": verification,
+                        "verified": verified,
+                    }
+                )
 
-        failure_probes = _run_failure_probes(dataset_dir, work_root, memory_limit, threads)
+        failure_probes = _run_failure_probes(
+            dataset_dir, work_root, primary_memory_limit, threads
+        )
         hardware = collect_hardware_manifest()
         results: Dict[str, Any] = {
             "metadata": {
@@ -3633,7 +3670,8 @@ def run_study(
                     "No live model endpoint is called."
                 ),
                 "dataset": dataset_manifest(dataset_info),
-                "memory_limit": memory_limit,
+                "memory_limit": primary_memory_limit,
+                "memory_limits": conditions,
                 "threads": threads,
                 "process_cap_mb": process_cap_mb,
                 "expected_outputs_file": os.path.basename(expected_output_path),
@@ -3674,6 +3712,11 @@ def main() -> None:
     )
     parser.add_argument("--work-root", default=None)
     parser.add_argument("--memory-limit", default="256MB")
+    parser.add_argument(
+        "--memory-limits",
+        default=None,
+        help="Comma-separated DuckDB memory limits; overrides --memory-limit when set.",
+    )
     parser.add_argument("--process-cap-mb", type=int, default=4096)
     parser.add_argument("--timeout-sec", type=float, default=300.0)
     parser.add_argument("--threads", type=int, default=2)
@@ -3682,11 +3725,17 @@ def main() -> None:
     parser.add_argument("--orders-rows", type=int, default=DEFAULT_ORDERS)
     parser.add_argument("--items-per-order", type=int, default=DEFAULT_ITEMS_PER_ORDER)
     args = parser.parse_args()
+    memory_limits = (
+        [item.strip() for item in args.memory_limits.split(",") if item.strip()]
+        if args.memory_limits
+        else None
+    )
     results = run_study(
         args.output,
         args.expected_output,
         work_root=args.work_root,
         memory_limit=args.memory_limit,
+        memory_limits=memory_limits,
         process_cap_mb=args.process_cap_mb,
         timeout_sec=args.timeout_sec,
         threads=args.threads,
@@ -3698,9 +3747,9 @@ def main() -> None:
     print(f"[*] Wrote portability results to {args.output}")
     for item in results["workloads"]:
         print(
-            f"[*] {item['workload_id']}: status={item['status']} "
+            f"[*] {item['memory_limit']} {item['workload_id']}: status={item['status']} "
             f"rss={item['peak_rss_mb']}MB wall={item['wall_clock_sec']}s "
-            f"verified={item['verified']}"
+            f"spill={item['disk_spill_mb']}MB verified={item['verified']}"
         )
     print(f"[*] Expected outputs written to {args.expected_output}")
 
@@ -3743,28 +3792,35 @@ def verify_package(results_path: str, expected_path: str) -> Dict[str, Any]:
     if results["metadata"]["dataset"] != expected["dataset"]:
         failures.append("dataset manifest mismatch")
     expected_ids = list(expected["workloads"].keys())
-    measured = {item["workload_id"]: item for item in results["workloads"]}
-    if list(measured.keys()) != expected_ids:
+    measured_by_workload: Dict[str, List[Dict[str, Any]]] = {}
+    for item in results["workloads"]:
+        measured_by_workload.setdefault(item.get("workload_id"), []).append(item)
+    if sorted(measured_by_workload.keys()) != sorted(expected_ids):
         failures.append("workload identifier mismatch")
     for workload_id in expected_ids:
-        item = measured.get(workload_id)
-        if not item:
+        entries = measured_by_workload.get(workload_id, [])
+        if not entries:
             failures.append(f"{workload_id}: missing measurement")
             continue
-        if item.get("status") != "success":
-            failures.append(f"{workload_id}: status {item.get('status')}")
-        if item.get("verified") is not True:
-            failures.append(f"{workload_id}: output not verified")
-        verification = item.get("verification", {})
         expected_entry = expected["workloads"][workload_id]
-        if verification.get("actual_digest") != expected_entry["digest"]:
-            failures.append(f"{workload_id}: digest mismatch")
-        if verification.get("actual_row_count") != expected_entry["row_count"]:
-            failures.append(f"{workload_id}: row count mismatch")
+        for item in entries:
+            condition = item.get("memory_limit", "default")
+            if item.get("status") != "success":
+                failures.append(f"{workload_id} [{condition}]: status {item.get('status')}")
+            if item.get("verified") is not True:
+                failures.append(f"{workload_id} [{condition}]: output not verified")
+            verification = item.get("verification", {})
+            if verification.get("actual_digest") != expected_entry["digest"]:
+                failures.append(f"{workload_id} [{condition}]: digest mismatch")
+            if verification.get("actual_row_count") != expected_entry["row_count"]:
+                failures.append(f"{workload_id} [{condition}]: row count mismatch")
     return {
         "verified": not failures,
         "failures": failures,
         "workloads": len(expected_ids),
+        "measurements": len(results["workloads"]),
+        "memory_limits": results["metadata"].get("memory_limits")
+        or [results["metadata"].get("memory_limit")],
         "expected_outputs_sha256": expected_sha,
         "container_memory_limit_mb": results["metadata"].get("cgroup_limits", {}).get(
             "memory_limit_mb"
@@ -3855,9 +3911,12 @@ def run_workload(
         os.remove(output_path)
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
+    temp_directory = os.environ.get("HEXANNA_TEMP_DIR") or os.path.join(
+        os.path.dirname(output_path), "duckdb_tmp"
+    )
     engine = DuckDBAdapter(
         memory_limit=memory_limit,
-        temp_directory=os.path.join(os.path.dirname(output_path), "duckdb_tmp"),
+        temp_directory=temp_directory,
         threads=threads,
     )
     gateway = ReplayGateway(
@@ -3910,6 +3969,7 @@ def run_workload(
         "output_path": output_path,
         "output_exists": os.path.exists(output_path),
         "output_size_bytes": os.path.getsize(output_path) if os.path.exists(output_path) else 0,
+        "temp_directory": temp_directory,
         "rows_written": result.get("rows_written"),
         "iterations": state.iteration,
         "api_calls": state.api_calls,
@@ -10222,7 +10282,11 @@ set -euo pipefail
 python3 benchmarks/portability/runner.py \
     --output benchmarks/results/portability_benchmarks.json \
     --expected-output benchmarks/results/portability_expected_outputs.json \
+    --orders-rows 480000 \
+    --customers-rows 12000 \
+    --items-per-order 4 \
     --memory-limit 256MB \
+    --memory-limits 256MB,64MB \
     --process-cap-mb 4096 \
     --threads 2
 python3 benchmarks/analysis/generate_tier3_assets.py \
@@ -15196,6 +15260,7 @@ from benchmarks.portability.dataset import (
 )
 from benchmarks.portability.runner import run_study
 from benchmarks.portability.verify_package import verify_package
+from benchmarks.portability.workload_worker import run_workload
 
 
 def test_mixed_dataset_generation_is_deterministic(tmp_path):
@@ -15222,6 +15287,24 @@ def test_mixed_dataset_generation_is_deterministic(tmp_path):
         assert item["size_bytes"] > 0
 
 
+def test_portability_workload_uses_configured_temp_directory(tmp_path, monkeypatch):
+    dataset_dir = tmp_path / "dataset"
+    generate_mixed_dataset(
+        str(dataset_dir), customers=40, orders=200, items_per_order=4
+    )
+    configured_temp = str(tmp_path / "custom_duckdb_tmp")
+    monkeypatch.setenv("HEXANNA_TEMP_DIR", configured_temp)
+    result = run_workload(
+        "csv_aggregation",
+        str(dataset_dir),
+        str(tmp_path / "out.parquet"),
+        memory_limit="256MB",
+        threads=1,
+    )
+    assert result["status"] == "success"
+    assert result["temp_directory"] == configured_temp
+
+
 def test_portability_study_verifies_mixed_format_workloads(tmp_path):
     output_path = tmp_path / "portability.json"
     expected_path = tmp_path / "expected.json"
@@ -15230,6 +15313,7 @@ def test_portability_study_verifies_mixed_format_workloads(tmp_path):
         str(expected_path),
         work_root=str(tmp_path / "work"),
         memory_limit="256MB",
+        memory_limits=["256MB", "64MB"],
         customers_rows=40,
         orders_rows=200,
         items_per_order=4,
@@ -15241,6 +15325,7 @@ def test_portability_study_verifies_mixed_format_workloads(tmp_path):
 
     assert loaded["metadata"]["process_cap_mb"] == 4096
     assert loaded["metadata"]["memory_limit"] == "256MB"
+    assert loaded["metadata"]["memory_limits"] == ["256MB", "64MB"]
     assert loaded["metadata"]["live_model_endpoints"]["status"] == "not_measured"
     assert loaded["metadata"]["dataset"]["orders_rows"] == 200
     assert loaded["metadata"]["dataset"]["line_items_rows"] == 800
@@ -15266,7 +15351,7 @@ def test_portability_study_verifies_mixed_format_workloads(tmp_path):
         "three_table_mixed_join",
         "filtered_mixed_aggregation",
     ]
-    assert len(loaded["workloads"]) == 4
+    assert len(loaded["workloads"]) == 8
     for item in loaded["workloads"]:
         assert item["status"] == "success", item
         assert item["verified"] is True, item
@@ -15277,8 +15362,12 @@ def test_portability_study_verifies_mixed_format_workloads(tmp_path):
         assert item["peak_rss_mb"] < 4096
         assert item["wall_clock_sec"] > 0
         assert item["prompt_tokens"] > 0
+        assert item["memory_limit"] in ("256MB", "64MB")
         expected_entry = expected["workloads"][item["workload_id"]]
         assert item["verification"]["actual_digest"] == expected_entry["digest"]
+    assert {item["workload_id"] for item in loaded["workloads"]} == set(
+        expected["workloads"].keys()
+    )
 
     probes = {item["probe"]: item for item in loaded["failure_probes"]}
     assert probes["missing_dataset_path"]["error_present"] is True
@@ -15292,6 +15381,8 @@ def test_portability_study_verifies_mixed_format_workloads(tmp_path):
     report = verify_package(str(output_path), str(expected_path))
     assert report["verified"] is True, report
     assert report["workloads"] == 4
+    assert report["measurements"] == 8
+    assert report["memory_limits"] == ["256MB", "64MB"]
 
 
 ===============================================================================

@@ -63,9 +63,12 @@ def run_workload(
         os.remove(output_path)
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
+    temp_directory = os.environ.get("HEXANNA_TEMP_DIR") or os.path.join(
+        os.path.dirname(output_path), "duckdb_tmp"
+    )
     engine = DuckDBAdapter(
         memory_limit=memory_limit,
-        temp_directory=os.path.join(os.path.dirname(output_path), "duckdb_tmp"),
+        temp_directory=temp_directory,
         threads=threads,
     )
     gateway = ReplayGateway(
@@ -118,6 +121,7 @@ def run_workload(
         "output_path": output_path,
         "output_exists": os.path.exists(output_path),
         "output_size_bytes": os.path.getsize(output_path) if os.path.exists(output_path) else 0,
+        "temp_directory": temp_directory,
         "rows_written": result.get("rows_written"),
         "iterations": state.iteration,
         "api_calls": state.api_calls,

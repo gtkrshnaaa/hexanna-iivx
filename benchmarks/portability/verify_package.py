@@ -28,28 +28,35 @@ def verify_package(results_path: str, expected_path: str) -> Dict[str, Any]:
     if results["metadata"]["dataset"] != expected["dataset"]:
         failures.append("dataset manifest mismatch")
     expected_ids = list(expected["workloads"].keys())
-    measured = {item["workload_id"]: item for item in results["workloads"]}
-    if list(measured.keys()) != expected_ids:
+    measured_by_workload: Dict[str, List[Dict[str, Any]]] = {}
+    for item in results["workloads"]:
+        measured_by_workload.setdefault(item.get("workload_id"), []).append(item)
+    if sorted(measured_by_workload.keys()) != sorted(expected_ids):
         failures.append("workload identifier mismatch")
     for workload_id in expected_ids:
-        item = measured.get(workload_id)
-        if not item:
+        entries = measured_by_workload.get(workload_id, [])
+        if not entries:
             failures.append(f"{workload_id}: missing measurement")
             continue
-        if item.get("status") != "success":
-            failures.append(f"{workload_id}: status {item.get('status')}")
-        if item.get("verified") is not True:
-            failures.append(f"{workload_id}: output not verified")
-        verification = item.get("verification", {})
         expected_entry = expected["workloads"][workload_id]
-        if verification.get("actual_digest") != expected_entry["digest"]:
-            failures.append(f"{workload_id}: digest mismatch")
-        if verification.get("actual_row_count") != expected_entry["row_count"]:
-            failures.append(f"{workload_id}: row count mismatch")
+        for item in entries:
+            condition = item.get("memory_limit", "default")
+            if item.get("status") != "success":
+                failures.append(f"{workload_id} [{condition}]: status {item.get('status')}")
+            if item.get("verified") is not True:
+                failures.append(f"{workload_id} [{condition}]: output not verified")
+            verification = item.get("verification", {})
+            if verification.get("actual_digest") != expected_entry["digest"]:
+                failures.append(f"{workload_id} [{condition}]: digest mismatch")
+            if verification.get("actual_row_count") != expected_entry["row_count"]:
+                failures.append(f"{workload_id} [{condition}]: row count mismatch")
     return {
         "verified": not failures,
         "failures": failures,
         "workloads": len(expected_ids),
+        "measurements": len(results["workloads"]),
+        "memory_limits": results["metadata"].get("memory_limits")
+        or [results["metadata"].get("memory_limit")],
         "expected_outputs_sha256": expected_sha,
         "container_memory_limit_mb": results["metadata"].get("cgroup_limits", {}).get(
             "memory_limit_mb"

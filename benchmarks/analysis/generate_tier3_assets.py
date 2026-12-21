@@ -101,20 +101,23 @@ def _write_tables(results: Dict[str, Any], output_dir: str) -> None:
         r"\begin{table}[htbp]",
         r"\centering",
         r"\small",
-        r"\caption{Portability results for four mixed-format workloads under a 4~GB container cap with a 256~MB DuckDB memory limit.}",
+        r"\caption{Portability results for four mixed-format workloads under a 4~GB container cap with baseline (256~MB) and tight (64~MB) DuckDB memory limits.}",
         r"\label{tab:portability_workloads}",
         r"\resizebox{\columnwidth}{!}{%",
-        r"\begin{tabular}{@{}lcrrrrrr@{}}",
+        r"\begin{tabular}{@{}llcrrrrr@{}}",
         r"\toprule",
-        r"\textbf{Workload} & \textbf{Status} & \textbf{Peak RSS (MB)} & \textbf{Wall (s)} & \textbf{Spill (MB)} & \textbf{Output rows} & \textbf{Verified} & \textbf{Prompt tok.} \\ \midrule",
+        r"\textbf{Workload} & \textbf{Memory} & \textbf{Status} & \textbf{Peak RSS (MB)} & \textbf{Wall (s)} & \textbf{Spill (MB)} & \textbf{Output rows} & \textbf{Verified} \\ \midrule",
     ]
-    for item in results["workloads"]:
+    for index, item in enumerate(results["workloads"]):
         verified = "Yes" if item["verified"] else "No"
+        memory_label = item.get("memory_limit", results["metadata"].get("memory_limit", ""))
         lines.append(
-            f"{WORKLOAD_LABELS[item['workload_id']]} & {item['status']} & "
+            f"{WORKLOAD_LABELS[item['workload_id']]} & {memory_label} & {item['status']} & "
             f"{item['peak_rss_mb']:.2f} & {item['wall_clock_sec']:.3f} & {item['disk_spill_mb']:.2f} & "
-            f"{item['verification']['actual_row_count']} & {verified} & {item['prompt_tokens']} \\\\"
+            f"{item['verification']['actual_row_count']} & {verified} \\\\"
         )
+        if index == 3 and len(results["workloads"]) > 4:
+            lines.append(r"\midrule")
     lines += [
         r"\bottomrule",
         r"\end{tabular}%",
@@ -210,23 +213,55 @@ def _write_figures(results: Dict[str, Any], output_dir: str) -> None:
     plt.close(fig)
 
     workloads = results["workloads"]
-    short_labels = [WORKLOAD_LABELS[item["workload_id"]].split(" ", 1)[0] for item in workloads]
-    positions = np.arange(len(workloads))
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.6), dpi=300)
-    rss = [item["peak_rss_mb"] for item in workloads]
-    wall = [item["wall_clock_sec"] for item in workloads]
-    bars = axes[0].bar(
-        positions, rss, color="#3b6ea5", edgecolor="#222222", linewidth=0.5, width=0.58
-    )
-    for bar in bars:
-        axes[0].annotate(
-            f"{bar.get_height():.1f}",
-            (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
-            textcoords="offset points",
-            xytext=(0, 4),
-            ha="center",
-            fontsize=8,
+    memory_limits = results["metadata"].get("memory_limits") or [
+        results["metadata"].get("memory_limit", "default")
+    ]
+    short_labels = [WORKLOAD_LABELS[item["workload_id"]].split(" ", 1)[0] for item in workloads[:4]]
+    positions = np.arange(len(short_labels))
+    fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.8), dpi=300)
+    width = 0.8 / max(1, len(memory_limits))
+    colors = ["#3b6ea5", "#c46a2e", "#5b7c5a"]
+    for condition_index, condition in enumerate(memory_limits):
+        subset = [item for item in workloads if item.get("memory_limit", memory_limits[0]) == condition]
+        rss = [item["peak_rss_mb"] for item in subset[: len(short_labels)]]
+        spill = [item["disk_spill_mb"] for item in subset[: len(short_labels)]]
+        offset = (condition_index - (len(memory_limits) - 1) / 2.0) * width
+        bars = axes[0].bar(
+            positions + offset,
+            rss,
+            width=width,
+            label=f"DuckDB {condition}",
+            color=colors[condition_index % len(colors)],
+            edgecolor="#222222",
+            linewidth=0.5,
         )
+        for bar in bars:
+            axes[0].annotate(
+                f"{bar.get_height():.0f}",
+                (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
+                textcoords="offset points",
+                xytext=(0, 3),
+                ha="center",
+                fontsize=7.5,
+            )
+        bars = axes[1].bar(
+            positions + offset,
+            spill,
+            width=width,
+            label=f"DuckDB {condition}",
+            color=colors[condition_index % len(colors)],
+            edgecolor="#222222",
+            linewidth=0.5,
+        )
+        for bar in bars:
+            axes[1].annotate(
+                f"{bar.get_height():.1f}",
+                (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
+                textcoords="offset points",
+                xytext=(0, 3),
+                ha="center",
+                fontsize=7.5,
+            )
     axes[0].set_xticks(positions)
     axes[0].set_xticklabels(short_labels)
     axes[0].set_ylabel("Peak RSS (MB)")
@@ -239,22 +274,12 @@ def _write_figures(results: Dict[str, Any], output_dir: str) -> None:
         fontsize=8,
         color="#a6403a",
     )
-    bars = axes[1].bar(
-        positions, wall, color="#c46a2e", edgecolor="#222222", linewidth=0.5, width=0.58
-    )
-    for bar in bars:
-        axes[1].annotate(
-            f"{bar.get_height():.2f}",
-            (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
-            textcoords="offset points",
-            xytext=(0, 4),
-            ha="center",
-            fontsize=8,
-        )
+    axes[0].legend(frameon=False, fontsize=7.5, loc="upper left", bbox_to_anchor=(0.0, 0.86))
     axes[1].set_xticks(positions)
     axes[1].set_xticklabels(short_labels)
-    axes[1].set_ylabel("Wall-clock time (s)")
-    axes[1].set_title("Workload latency")
+    axes[1].set_ylabel("Peak disk spill (MB)")
+    axes[1].set_title("Out-of-core spill")
+    axes[1].legend(frameon=False, fontsize=7.5, loc="upper right")
     fig.suptitle("Mixed-format portability under the 4 GB cap")
     fig.tight_layout()
     fig.savefig(os.path.join(figures_dir, "portability_resources.pdf"), format="pdf")

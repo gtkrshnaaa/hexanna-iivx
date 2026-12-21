@@ -49,7 +49,11 @@ set -euo pipefail
 python3 benchmarks/portability/runner.py \
     --output benchmarks/results/portability_benchmarks.json \
     --expected-output benchmarks/results/portability_expected_outputs.json \
+    --orders-rows 480000 \
+    --customers-rows 12000 \
+    --items-per-order 4 \
     --memory-limit 256MB \
+    --memory-limits 256MB,64MB \
     --process-cap-mb 4096 \
     --threads 2
 python3 benchmarks/analysis/generate_tier3_assets.py \
