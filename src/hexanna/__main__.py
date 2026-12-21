@@ -7,6 +7,7 @@ from typing import Optional, Dict, Any
 
 from hexanna.adapters.engine.duckdb_adapter import DuckDBAdapter
 from hexanna.adapters.llm.openai_client import OpenAIGateway
+from hexanna.adapters.llm.gateway_factory import create_gateway
 from hexanna.adapters.llm.replay_gateway import ReplayGateway, ReplayTraceError
 from hexanna.adapters.storage.sqlite_history import SQLiteChatHistory
 from hexanna.tools.schema_inspector import SchemaInspectorTool
@@ -351,10 +352,10 @@ def main():
                 OutOfCoreSQLTool(engine),
                 ProfileSketcherTool(engine)
             ]
-            gateway = OpenAIGateway(
+            gateway = create_gateway(
                 model_name=cfg["model"],
                 base_url=cfg["base_url"],
-                api_key=cfg["api_key"]
+                api_key=cfg["api_key"],
             )
             runtime = HexannaRuntime(
                 llm_gateway=gateway,

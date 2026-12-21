@@ -1,6 +1,7 @@
 import os
 import json
 import time
+import uuid
 from typing import List, Dict, Any, Optional
 from openai import OpenAI
 from hexanna.ports.llm_gateway import ILLMGateway
@@ -12,9 +13,11 @@ class OpenAIGateway(ILLMGateway):
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
         model_name: str = "llama-3.3-70b-versatile",
-        timeout: Optional[float] = None
+        timeout: Optional[float] = None,
+        session_id: Optional[str] = None
     ):
         self.timeout = timeout or ResourcePolicy.api_request_timeout
+        self.session_id = session_id or f"hexanna-{uuid.uuid4().hex}"
         resolved_key = api_key
         resolved_url = base_url
 
@@ -48,10 +51,18 @@ class OpenAIGateway(ILLMGateway):
                             pass
                         break
 
+        self.base_url = resolved_url or os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+        default_headers = None
+        if "opencode.ai" in self.base_url:
+            default_headers = {
+                "User-Agent": "hexanna-iivx/0.1.0",
+                "x-opencode-session": self.session_id,
+            }
         self.client = OpenAI(
             api_key=resolved_key or os.getenv("LLM_API_KEY", "EMPTY"),
-            base_url=resolved_url or os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
-            timeout=self.timeout
+            base_url=self.base_url,
+            timeout=self.timeout,
+            default_headers=default_headers,
         )
         self.model_name = model_name
 

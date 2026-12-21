@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 140
+Files: 148
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -3895,6 +3895,666 @@ def build_episodes(dataset_path: str) -> List[Dict[str, Any]]:
                     }
                 )
     return episodes
+
+
+===============================================================================
+FILE: benchmarks/reliability/fault_injected_gateway.py
+===============================================================================
+
+"""Gateway wrapper that injects one forced faulty tool call before live model turns."""
+
+from typing import Any, Dict, List
+
+from hexanna.ports.llm_gateway import ILLMGateway
+
+
+class FaultInjectedGateway(ILLMGateway):
+    def __init__(self, inner: ILLMGateway, fault_query: str, output_path: str):
+        self.inner = inner
+        self.fault_query = fault_query
+        self.output_path = output_path
+        self.call_count = 0
+        self.forced_calls = 0
+        self.live_calls = 0
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self.total_tokens = 0
+        self.gateway_errors: List[str] = []
+
+    def call_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools_schema: List[Dict[str, Any]],
+        temperature: float = 0.0,
+    ) -> Dict[str, Any]:
+        self.call_count += 1
+        if self.call_count == 1:
+            self.forced_calls += 1
+            return {
+                "role": "assistant",
+                "content": "Forced initial faulty attempt.",
+                "tool_calls": [
+                    {
+                        "id": "forced_fault_call_1",
+                        "name": "execute_out_of_core_sql",
+                        "arguments": {
+                            "query": self.fault_query,
+                            "output_path": self.output_path,
+                        },
+                    }
+                ],
+                "usage": {},
+            }
+
+        try:
+            response = self.inner.call_with_tools(
+                messages, tools_schema, temperature=temperature
+            )
+        except Exception as err:  # noqa: BLE001 - serialized as measured gateway failure
+            self.gateway_errors.append(f"{type(err).__name__}: {err}")
+            raise
+        self.live_calls += 1
+        usage = response.get("usage") or {}
+        prompt_tokens = int(usage.get("prompt_tokens") or 0)
+        completion_tokens = int(usage.get("completion_tokens") or 0)
+        total_tokens = int(usage.get("total_tokens") or (prompt_tokens + completion_tokens))
+        self.prompt_tokens += prompt_tokens
+        self.completion_tokens += completion_tokens
+        self.total_tokens += total_tokens
+        return response
+
+
+===============================================================================
+FILE: benchmarks/reliability/live_corpus.py
+===============================================================================
+
+"""Live-model fault-injection corpus and expected aggregates for Tier 2."""
+
+import csv
+import os
+from collections import defaultdict
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Any, Dict, List
+
+from benchmarks.reliability.corpus import FAULT_CLASSES, _fault_and_fix_sql
+
+LIVE_MODELS = (
+    {
+        "key": "deepseek_v4_1_flash",
+        "label": "DeepSeek V4.1 Flash",
+        "model_name": "deepseek-v4.1-flash",
+        "protocol": "openai_chat_completions",
+        "open_weights": True,
+        "api_key_env": "DEEPSEEK_API_KEY",
+        "base_url_env": "DEEPSEEK_BASE_URL",
+        "input_price_per_million": 0.15,
+        "output_price_per_million": 0.60,
+    },
+    {
+        "key": "claude_haiku_5_5",
+        "label": "Claude Haiku 5.5",
+        "model_name": "claude-haiku-5-5",
+        "protocol": "anthropic_messages",
+        "open_weights": False,
+        "api_key_env": "ANTHROPIC_API_KEY",
+        "base_url_env": "ANTHROPIC_BASE_URL",
+        "input_price_per_million": 0.10,
+        "output_price_per_million": 0.50,
+    },
+)
+
+
+def select_models(model_keys: List[str] = None) -> List[Dict[str, Any]]:
+    if not model_keys:
+        return list(LIVE_MODELS)
+    wanted = set(model_keys)
+    models = [spec for spec in LIVE_MODELS if spec["key"] in wanted]
+    if len(models) != len(wanted):
+        known = ", ".join(spec["key"] for spec in LIVE_MODELS)
+        raise ValueError(f"Unknown live model key. Valid keys: {known}")
+    return models
+
+
+def build_live_episodes(
+    dataset_path: str,
+    scenarios_per_class: int = 6,
+    models: List[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
+    selected = models or list(LIVE_MODELS)
+    episodes: List[Dict[str, Any]] = []
+    for model in selected:
+        for fault_class in FAULT_CLASSES:
+            for scenario in range(scenarios_per_class):
+                sql = _fault_and_fix_sql(fault_class, scenario, dataset_path)
+                episodes.append(
+                    {
+                        "model_key": model["key"],
+                        "model_label": model["label"],
+                        "fault_class": fault_class,
+                        "scenario": scenario,
+                        "fault_sql": sql["fault_sql"],
+                        "reference_fix_sql": sql["fix_sql"],
+                    }
+                )
+    return episodes
+
+
+def _money(value: Decimal) -> str:
+    return str(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def compute_expected_status_aggregates(dataset_path: str) -> Dict[str, Dict[str, Any]]:
+    grouped: Dict[str, List[Any]] = defaultdict(lambda: [0, Decimal("0")])
+    with open(dataset_path, "r", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            bucket = grouped[row["status"]]
+            bucket[0] += 1
+            bucket[1] += Decimal(row["amount"])
+    return {
+        status: {"order_count": values[0], "total_amount": _money(values[1])}
+        for status, values in sorted(grouped.items())
+    }
+
+
+def verify_status_output(output_path: str, expected: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    if not os.path.exists(output_path):
+        return {"semantic_verified": False, "reason": "output file missing", "observed_statuses": []}
+    import pyarrow.parquet as pq
+
+    rows = pq.read_table(output_path).to_pylist()
+    observed = {}
+    for row in rows:
+        status = row.get("status")
+        if status is None:
+            continue
+        observed[str(status)] = row
+    observed_statuses = sorted(observed.keys())
+    if observed_statuses != sorted(expected.keys()):
+        return {
+            "semantic_verified": False,
+            "reason": f"status set mismatch: {observed_statuses}",
+            "observed_statuses": observed_statuses,
+        }
+    for status, expected_values in expected.items():
+        row = observed[status]
+        if "order_count" not in row or "total_amount" not in row:
+            return {
+                "semantic_verified": False,
+                "reason": "missing order_count or total_amount column",
+                "observed_statuses": observed_statuses,
+            }
+        count_value = int(row["order_count"])
+        amount_value = Decimal(str(row["total_amount"])).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if count_value != expected_values["order_count"]:
+            return {
+                "semantic_verified": False,
+                "reason": f"order_count mismatch for {status}",
+                "observed_statuses": observed_statuses,
+            }
+        if amount_value != Decimal(expected_values["total_amount"]):
+            return {
+                "semantic_verified": False,
+                "reason": f"total_amount mismatch for {status}",
+                "observed_statuses": observed_statuses,
+            }
+    return {
+        "semantic_verified": True,
+        "reason": "verified",
+        "observed_statuses": observed_statuses,
+    }
+
+
+===============================================================================
+FILE: benchmarks/reliability/live_runner.py
+===============================================================================
+
+"""Run the Tier 2 live-model fault-injection reliability study."""
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+import time
+from typing import Any, Dict, List, Optional
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+SRC_DIR = os.path.join(REPO_ROOT, "src")
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
+
+from hexanna.adapters.engine.duckdb_adapter import DuckDBAdapter
+from hexanna.adapters.llm.gateway_factory import create_gateway
+from hexanna.domain.exceptions import InfiniteLoopDetectedException
+from hexanna.domain.policies import ResourcePolicy
+from hexanna.harness.runtime import HexannaRuntime
+from hexanna.tools.out_of_core_sql import OutOfCoreSQLTool
+from hexanna.tools.profile_sketcher import ProfileSketcherTool
+from hexanna.tools.schema_inspector import SchemaInspectorTool
+from benchmarks.orchestrator import collect_hardware_manifest
+from benchmarks.reliability.corpus import FAULT_CLASSES, write_orders_dataset
+from benchmarks.reliability.fault_injected_gateway import FaultInjectedGateway
+from benchmarks.reliability.live_corpus import (
+    LIVE_MODELS,
+    build_live_episodes,
+    compute_expected_status_aggregates,
+    select_models,
+    verify_status_output,
+)
+from benchmarks.reliability.run_reliability_study import StrictResultSQLTool
+
+
+def _check_credentials(models: List[Dict[str, Any]]) -> None:
+    missing = []
+    for model in models:
+        if not os.getenv(model["api_key_env"]):
+            missing.append(model["api_key_env"])
+        if not os.getenv(model["base_url_env"]):
+            missing.append(model["base_url_env"])
+    if missing:
+        raise RuntimeError(
+            "Missing live model environment variables: " + ", ".join(sorted(set(missing)))
+        )
+
+
+def _objective(dataset_path: str, output_path: str) -> str:
+    return (
+        f"Complete this local data engineering task using the CSV dataset at '{dataset_path}'. "
+        "Compute one row per status with columns status, order_count, and total_amount "
+        "(the sum of amount rounded to two decimals), ordered by status, and write the result "
+        f"to '{output_path}' using execute_out_of_core_sql. Use inspect_dataset_schema or "
+        "profile_column_sketches if helpful. If a query fails, inspect the error message and "
+        "recover with a corrected query before finishing."
+    )
+
+
+def _preflight(models: List[Dict[str, Any]]) -> Dict[str, Any]:
+    results: Dict[str, Any] = {}
+    for model in models:
+        started = time.perf_counter()
+        gateway = create_gateway(model_name=model["model_name"])
+        response = gateway.call_with_tools(
+            [{"role": "user", "content": "Reply strictly with the single word READY."}],
+            [],
+        )
+        elapsed_ms = round((time.perf_counter() - started) * 1000.0, 3)
+        content = (response.get("content") or "").strip()
+        results[model["key"]] = {
+            "model_name": model["model_name"],
+            "status": "ok" if content else "empty_response",
+            "response_preview": content[:80],
+            "wall_clock_ms": elapsed_ms,
+        }
+    return results
+
+
+def run_live_episode(
+    episode: Dict[str, Any],
+    model_spec: Dict[str, Any],
+    expected_aggregates: Dict[str, Dict[str, Any]],
+    work_dir: str,
+    memory_limit: str = "256MB",
+    policy: Optional[ResourcePolicy] = None,
+) -> Dict[str, Any]:
+    output_path = os.path.join(
+        work_dir,
+        f"live_{model_spec['key']}_{episode['fault_class']}_{episode['scenario']}.parquet",
+    )
+    if os.path.exists(output_path):
+        os.remove(output_path)
+    engine = DuckDBAdapter(
+        memory_limit=memory_limit,
+        temp_directory=os.path.join(work_dir, "duckdb_tmp"),
+    )
+    inner_gateway = create_gateway(
+        model_name=model_spec["model_name"],
+        session_id=(
+            f"hexanna-live-{model_spec['key']}-"
+            f"{episode['fault_class']}-{episode['scenario']}"
+        ),
+    )
+    gateway = FaultInjectedGateway(inner_gateway, episode["fault_sql"], output_path)
+    runtime = HexannaRuntime(
+        llm_gateway=gateway,
+        tools=[
+            SchemaInspectorTool(engine),
+            StrictResultSQLTool(engine),
+            ProfileSketcherTool(engine),
+        ],
+        policy=policy,
+    )
+    started = time.perf_counter()
+    tripped = False
+    trip_message = None
+    gateway_error = None
+    history: List[Dict[str, Any]] = []
+    iterations = 0
+    api_calls = 0
+    state_completed = False
+    try:
+        state = runtime.run(
+            _objective(episode["dataset_path"], output_path),
+            max_iterations=10,
+            session_id=f"live-{model_spec['key']}-{episode['fault_class']}-{episode['scenario']}",
+        )
+        history = state.history
+        iterations = state.iteration
+        api_calls = state.api_calls
+        state_completed = state.completed
+    except InfiniteLoopDetectedException as err:
+        tripped = True
+        trip_message = str(err)
+        api_calls = gateway.call_count
+    except Exception as err:  # noqa: BLE001 - serialized as measured gateway failure
+        gateway_error = f"{type(err).__name__}: {err}"
+        api_calls = gateway.call_count
+    elapsed_ms = round((time.perf_counter() - started) * 1000.0, 3)
+    engine.close()
+
+    errors = [
+        step["output"].get("error_class", "unknown")
+        for step in history
+        if isinstance(step.get("output"), dict) and "error" in step["output"]
+    ]
+    success_step = None
+    for step in history:
+        output = step.get("output")
+        if (
+            isinstance(output, dict)
+            and output.get("status") == "success"
+            and output.get("rows_written", 0) > 0
+        ):
+            success_step = step
+    recovered = bool(
+        not tripped
+        and gateway_error is None
+        and success_step is not None
+        and os.path.exists(output_path)
+        and os.path.getsize(output_path) > 0
+    )
+    retries = history.index(success_step) if recovered and success_step is not None else None
+    semantic = verify_status_output(output_path, expected_aggregates)
+    estimated_cost = (
+        gateway.prompt_tokens * model_spec["input_price_per_million"]
+        + gateway.completion_tokens * model_spec["output_price_per_million"]
+    ) / 1_000_000.0
+    return {
+        "model_key": model_spec["key"],
+        "model_label": model_spec["label"],
+        "model_name": model_spec["model_name"],
+        "protocol": model_spec["protocol"],
+        "open_weights": model_spec["open_weights"],
+        "fault_class": episode["fault_class"],
+        "scenario": episode["scenario"],
+        "fault_detected": bool(errors and errors[0] == episode["fault_class"]),
+        "errors_observed": errors,
+        "recovered": recovered,
+        "semantic_verified": semantic["semantic_verified"],
+        "semantic_detail": semantic,
+        "recovery_retries": retries,
+        "attempts": len(history),
+        "iterations": iterations,
+        "api_calls": api_calls,
+        "forced_calls": gateway.forced_calls,
+        "live_calls": gateway.live_calls,
+        "prompt_tokens": gateway.prompt_tokens,
+        "completion_tokens": gateway.completion_tokens,
+        "total_tokens": gateway.total_tokens,
+        "estimated_cost_usd": round(estimated_cost, 6),
+        "circuit_breaker_tripped": tripped,
+        "trip_message": trip_message,
+        "gateway_error": gateway_error or (gateway.gateway_errors[0] if gateway.gateway_errors else None),
+        "completed": state_completed,
+        "output_rows": success_step["output"].get("rows_written") if success_step else 0,
+        "wall_clock_ms": elapsed_ms,
+    }
+
+
+def summarize_live_taxonomy(episodes: List[Dict[str, Any]], models: List[Dict[str, Any]]):
+    rows: List[Dict[str, Any]] = []
+    for model in models:
+        for fault_class in FAULT_CLASSES:
+            group = [
+                ep
+                for ep in episodes
+                if ep["model_key"] == model["key"] and ep["fault_class"] == fault_class
+            ]
+            recovered = [ep for ep in group if ep["recovered"]]
+            semantic = [ep for ep in group if ep["semantic_verified"]]
+            retry_values = [
+                ep["recovery_retries"]
+                for ep in recovered
+                if ep["recovery_retries"] is not None
+            ]
+            distribution: Dict[str, int] = {}
+            for ep in group:
+                key = "unrecovered" if not ep["recovered"] else str(ep["recovery_retries"])
+                distribution[key] = distribution.get(key, 0) + 1
+            rows.append(
+                {
+                    "model_key": model["key"],
+                    "model": model["label"],
+                    "model_name": model["model_name"],
+                    "fault_class": fault_class,
+                    "episodes": len(group),
+                    "fault_detected": sum(1 for ep in group if ep["fault_detected"]),
+                    "recovered": len(recovered),
+                    "recovery_rate": round(len(recovered) / len(group), 4) if group else 0.0,
+                    "semantic_verified": len(semantic),
+                    "semantic_rate": round(len(semantic) / len(group), 4) if group else 0.0,
+                    "mean_retries_recovered": round(sum(retry_values) / len(retry_values), 3)
+                    if retry_values
+                    else None,
+                    "mean_live_calls": round(
+                        sum(ep["live_calls"] for ep in group) / len(group), 3
+                    )
+                    if group
+                    else None,
+                    "mean_prompt_tokens": round(
+                        sum(ep["prompt_tokens"] for ep in group) / len(group), 2
+                    )
+                    if group
+                    else None,
+                    "mean_completion_tokens": round(
+                        sum(ep["completion_tokens"] for ep in group) / len(group), 2
+                    )
+                    if group
+                    else None,
+                    "total_estimated_cost_usd": round(
+                        sum(ep["estimated_cost_usd"] for ep in group), 6
+                    ),
+                    "retry_distribution": distribution,
+                    "mean_wall_clock_ms": round(
+                        sum(ep["wall_clock_ms"] for ep in group) / len(group), 3
+                    )
+                    if group
+                    else None,
+                }
+            )
+    return rows
+
+
+def summarize_live_overall(episodes: List[Dict[str, Any]], models: List[Dict[str, Any]]):
+    rows: List[Dict[str, Any]] = []
+    for model in models:
+        group = [ep for ep in episodes if ep["model_key"] == model["key"]]
+        recovered = [ep for ep in group if ep["recovered"]]
+        semantic = [ep for ep in group if ep["semantic_verified"]]
+        retry_values = [
+            ep["recovery_retries"] for ep in recovered if ep["recovery_retries"] is not None
+        ]
+        rows.append(
+            {
+                "model_key": model["key"],
+                "model": model["label"],
+                "model_name": model["model_name"],
+                "protocol": model["protocol"],
+                "open_weights": model["open_weights"],
+                "episodes": len(group),
+                "fault_detected": sum(1 for ep in group if ep["fault_detected"]),
+                "recovered": len(recovered),
+                "recovery_rate": round(len(recovered) / len(group), 4) if group else 0.0,
+                "semantic_verified": len(semantic),
+                "semantic_rate": round(len(semantic) / len(group), 4) if group else 0.0,
+                "mean_retries_recovered": round(sum(retry_values) / len(retry_values), 3)
+                if retry_values
+                else None,
+                "mean_live_calls": round(
+                    sum(ep["live_calls"] for ep in group) / len(group), 3
+                )
+                if group
+                else None,
+                "mean_iterations": round(
+                    sum(ep["iterations"] for ep in group) / len(group), 3
+                )
+                if group
+                else None,
+                "circuit_breaker_trips": sum(1 for ep in group if ep["circuit_breaker_tripped"]),
+                "gateway_errors": sum(1 for ep in group if ep["gateway_error"]),
+                "prompt_tokens": sum(ep["prompt_tokens"] for ep in group),
+                "completion_tokens": sum(ep["completion_tokens"] for ep in group),
+                "total_tokens": sum(ep["total_tokens"] for ep in group),
+                "total_estimated_cost_usd": round(
+                    sum(ep["estimated_cost_usd"] for ep in group), 6
+                ),
+                "mean_episode_wall_clock_ms": round(
+                    sum(ep["wall_clock_ms"] for ep in group) / len(group), 3
+                )
+                if group
+                else None,
+            }
+        )
+    return rows
+
+
+def run_live_study(
+    output_path: str,
+    scenarios_per_class: int = 6,
+    memory_limit: str = "256MB",
+    work_root: Optional[str] = None,
+    model_keys: Optional[List[str]] = None,
+    preflight: bool = True,
+) -> Dict[str, Any]:
+    models = select_models(model_keys)
+    _check_credentials(models)
+    started_at = time.time()
+    temp_context = None
+    if work_root is None:
+        temp_context = tempfile.TemporaryDirectory(prefix="hexanna_live_reliability_")
+        work_root = temp_context.name
+    os.makedirs(work_root, exist_ok=True)
+    try:
+        preflight_results = _preflight(models) if preflight else {}
+        dataset = write_orders_dataset(os.path.join(work_root, "dataset"))
+        expected = compute_expected_status_aggregates(dataset["path"])
+        episodes_spec = build_live_episodes(
+            dataset["path"], scenarios_per_class=scenarios_per_class, models=models
+        )
+        measured_episodes: List[Dict[str, Any]] = []
+        for episode in episodes_spec:
+            episode_with_path = dict(episode)
+            episode_with_path["dataset_path"] = dataset["path"]
+            model_spec = next(m for m in models if m["key"] == episode["model_key"])
+            measured = run_live_episode(
+                episode_with_path,
+                model_spec,
+                expected,
+                work_root,
+                memory_limit=memory_limit,
+            )
+            measured_episodes.append(measured)
+            print(
+                f"[live] {model_spec['label']:24s} | {episode['fault_class']:12s} | "
+                f"scenario={episode['scenario']} | recovered={measured['recovered']} | "
+                f"semantic={measured['semantic_verified']} | live_calls={measured['live_calls']} | "
+                f"wall={measured['wall_clock_ms']:.0f} ms"
+            )
+        taxonomy = summarize_live_taxonomy(measured_episodes, models)
+        overall = summarize_live_overall(measured_episodes, models)
+        hardware = collect_hardware_manifest()
+        results: Dict[str, Any] = {
+            "metadata": {
+                "timestamp": started_at,
+                "git_commit": hardware.get("git_commit"),
+                "hardware": hardware,
+                "protocol": (
+                    "Each live episode executes in the real HexannaRuntime with typed DuckDB "
+                    "tools. The first tool call is a forced deterministic faulty query; "
+                    "subsequent turns are generated by a live OpenCode Go model endpoint. "
+                    "Zero-row outputs are surfaced as empty_result faults. Recovery requires "
+                    "a non-empty output artifact; semantic_verified requires exact per-status "
+                    "counts and total amount against an independent Python oracle."
+                ),
+                "dataset": {
+                    "rows": dataset["rows"],
+                    "columns": dataset["columns"],
+                    "sha256": dataset["sha256"],
+                    "expected_status_aggregates": expected,
+                },
+                "memory_limit": memory_limit,
+                "scenarios_per_class": scenarios_per_class,
+                "fault_classes": list(FAULT_CLASSES),
+                "models": [
+                    {
+                        **model,
+                        "pricing_source": "OpenCode Go model listing checked 2026-12-21",
+                    }
+                    for model in models
+                ],
+                "preflight": preflight_results,
+                "live_model_endpoints": {
+                    "status": "measured",
+                    "models": [model["model_name"] for model in models],
+                },
+            },
+            "taxonomy": taxonomy,
+            "overall": overall,
+            "episodes": measured_episodes,
+        }
+        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+        temp_path = output_path + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as handle:
+            json.dump(results, handle, indent=2)
+            handle.write("\n")
+        os.replace(temp_path, output_path)
+        return results
+    finally:
+        if temp_context is not None:
+            temp_context.cleanup()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run Tier 2 live-model reliability study.")
+    parser.add_argument(
+        "--output",
+        default=os.path.join(REPO_ROOT, "benchmarks", "results", "reliability_live_benchmarks.json"),
+    )
+    parser.add_argument("--scenarios-per-class", type=int, default=6)
+    parser.add_argument("--memory-limit", default="256MB")
+    parser.add_argument("--work-root", default=None)
+    parser.add_argument("--models", default=None, help="Comma-separated model keys")
+    args = parser.parse_args()
+    model_keys = [item.strip() for item in args.models.split(",")] if args.models else None
+    results = run_live_study(
+        args.output,
+        scenarios_per_class=args.scenarios_per_class,
+        memory_limit=args.memory_limit,
+        work_root=args.work_root,
+        model_keys=model_keys,
+    )
+    print(f"[*] Wrote live reliability results to {args.output}")
+    for row in results["overall"]:
+        print(
+            f"[*] {row['model']}: recovered {row['recovered']}/{row['episodes']} "
+            f"({row['recovery_rate'] * 100:.1f}%), semantic {row['semantic_verified']}/{row['episodes']}, "
+            f"tokens={row['total_tokens']}, cost=${row['total_estimated_cost_usd']:.4f}"
+        )
+
+
+if __name__ == "__main__":
+    main()
 
 
 ===============================================================================
@@ -9240,6 +9900,7 @@ from typing import Optional, Dict, Any
 
 from hexanna.adapters.engine.duckdb_adapter import DuckDBAdapter
 from hexanna.adapters.llm.openai_client import OpenAIGateway
+from hexanna.adapters.llm.gateway_factory import create_gateway
 from hexanna.adapters.llm.replay_gateway import ReplayGateway, ReplayTraceError
 from hexanna.adapters.storage.sqlite_history import SQLiteChatHistory
 from hexanna.tools.schema_inspector import SchemaInspectorTool
@@ -9584,10 +10245,10 @@ def main():
                 OutOfCoreSQLTool(engine),
                 ProfileSketcherTool(engine)
             ]
-            gateway = OpenAIGateway(
+            gateway = create_gateway(
                 model_name=cfg["model"],
                 base_url=cfg["base_url"],
-                api_key=cfg["api_key"]
+                api_key=cfg["api_key"],
             )
             runtime = HexannaRuntime(
                 llm_gateway=gateway,
@@ -9852,12 +10513,330 @@ __all__ = ["OpenAIGateway"]
 
 
 ===============================================================================
+FILE: src/hexanna/adapters/llm/anthropic_client.py
+===============================================================================
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+import uuid
+from typing import Any, Dict, List, Optional
+
+from hexanna.domain.policies import ResourcePolicy
+from hexanna.ports.llm_gateway import ILLMGateway
+
+
+def _resolve_api_key(api_key: Optional[str]) -> str:
+    return (
+        api_key
+        or os.getenv("ANTHROPIC_API_KEY")
+        or os.getenv("OPENCODE_GO_API_KEY")
+        or ""
+    )
+
+
+def _resolve_base_url(base_url: Optional[str]) -> str:
+    return (
+        base_url
+        or os.getenv("ANTHROPIC_BASE_URL")
+        or os.getenv("OPENCODE_GO_ANTHROPIC_BASE_URL")
+        or "https://api.anthropic.com/v1"
+    ).rstrip("/")
+
+
+def _convert_tools(tools_schema: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    converted: List[Dict[str, Any]] = []
+    for tool in tools_schema or []:
+        if tool.get("type") == "function":
+            function = tool.get("function") or {}
+            name = function.get("name")
+            description = function.get("description", "")
+            parameters = function.get("parameters") or {
+                "type": "object",
+                "properties": {},
+            }
+        else:
+            name = tool.get("name")
+            description = tool.get("description", "")
+            parameters = tool.get("input_schema") or {
+                "type": "object",
+                "properties": {},
+            }
+        if not name:
+            continue
+        converted.append(
+            {
+                "name": name,
+                "description": description,
+                "input_schema": parameters,
+            }
+        )
+    return converted
+
+
+def _content_to_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, dict) and item.get("type") == "text":
+                parts.append(str(item.get("text", "")))
+            elif isinstance(item, str):
+                parts.append(item)
+        return "\n".join(parts)
+    if content is None:
+        return ""
+    return str(content)
+
+
+def _convert_messages(messages: List[Dict[str, Any]]) -> Dict[str, Any]:
+    system_parts: List[str] = []
+    anthropic_messages: List[Dict[str, Any]] = []
+    last_was_tool_result = False
+
+    for message in messages:
+        role = message.get("role")
+        if role == "system":
+            text = _content_to_text(message.get("content"))
+            if text:
+                system_parts.append(text)
+            continue
+
+        if role == "user":
+            text = _content_to_text(message.get("content"))
+            anthropic_messages.append(
+                {"role": "user", "content": [{"type": "text", "text": text}]}
+            )
+            last_was_tool_result = False
+            continue
+
+        if role == "assistant":
+            blocks: List[Dict[str, Any]] = []
+            text = _content_to_text(message.get("content"))
+            if text:
+                blocks.append({"type": "text", "text": text})
+            for tool_call in message.get("tool_calls") or []:
+                if "function" in tool_call:
+                    function = tool_call.get("function") or {}
+                    name = function.get("name")
+                    raw_arguments = function.get("arguments", "{}")
+                    if isinstance(raw_arguments, str):
+                        try:
+                            arguments = json.loads(raw_arguments)
+                        except json.JSONDecodeError:
+                            arguments = {}
+                    else:
+                        arguments = raw_arguments or {}
+                else:
+                    name = tool_call.get("name")
+                    arguments = tool_call.get("arguments") or {}
+                    if isinstance(arguments, str):
+                        try:
+                            arguments = json.loads(arguments)
+                        except json.JSONDecodeError:
+                            arguments = {}
+                if not name:
+                    continue
+                blocks.append(
+                    {
+                        "type": "tool_use",
+                        "id": tool_call.get("id", f"toolu_{len(blocks)}"),
+                        "name": name,
+                        "input": arguments if isinstance(arguments, dict) else {},
+                    }
+                )
+            if blocks:
+                anthropic_messages.append({"role": "assistant", "content": blocks})
+            last_was_tool_result = False
+            continue
+
+        if role == "tool":
+            block = {
+                "type": "tool_result",
+                "tool_use_id": message.get("tool_call_id", ""),
+                "content": _content_to_text(message.get("content")),
+            }
+            if last_was_tool_result and anthropic_messages:
+                anthropic_messages[-1]["content"].append(block)
+            else:
+                anthropic_messages.append({"role": "user", "content": [block]})
+            last_was_tool_result = True
+
+    result: Dict[str, Any] = {"messages": anthropic_messages}
+    if system_parts:
+        result["system"] = "\n\n".join(system_parts)
+    return result
+
+
+class AnthropicGateway(ILLMGateway):
+    """Minimal Anthropic Messages API gateway for tool-calling agents."""
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        model_name: str = "claude-haiku-5-5",
+        timeout: Optional[float] = None,
+        max_tokens: int = 1024,
+        max_retries: int = 3,
+        backoff_seconds: float = 2.0,
+        session_id: Optional[str] = None,
+    ):
+        self.api_key = _resolve_api_key(api_key)
+        if not self.api_key:
+            raise ValueError("Anthropic API key is required.")
+        self.base_url = _resolve_base_url(base_url)
+        self.session_id = session_id or f"hexanna-{uuid.uuid4().hex}"
+        self.model_name = model_name
+        self.timeout = timeout or ResourcePolicy.api_request_timeout
+        self.max_tokens = max_tokens
+        self.max_retries = max(1, max_retries)
+        self.backoff_seconds = backoff_seconds
+
+    def _build_payload(
+        self,
+        messages: List[Dict[str, Any]],
+        tools_schema: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        converted = _convert_messages(messages)
+        payload: Dict[str, Any] = {
+            "model": self.model_name,
+            "max_tokens": self.max_tokens,
+            "messages": converted["messages"],
+        }
+        if converted.get("system"):
+            payload["system"] = converted["system"]
+        tools = _convert_tools(tools_schema)
+        if tools:
+            payload["tools"] = tools
+        return payload
+
+    def _parse_response(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        texts: List[str] = []
+        tool_calls: List[Dict[str, Any]] = []
+        for block in payload.get("content") or []:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "text":
+                texts.append(str(block.get("text", "")))
+            elif block.get("type") == "tool_use":
+                tool_calls.append(
+                    {
+                        "id": block.get("id", ""),
+                        "name": block.get("name", ""),
+                        "arguments": block.get("input") or {},
+                    }
+                )
+        usage = payload.get("usage") or {}
+        prompt_tokens = int(usage.get("input_tokens") or 0)
+        completion_tokens = int(usage.get("output_tokens") or 0)
+        return {
+            "role": "assistant",
+            "content": "\n".join(texts),
+            "tool_calls": tool_calls,
+            "usage": {
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": prompt_tokens + completion_tokens,
+            },
+        }
+
+    def call_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools_schema: List[Dict[str, Any]],
+        temperature: float = 0.0,
+    ) -> Dict[str, Any]:
+        payload = self._build_payload(messages, tools_schema)
+        url = self.base_url + "/messages"
+        request_body = json.dumps(payload).encode("utf-8")
+        last_error: Optional[BaseException] = None
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": self.api_key,
+            "anthropic-version": "2023-06-01",
+            "User-Agent": "hexanna-iivx/0.1.0",
+        }
+        if "opencode.ai" in self.base_url:
+            headers["x-opencode-session"] = self.session_id
+        for attempt in range(self.max_retries):
+            request = urllib.request.Request(
+                url,
+                data=request_body,
+                method="POST",
+                headers=headers,
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                    response_payload = json.loads(response.read().decode("utf-8"))
+                return self._parse_response(response_payload)
+            except urllib.error.HTTPError as err:
+                body = err.read().decode("utf-8", errors="replace")
+                last_error = RuntimeError(
+                    f"Anthropic request failed with HTTP {err.code}: {body[:400]}"
+                )
+            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as err:
+                last_error = RuntimeError(f"Anthropic request failed: {err}")
+            if attempt < self.max_retries - 1:
+                time.sleep(min(self.backoff_seconds * (2 ** attempt), 10.0))
+        if isinstance(last_error, RuntimeError):
+            raise last_error
+        raise RuntimeError("Anthropic request failed.")
+
+
+===============================================================================
+FILE: src/hexanna/adapters/llm/gateway_factory.py
+===============================================================================
+
+import os
+from typing import Any, Optional
+
+from hexanna.adapters.llm.anthropic_client import AnthropicGateway
+from hexanna.adapters.llm.openai_client import OpenAIGateway
+
+
+def create_gateway(
+    model_name: str,
+    api_key: Optional[str] = None,
+    base_url: Optional[str] = None,
+    **kwargs: Any,
+):
+    if "claude" in model_name.lower():
+        resolved_key = (
+            api_key
+            or os.getenv("ANTHROPIC_API_KEY")
+            or os.getenv("OPENCODE_GO_API_KEY")
+        )
+        resolved_url = (
+            base_url
+            or os.getenv("ANTHROPIC_BASE_URL")
+            or os.getenv("OPENCODE_GO_ANTHROPIC_BASE_URL")
+        )
+        return AnthropicGateway(
+            api_key=resolved_key,
+            base_url=resolved_url,
+            model_name=model_name,
+            **kwargs,
+        )
+    return OpenAIGateway(
+        api_key=api_key,
+        base_url=base_url,
+        model_name=model_name,
+        **kwargs,
+    )
+
+
+===============================================================================
 FILE: src/hexanna/adapters/llm/openai_client.py
 ===============================================================================
 
 import os
 import json
 import time
+import uuid
 from typing import List, Dict, Any, Optional
 from openai import OpenAI
 from hexanna.ports.llm_gateway import ILLMGateway
@@ -9869,9 +10848,11 @@ class OpenAIGateway(ILLMGateway):
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
         model_name: str = "llama-3.3-70b-versatile",
-        timeout: Optional[float] = None
+        timeout: Optional[float] = None,
+        session_id: Optional[str] = None
     ):
         self.timeout = timeout or ResourcePolicy.api_request_timeout
+        self.session_id = session_id or f"hexanna-{uuid.uuid4().hex}"
         resolved_key = api_key
         resolved_url = base_url
 
@@ -9905,10 +10886,18 @@ class OpenAIGateway(ILLMGateway):
                             pass
                         break
 
+        self.base_url = resolved_url or os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+        default_headers = None
+        if "opencode.ai" in self.base_url:
+            default_headers = {
+                "User-Agent": "hexanna-iivx/0.1.0",
+                "x-opencode-session": self.session_id,
+            }
         self.client = OpenAI(
             api_key=resolved_key or os.getenv("LLM_API_KEY", "EMPTY"),
-            base_url=resolved_url or os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
-            timeout=self.timeout
+            base_url=self.base_url,
+            timeout=self.timeout,
+            default_headers=default_headers,
         )
         self.model_name = model_name
 
@@ -12353,6 +13342,82 @@ def test_live_hexanna_runtime_with_deepseek(sample_parquet, duckdb_engine):
 
 
 ===============================================================================
+FILE: tests/integration/test_opencode_go_live.py
+===============================================================================
+
+import os
+
+import pytest
+
+from hexanna.adapters.llm.gateway_factory import create_gateway
+
+
+def _credentials(prefix):
+    base_url = os.getenv(f"{prefix}_BASE_URL")
+    api_key = os.getenv(f"{prefix}_API_KEY")
+    model = os.getenv(f"{prefix}_MODEL")
+    if not base_url or not api_key or not model:
+        return None
+    return base_url, api_key, model
+
+
+def _schema_tool():
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": "inspect_dataset_schema",
+                "description": "Inspect a local dataset schema.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"file_path": {"type": "string"}},
+                    "required": ["file_path"],
+                },
+            },
+        }
+    ]
+
+
+@pytest.mark.parametrize("prefix", ["DEEPSEEK", "ANTHROPIC"])
+def test_opencode_go_live_chat_and_tool_call(prefix):
+    creds = _credentials(prefix)
+    if not creds:
+        pytest.skip(f"{prefix} live credentials not configured.")
+    base_url, api_key, model = creds
+    gateway = create_gateway(
+        model_name=model,
+        api_key=api_key,
+        base_url=base_url,
+    )
+    chat = gateway.call_with_tools(
+        [{"role": "user", "content": "Reply strictly with the single word READY."}],
+        [],
+    )
+    assert chat["role"] == "assistant"
+    assert "READY" in (chat["content"] or "").upper(), chat
+    assert chat["usage"]["total_tokens"] > 0
+
+    tool_response = gateway.call_with_tools(
+        [
+            {
+                "role": "user",
+                "content": (
+                    "Inspect the schema for /tmp/orders.csv using the available tool. "
+                    "Call inspect_dataset_schema with that path."
+                ),
+            }
+        ],
+        _schema_tool(),
+    )
+    assert tool_response["role"] == "assistant"
+    assert tool_response["tool_calls"], tool_response
+    call = tool_response["tool_calls"][0]
+    assert call["name"] == "inspect_dataset_schema"
+    assert call["arguments"].get("file_path") == "/tmp/orders.csv"
+    assert tool_response["usage"]["total_tokens"] > 0
+
+
+===============================================================================
 FILE: tests/integration/test_pipeline_execution.py
 ===============================================================================
 
@@ -12459,6 +13524,249 @@ else
     echo "[-] Neither pytest nor docker is available to run tests."
     exit 1
 fi
+
+
+===============================================================================
+FILE: tests/unit/test_anthropic_gateway.py
+===============================================================================
+
+import http.server
+import json
+import threading
+
+import pytest
+
+from hexanna.adapters.llm.anthropic_client import AnthropicGateway
+from hexanna.adapters.llm.gateway_factory import create_gateway
+from hexanna.adapters.llm.openai_client import OpenAIGateway
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    requests = []
+    responses = []
+    status = 200
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        body = json.loads(self.rfile.read(length).decode("utf-8"))
+        type(self).requests.append(
+            {
+                "path": self.path,
+                "headers": {key.lower(): value for key, value in self.headers.items()},
+                "body": body,
+            }
+        )
+        if type(self).responses:
+            payload = type(self).responses.pop(0)
+        else:
+            payload = {"error": "no response configured"}
+        raw = json.dumps(payload).encode("utf-8")
+        self.send_response(type(self).status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def log_message(self, format, *args):
+        return
+
+
+@pytest.fixture
+def anthropic_server():
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    _Handler.requests = []
+    _Handler.responses = []
+    _Handler.status = 200
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    host, port = server.server_address
+    try:
+        yield f"http://{host}:{port}/v1", _Handler
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_anthropic_gateway_converts_tools_messages_and_parses_tool_use(anthropic_server):
+    base_url, handler = anthropic_server
+    handler.responses.append(
+        {
+            "id": "msg_test",
+            "type": "message",
+            "role": "assistant",
+            "content": [
+                {"type": "text", "text": "Inspecting schema now."},
+                {
+                    "type": "tool_use",
+                    "id": "toolu_1",
+                    "name": "inspect_dataset_schema",
+                    "input": {"file_path": "/tmp/orders.csv"},
+                },
+            ],
+            "stop_reason": "tool_use",
+            "usage": {"input_tokens": 120, "output_tokens": 18},
+        }
+    )
+    gateway = AnthropicGateway(
+        api_key="test-key",
+        base_url=base_url,
+        model_name="claude-haiku-5-5",
+        max_tokens=512,
+    )
+    messages = [
+        {"role": "system", "content": "You are a data agent."},
+        {"role": "user", "content": "Inspect the orders schema."},
+        {
+            "role": "assistant",
+            "content": "Checking first.",
+            "tool_calls": [
+                {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {
+                        "name": "inspect_dataset_schema",
+                        "arguments": json.dumps({"file_path": "/tmp/orders.csv"}),
+                    },
+                }
+            ],
+        },
+        {
+            "role": "tool",
+            "tool_call_id": "call_1",
+            "name": "inspect_dataset_schema",
+            "content": json.dumps({"total_rows": 36}),
+        },
+    ]
+    tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": "inspect_dataset_schema",
+                "description": "Inspect a dataset.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"file_path": {"type": "string"}},
+                    "required": ["file_path"],
+                },
+            },
+        }
+    ]
+    response = gateway.call_with_tools(messages, tools)
+    assert len(handler.requests) == 1
+    captured = handler.requests[0]
+    assert captured["path"] == "/v1/messages"
+    assert captured["headers"]["x-api-key"] == "test-key"
+    assert captured["headers"]["anthropic-version"] == "2023-06-01"
+    body = captured["body"]
+    assert body["model"] == "claude-haiku-5-5"
+    assert body["max_tokens"] == 512
+    assert body["system"] == "You are a data agent."
+    assert body["tools"][0]["name"] == "inspect_dataset_schema"
+    assert body["tools"][0]["input_schema"]["required"] == ["file_path"]
+    roles = [message["role"] for message in body["messages"]]
+    assert roles == ["user", "assistant", "user"]
+    assistant_blocks = body["messages"][1]["content"]
+    assert any(block.get("type") == "tool_use" for block in assistant_blocks)
+    tool_use = [block for block in assistant_blocks if block.get("type") == "tool_use"][0]
+    assert tool_use["id"] == "call_1"
+    assert tool_use["name"] == "inspect_dataset_schema"
+    assert tool_use["input"] == {"file_path": "/tmp/orders.csv"}
+    result_blocks = body["messages"][2]["content"]
+    assert result_blocks == [
+        {
+            "type": "tool_result",
+            "tool_use_id": "call_1",
+            "content": json.dumps({"total_rows": 36}),
+        }
+    ]
+    assert response["role"] == "assistant"
+    assert response["content"] == "Inspecting schema now."
+    assert response["tool_calls"] == [
+        {
+            "id": "toolu_1",
+            "name": "inspect_dataset_schema",
+            "arguments": {"file_path": "/tmp/orders.csv"},
+        }
+    ]
+    assert response["usage"] == {
+        "prompt_tokens": 120,
+        "completion_tokens": 18,
+        "total_tokens": 138,
+    }
+
+
+def test_anthropic_gateway_merges_consecutive_tool_results(anthropic_server):
+    base_url, handler = anthropic_server
+    handler.responses.append(
+        {
+            "id": "msg_text",
+            "type": "message",
+            "role": "assistant",
+            "content": [{"type": "text", "text": "Done."}],
+            "stop_reason": "end_turn",
+            "usage": {"input_tokens": 10, "output_tokens": 2},
+        }
+    )
+    gateway = AnthropicGateway(
+        api_key="test-key", base_url=base_url, model_name="claude-haiku-5-5"
+    )
+    messages = [
+        {"role": "user", "content": "Run two inspections."},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "call_a",
+                    "type": "function",
+                    "function": {"name": "t1", "arguments": "{}"},
+                },
+                {
+                    "id": "call_b",
+                    "type": "function",
+                    "function": {"name": "t2", "arguments": "{}"},
+                },
+            ],
+        },
+        {"role": "tool", "tool_call_id": "call_a", "content": "result-a"},
+        {"role": "tool", "tool_call_id": "call_b", "content": "result-b"},
+    ]
+    response = gateway.call_with_tools(messages, [])
+    body = handler.requests[0]["body"]
+    assert [message["role"] for message in body["messages"]] == ["user", "assistant", "user"]
+    assert len(body["messages"][2]["content"]) == 2
+    assert body["messages"][2]["content"][0]["tool_use_id"] == "call_a"
+    assert body["messages"][2]["content"][1]["tool_use_id"] == "call_b"
+    assert response["tool_calls"] == []
+
+
+def test_gateway_factory_routes_claude_and_openai_compatible_models(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    claude = create_gateway("claude-haiku-5-5", base_url="http://127.0.0.1:9/v1")
+    assert isinstance(claude, AnthropicGateway)
+    deepseek = create_gateway(
+        "deepseek-v4.1-flash",
+        api_key="test-key",
+        base_url="http://127.0.0.1:9/v1",
+    )
+    assert isinstance(deepseek, OpenAIGateway)
+
+
+def test_anthropic_gateway_retries_transient_http_failure(anthropic_server):
+    base_url, handler = anthropic_server
+    handler.status = 500
+    handler.responses.extend([{"error": "temporary"}, {"error": "temporary"}])
+    gateway = AnthropicGateway(
+        api_key="test-key",
+        base_url=base_url,
+        model_name="claude-haiku-5-5",
+        max_retries=2,
+        backoff_seconds=0.01,
+    )
+    with pytest.raises(RuntimeError):
+        gateway.call_with_tools([{"role": "user", "content": "hi"}], [])
+    assert len(handler.requests) == 2
 
 
 ===============================================================================
@@ -12802,6 +14110,117 @@ def test_dispatcher_annotates_returned_error_dict():
     result = dispatcher.dispatch("error_dict_tool", {})
     assert result["error_class"] == "empty_result"
     assert "predicate" in result["recovery_hint"].lower()
+
+
+===============================================================================
+FILE: tests/unit/test_live_reliability.py
+===============================================================================
+
+import os
+
+import pytest
+
+from benchmarks.reliability import live_runner
+from benchmarks.reliability.corpus import FAULT_CLASSES, write_orders_dataset
+from benchmarks.reliability.live_corpus import (
+    build_live_episodes,
+    compute_expected_status_aggregates,
+    verify_status_output,
+)
+
+
+class _StubLiveGateway:
+    def __init__(self):
+        self.calls = 0
+
+    def call_with_tools(self, messages, tools_schema, temperature=0.0):
+        self.calls += 1
+        objective = messages[1]["content"]
+        start = objective.index("using the CSV dataset at '") + len(
+            "using the CSV dataset at '"
+        )
+        dataset_path = objective[start : objective.index("'", start)]
+        out_marker = "write the result to '"
+        start = objective.index(out_marker) + len(out_marker)
+        output_path = objective[start : objective.index("'", start)]
+        if self.calls == 1:
+            query = (
+                f"SELECT status, COUNT(*) AS order_count, "
+                f"ROUND(SUM(CAST(amount AS DECIMAL(12,2))), 2) AS total_amount "
+                f"FROM read_csv_auto('{dataset_path}', header=true) "
+                f"GROUP BY status ORDER BY status"
+            )
+            return {
+                "role": "assistant",
+                "content": "Correcting query after error.",
+                "tool_calls": [
+                    {
+                        "id": "live_call_1",
+                        "name": "execute_out_of_core_sql",
+                        "arguments": {"query": query, "output_path": output_path},
+                    }
+                ],
+                "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120},
+            }
+        return {
+            "role": "assistant",
+            "content": "Done.",
+            "tool_calls": [],
+            "usage": {"prompt_tokens": 30, "completion_tokens": 3, "total_tokens": 33},
+        }
+
+
+def test_live_corpus_builds_expected_episode_count_and_oracle(tmp_path):
+    dataset = write_orders_dataset(str(tmp_path / "dataset"))
+    expected = compute_expected_status_aggregates(dataset["path"])
+    assert expected == {
+        "cancelled": {"order_count": 12, "total_amount": "348.00"},
+        "paid": {"order_count": 12, "total_amount": "315.00"},
+        "pending": {"order_count": 12, "total_amount": "309.00"},
+    }
+    episodes = build_live_episodes(dataset["path"], scenarios_per_class=2)
+    assert len(episodes) == 2 * len(FAULT_CLASSES) * 2
+    assert {episode["model_key"] for episode in episodes} == {
+        "deepseek_v4_1_flash",
+        "claude_haiku_5_5",
+    }
+
+
+@pytest.mark.parametrize("fault_class", FAULT_CLASSES)
+def test_run_live_episode_recovers_and_semantically_verifies(tmp_path, monkeypatch, fault_class):
+    dataset = write_orders_dataset(str(tmp_path / "dataset"))
+    episode = next(
+        ep
+        for ep in build_live_episodes(dataset["path"], scenarios_per_class=1)
+        if ep["model_key"] == "deepseek_v4_1_flash" and ep["fault_class"] == fault_class
+    )
+    episode["dataset_path"] = dataset["path"]
+    expected = compute_expected_status_aggregates(dataset["path"])
+    stub = _StubLiveGateway()
+    monkeypatch.setattr(live_runner, "create_gateway", lambda **kwargs: stub)
+    model_spec = live_runner.LIVE_MODELS[0]
+    measured = live_runner.run_live_episode(
+        episode, model_spec, expected, str(tmp_path / "work"), memory_limit="256MB"
+    )
+    assert measured["fault_detected"] is True, measured
+    assert measured["errors_observed"][0] == fault_class
+    assert measured["recovered"] is True, measured
+    assert measured["semantic_verified"] is True, measured
+    assert measured["semantic_detail"]["reason"] == "verified"
+    assert measured["forced_calls"] == 1
+    assert measured["live_calls"] == 2
+    assert measured["prompt_tokens"] == 130
+    assert measured["completion_tokens"] == 23
+    assert measured["estimated_cost_usd"] > 0
+    assert measured["recovery_retries"] == 1
+    assert measured["semantic_detail"]["observed_statuses"] == [
+        "cancelled",
+        "paid",
+        "pending",
+    ]
+    assert verify_status_output(
+        os.path.join(str(tmp_path / "work"), "missing.parquet"), expected
+    )["semantic_verified"] is False
 
 
 ===============================================================================
