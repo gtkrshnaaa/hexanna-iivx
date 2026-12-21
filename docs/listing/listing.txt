@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 139
+Files: 140
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -5819,14 +5819,13 @@ Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 a
 
 ## Build Commands
 
-Tier 1 compiles inside its own directory:
+Compile all three manuscripts with the containerized Tectonic 0.17.0 toolchain, using 50 percent free host resource caps:
 
 ```bash
-cd paper/tier1-jss
-latexmk -pdf -interaction=nonstopmode -synctex=1 main.tex
+./scripts/sh/build_manuscripts.sh
 ```
 
-Tier 2 and Tier 3 compile with the same containerized Tectonic toolchain (`tectonic -X compile main.tex --keep-logs` inside the project LaTeX container image).
+The script builds `paper/Dockerfile.tectonic` into `hexanna-latex:local` when the image is absent and writes `main.pdf` in each tier directory.
 
 Regenerate tier 1 figures and tables from measured results:
 
@@ -5985,6 +5984,7 @@ FILE: paper/tier1-jss/main.tex
 }
 
 \linespread{1.06}
+\setlength{\emergencystretch}{3em}
 
 % Captions formatting
 \captionsetup{
@@ -6593,7 +6593,7 @@ SET threads = 4;
 When queries perform heavy operations (such as hash aggregations, multi-way joins, or correlated subqueries) that exceed the configured 2~GB RAM threshold, DuckDB partitions intermediate blocks and spills them to the configured temporary directory. The adapter supports explicit readers for Parquet, CSV, TSV, JSON, and NDJSON inputs, quoted identifiers, and direct path syntax for cross-format joins. The operating system heap allocation remains bounded by the configured ceiling plus engine overhead, avoiding the kernel OOM aborts observed with eager in-memory DataFrame materialization.
 
 \subsection{Deterministic Tool Feedback Loop}
-Hexanna IIVX executes a bounded reasoning loop over a set of strictly typed tools (\texttt{inspect\_dataset\_schema}, \texttt{profile\_column\_sketches}, and \texttt{execute\_out\_of\_core\_sql}). Every tool invocation is validated by a Pydantic argument schema in the dispatcher and every result is serialized as a structured tool message.
+Hexanna IIVX executes a bounded reasoning loop over a set of strictly typed tools (\path{inspect_dataset_schema}, \path{profile_column_sketches}, and \path{execute_out_of_core_sql}). Every tool invocation is validated by a Pydantic argument schema in the dispatcher and every result is serialized as a structured tool message.
 
 When a candidate SQL query fails or returns an error dictionary, the dispatcher catches the exception and returns a structured \texttt{\{"error": ...\}} payload as the tool result. The runtime appends this payload to the conversation history and passes it to the next model call, allowing the reasoning agent to inspect the failure and emit a corrected query. The runtime does not fabricate unobserved diagnostics: recovery accuracy, error taxonomy rates, and self-healing convergence are evaluated separately with a fault-injection harness in the companion study \cite{krishna2026bounded}. In this paper we evaluate the guardrails that bound the loop when recovery does not occur.
 
@@ -6624,7 +6624,7 @@ All benchmark cells were executed in an isolated Linux environment with working 
 \subsection{Measurement Protocol}
 The benchmark harness evaluates 36 cells formed by the Cartesian product of 3 scale factors, 3 query profiles, and 4 systems. Each cell is launched once in a fresh child process. The process monitor samples the child process tree peak resident set size (RSS) at 10~ms intervals. Cells whose peak RSS reaches the 4096~MB process cap are terminated by the monitor and recorded with status \texttt{OOM\_KILLED}; all other outcomes are recorded as \texttt{success} or \texttt{failed}. Disk spill is the peak size of the per-cell DuckDB temporary directory. Wall-clock latency is measured from workload start to completion of output materialization.
 
-Wire token counts are estimated from serialized request and response lengths as $\lfloor \text{characters}/4 \rfloor$ per call and accumulated across turns. These values quantify relative serialized payload growth rather than tokenizer-specific token counts. The full raw evidence is stored in \texttt{benchmarks/results/comprehensive\_benchmarks.json} together with the hardware manifest and git commit identifier.
+Wire token counts are estimated from serialized request and response lengths as $\lfloor \text{characters}/4 \rfloor$ per call and accumulated across turns. These values quantify relative serialized payload growth rather than tokenizer-specific token counts. The full raw evidence is stored in \path{benchmarks/results/comprehensive_benchmarks.json} together with the hardware manifest and git commit identifier.
 
 \subsection{Benchmark Workloads and Scale Factors}
 Workloads are derived from the Transaction Processing Performance Council Ad-hoc Decision Support benchmark (TPC-H) \cite{tpch2021}. The generator produces Parquet tables compressed with Zstandard for three nominal scale factors:
@@ -6648,7 +6648,7 @@ We evaluate four systems:
 \begin{enumerate}
     \item \textbf{Hexanna IIVX (Ours):} The harness runtime, context builder, and typed tool dispatcher executing out-of-core DuckDB queries with a 2~GB DuckDB memory limit and temporary-directory spilling. To isolate harness overhead deterministically, the benchmark injects a scripted gateway that emits fixed tool-call sequences (schema inspection followed by the target SQL query and a completion turn) without external network calls. In this paper the live remote endpoint itself is not exercised.
     \item \textbf{Raw DuckDB (Zero-LLM Baseline):} Hand-written SQL executed directly on embedded DuckDB \cite{raasveldt2023duckdb} with identical memory and spill configurations. This baseline establishes the execution-time reference and isolates the marginal wall-clock overhead of the harness layers.
-    \item \textbf{Polars Streaming:} A lazy DataFrame pipeline implemented in Polars \cite{polars2024} using \texttt{scan\_parquet()} with streaming collection, executed without a hard memory cap.
+    \item \textbf{Polars Streaming:} A lazy DataFrame pipeline implemented in Polars \cite{polars2024} using \path{scan_parquet()} with streaming collection, executed without a hard memory cap.
     \item \textbf{Pandas (In-Memory Baseline):} An eager in-memory baseline that loads full tables with \texttt{pandas.read\_parquet()} and materializes joins and aggregations in process RAM. It represents the dominant in-memory code-generation paradigm rather than the full PandasAI product, and is used to observe behavior under memory pressure \cite{pandas2023}.
 \end{enumerate}
 
@@ -8651,6 +8651,71 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
 addopts = "-v --strict-markers"
+
+
+===============================================================================
+FILE: scripts/sh/build_manuscripts.sh
+===============================================================================
+
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$REPO_DIR"
+
+IMAGE="${HEXANNA_TEX_IMAGE:-hexanna-latex:local}"
+CACHE_DIR="${HEXANNA_TECTONIC_CACHE:-${TMPDIR:-/tmp}/hexanna-tectonic-cache}"
+TIERS=(tier1-jss tier2-ase tier3-ijseke)
+
+if ! command -v docker >/dev/null 2>&1; then
+    echo "[-] docker is required for the containerized LaTeX build." >&2
+    exit 1
+fi
+
+AVAILABLE_KB="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)"
+FREE_MB="$((AVAILABLE_KB / 1024))"
+HALF_FREE_MB="$((FREE_MB / 2))"
+if [ "${HALF_FREE_MB}" -lt 1024 ]; then
+    echo "[-] Insufficient free RAM headroom: free=${FREE_MB}MB, 50% cap=${HALF_FREE_MB}MB, required=1024MB." >&2
+    exit 1
+fi
+MEM_CAP_MB=2048
+if [ "${HALF_FREE_MB}" -lt "${MEM_CAP_MB}" ]; then
+    MEM_CAP_MB="${HALF_FREE_MB}"
+fi
+HALF_CPUS="$(( $(nproc) / 2 ))"
+if [ "${HALF_CPUS}" -lt 1 ]; then
+    echo "[-] Insufficient CPU headroom for containerized LaTeX build." >&2
+    exit 1
+fi
+CPUS=2
+if [ "${HALF_CPUS}" -lt "${CPUS}" ]; then
+    CPUS="${HALF_CPUS}"
+fi
+
+if ! docker image inspect "${IMAGE}" >/dev/null 2>&1; then
+    echo "[*] Building ${IMAGE} from paper/Dockerfile.tectonic"
+    docker build -t "${IMAGE}" -f paper/Dockerfile.tectonic paper
+fi
+
+mkdir -p "${CACHE_DIR}"
+echo "[*] Host free RAM: ${FREE_MB} MB; container cap: ${MEM_CAP_MB} MB; CPUs: ${CPUS}"
+for tier in "${TIERS[@]}"; do
+    echo "[*] Compiling paper/${tier}/main.pdf"
+    docker run --rm \
+        --memory="${MEM_CAP_MB}m" \
+        --cpus="${CPUS}" \
+        -e HOME=/tmp \
+        -e XDG_CACHE_HOME=/tmp/.cache \
+        -v "${CACHE_DIR}":/tmp/.cache \
+        -v "${REPO_DIR}/paper/${tier}":/work \
+        -w /work \
+        "${IMAGE}" \
+        tectonic -X compile main.tex --keep-logs
+    rm -f "paper/${tier}/main.log" "paper/${tier}/main.blg" "paper/${tier}/main.xdv"
+    test -s "paper/${tier}/main.pdf"
+    echo "[OK] paper/${tier}/main.pdf compiled"
+done
 
 
 ===============================================================================

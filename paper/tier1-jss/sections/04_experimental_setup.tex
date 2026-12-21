@@ -9,7 +9,7 @@ All benchmark cells were executed in an isolated Linux environment with working 
 \subsection{Measurement Protocol}
 The benchmark harness evaluates 36 cells formed by the Cartesian product of 3 scale factors, 3 query profiles, and 4 systems. Each cell is launched once in a fresh child process. The process monitor samples the child process tree peak resident set size (RSS) at 10~ms intervals. Cells whose peak RSS reaches the 4096~MB process cap are terminated by the monitor and recorded with status \texttt{OOM\_KILLED}; all other outcomes are recorded as \texttt{success} or \texttt{failed}. Disk spill is the peak size of the per-cell DuckDB temporary directory. Wall-clock latency is measured from workload start to completion of output materialization.
 
-Wire token counts are estimated from serialized request and response lengths as $\lfloor \text{characters}/4 \rfloor$ per call and accumulated across turns. These values quantify relative serialized payload growth rather than tokenizer-specific token counts. The full raw evidence is stored in \texttt{benchmarks/results/comprehensive\_benchmarks.json} together with the hardware manifest and git commit identifier.
+Wire token counts are estimated from serialized request and response lengths as $\lfloor \text{characters}/4 \rfloor$ per call and accumulated across turns. These values quantify relative serialized payload growth rather than tokenizer-specific token counts. The full raw evidence is stored in \path{benchmarks/results/comprehensive_benchmarks.json} together with the hardware manifest and git commit identifier.
 
 \subsection{Benchmark Workloads and Scale Factors}
 Workloads are derived from the Transaction Processing Performance Council Ad-hoc Decision Support benchmark (TPC-H) \cite{tpch2021}. The generator produces Parquet tables compressed with Zstandard for three nominal scale factors:
@@ -33,7 +33,7 @@ We evaluate four systems:
 \begin{enumerate}
     \item \textbf{Hexanna IIVX (Ours):} The harness runtime, context builder, and typed tool dispatcher executing out-of-core DuckDB queries with a 2~GB DuckDB memory limit and temporary-directory spilling. To isolate harness overhead deterministically, the benchmark injects a scripted gateway that emits fixed tool-call sequences (schema inspection followed by the target SQL query and a completion turn) without external network calls. In this paper the live remote endpoint itself is not exercised.
     \item \textbf{Raw DuckDB (Zero-LLM Baseline):} Hand-written SQL executed directly on embedded DuckDB \cite{raasveldt2023duckdb} with identical memory and spill configurations. This baseline establishes the execution-time reference and isolates the marginal wall-clock overhead of the harness layers.
-    \item \textbf{Polars Streaming:} A lazy DataFrame pipeline implemented in Polars \cite{polars2024} using \texttt{scan\_parquet()} with streaming collection, executed without a hard memory cap.
+    \item \textbf{Polars Streaming:} A lazy DataFrame pipeline implemented in Polars \cite{polars2024} using \path{scan_parquet()} with streaming collection, executed without a hard memory cap.
     \item \textbf{Pandas (In-Memory Baseline):} An eager in-memory baseline that loads full tables with \texttt{pandas.read\_parquet()} and materializes joins and aggregations in process RAM. It represents the dominant in-memory code-generation paradigm rather than the full PandasAI product, and is used to observe behavior under memory pressure \cite{pandas2023}.
 \end{enumerate}
 

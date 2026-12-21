@@ -30,14 +30,13 @@ Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 a
 
 ## Build Commands
 
-Tier 1 compiles inside its own directory:
+Compile all three manuscripts with the containerized Tectonic 0.17.0 toolchain, using 50 percent free host resource caps:
 
 ```bash
-cd paper/tier1-jss
-latexmk -pdf -interaction=nonstopmode -synctex=1 main.tex
+./scripts/sh/build_manuscripts.sh
 ```
 
-Tier 2 and Tier 3 compile with the same containerized Tectonic toolchain (`tectonic -X compile main.tex --keep-logs` inside the project LaTeX container image).
+The script builds `paper/Dockerfile.tectonic` into `hexanna-latex:local` when the image is absent and writes `main.pdf` in each tier directory.
 
 Regenerate tier 1 figures and tables from measured results:
 
