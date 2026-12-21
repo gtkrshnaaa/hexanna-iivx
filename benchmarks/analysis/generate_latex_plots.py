@@ -85,7 +85,7 @@ def summarize_status(records: List[Dict[str, Any]]) -> str:
     return latex_escape(", ".join(unique))
 
 
-def mean_metric(records: List[Dict[str, Any]], key: str, include_failures: bool = False) -> Optional[float]:
+def metric_values(records: List[Dict[str, Any]], key: str, include_failures: bool = False) -> List[float]:
     values = []
     for record in records:
         if not include_failures and record.get("status") != "success":
@@ -93,15 +93,52 @@ def mean_metric(records: List[Dict[str, Any]], key: str, include_failures: bool 
         value = record.get(key)
         if isinstance(value, (int, float)):
             values.append(float(value))
+    return values
+
+
+def mean_metric(records: List[Dict[str, Any]], key: str, include_failures: bool = False) -> Optional[float]:
+    values = metric_values(records, key, include_failures=include_failures)
     if not values:
         return None
     return sum(values) / len(values)
+
+
+def dispersion_metric(records: List[Dict[str, Any]], key: str, include_failures: bool = False, mode: str = "std") -> Optional[float]:
+    values = metric_values(records, key, include_failures=include_failures)
+    if len(values) < 2:
+        return None
+    mean_value = sum(values) / len(values)
+    variance = sum((value - mean_value) ** 2 for value in values) / (len(values) - 1)
+    std_value = variance ** 0.5
+    if mode == "std":
+        return std_value
+    t_table = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776, 6: 2.571}
+    t_value = t_table.get(len(values), 1.96)
+    return t_value * std_value / (len(values) ** 0.5)
 
 
 def format_num(value: Optional[float], digits: int = 1, missing: str = "N/A") -> str:
     if value is None:
         return missing
     return f"{value:.{digits}f}"
+
+
+def format_metric_with_dispersion(
+    records: List[Dict[str, Any]],
+    key: str,
+    digits: int = 1,
+    include_failures: bool = False,
+    mode: str = "std",
+) -> str:
+    mean_value = mean_metric(records, key, include_failures=include_failures)
+    if mean_value is None:
+        return "N/A"
+    dispersion = dispersion_metric(
+        records, key, include_failures=include_failures, mode=mode
+    )
+    if dispersion is None:
+        return f"{mean_value:.{digits}f}"
+    return f"{mean_value:.{digits}f} $\\pm$ {dispersion:.{digits}f}"
 
 
 def generate_figures(results: Dict[str, Any], output_figures_dir: str, scales: List[float]) -> None:
@@ -114,20 +151,30 @@ def generate_figures(results: Dict[str, Any], output_figures_dir: str, scales: L
     plt.figure(figsize=(7.5, 4.8), dpi=300)
     for system in systems:
         rss_values = []
+        rss_errors = []
         for scale in scales:
             records = cell_records(experiments, system, scale)
             mean_value = mean_metric(records, "peak_rss_mb", include_failures=True)
             rss_values.append(mean_value)
-        valid = [(scale, value) for scale, value in zip(scales, rss_values) if value is not None]
+            rss_errors.append(
+                dispersion_metric(records, "peak_rss_mb", include_failures=True, mode="std") or 0.0
+            )
+        valid = [
+            (scale, value, error)
+            for scale, value, error in zip(scales, rss_values, rss_errors)
+            if value is not None
+        ]
         if not valid:
             continue
-        plt.plot(
+        plt.errorbar(
             [item[0] for item in valid],
             [item[1] for item in valid],
+            yerr=[item[2] for item in valid],
             marker=SYSTEM_MARKERS.get(system, "o"),
             color=SYSTEM_COLORS.get(system, "#333333"),
             linestyle=SYSTEM_LINESTYLES.get(system, "-"),
             linewidth=2.0,
+            capsize=3,
             label=system,
         )
         for scale, value in zip(scales, rss_values):
@@ -160,19 +207,29 @@ def generate_figures(results: Dict[str, Any], output_figures_dir: str, scales: L
     plt.figure(figsize=(7.5, 4.8), dpi=300)
     for system in systems:
         latency_values = []
+        latency_errors = []
         for scale in scales:
             records = cell_records(experiments, system, scale)
             latency_values.append(mean_metric(records, "wall_clock_sec"))
-        valid = [(scale, value) for scale, value in zip(scales, latency_values) if value is not None]
+            latency_errors.append(
+                dispersion_metric(records, "wall_clock_sec", mode="ci95") or 0.0
+            )
+        valid = [
+            (scale, value, error)
+            for scale, value, error in zip(scales, latency_values, latency_errors)
+            if value is not None
+        ]
         if not valid:
             continue
-        plt.plot(
+        plt.errorbar(
             [item[0] for item in valid],
             [item[1] for item in valid],
+            yerr=[item[2] for item in valid],
             marker=SYSTEM_MARKERS.get(system, "o"),
             color=SYSTEM_COLORS.get(system, "#333333"),
             linestyle=SYSTEM_LINESTYLES.get(system, "-"),
             linewidth=2.0,
+            capsize=3,
             label=system,
         )
 
@@ -234,12 +291,17 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
             records = cell_records(experiments, system, scale)
             if not records:
                 continue
-            peak_rss = mean_metric(records, "peak_rss_mb", include_failures=True)
-            latency = mean_metric(records, "wall_clock_sec")
+            peak_rss = format_metric_with_dispersion(
+                records, "peak_rss_mb", digits=1, include_failures=True, mode="std"
+            )
+            latency = format_metric_with_dispersion(
+                records, "wall_clock_sec", digits=2, mode="ci95"
+            )
             spill = mean_metric(records, "disk_spill_mb", include_failures=True)
+            latency_mean = mean_metric(records, "wall_clock_sec")
             overhead = "N/A"
-            if latency is not None and raw_latency is not None and system != "Raw DuckDB (Zero-LLM)":
-                delta = latency - raw_latency
+            if latency_mean is not None and raw_latency is not None and system != "Raw DuckDB (Zero-LLM)":
+                delta = latency_mean - raw_latency
                 pct = (delta / raw_latency * 100.0) if raw_latency > 0 else 0.0
                 sign = "+" if delta >= 0 else ""
                 overhead = f"{sign}{delta:.2f} s ({sign}{pct:.1f}\\%)"
@@ -247,8 +309,8 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
                 overhead = "Baseline (0.00 s)"
             label = scale_label if system_index == 0 else ""
             rows.append(
-                f"{label} & {latex_escape(system)} & {format_num(peak_rss)} & "
-                f"{format_num(latency, 2)} & {overhead} & {format_num(spill)} & "
+                f"{label} & {latex_escape(system)} & {peak_rss} & "
+                f"{latency} & {overhead} & {format_num(spill)} & "
                 f"{summarize_status(records)} \\\\"
             )
         if scale_index < len(scales) - 1:
@@ -262,8 +324,8 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
             "\\label{tab:performance_matrix}\n"
             "\\resizebox{\\linewidth}{!}{%\n"
             "\\begin{tabular}{@{}llrrrrr@{}}\n\\toprule\n"
-            "\\textbf{Workload Scale} & \\textbf{Evaluated System} & \\textbf{Peak RSS (MB)} & "
-            "\\textbf{Latency (s)} & \\textbf{Overhead vs Raw} & \\textbf{Spill (MB)} & "
+            "\\textbf{Workload Scale} & \\textbf{Evaluated System} & \\textbf{Peak RSS (MB, mean $\\pm$ SD)} & "
+            "\\textbf{Latency (s, mean $\\pm$ 95\\% CI)} & \\textbf{Overhead vs Raw} & \\textbf{Spill (MB)} & "
             "\\textbf{Task Status} \\\\ \\midrule\n"
             + "\n".join(rows)
             + "\n\\bottomrule\n\\end{tabular}%\n}\n\\end{table*}\n"
@@ -290,13 +352,17 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
             ]
             if not records:
                 continue
-            peak_rss = mean_metric(records, "peak_rss_mb", include_failures=True)
-            latency = mean_metric(records, "wall_clock_sec")
+            peak_rss = format_metric_with_dispersion(
+                records, "peak_rss_mb", digits=1, include_failures=True, mode="std"
+            )
+            latency = format_metric_with_dispersion(
+                records, "wall_clock_sec", digits=2, mode="ci95"
+            )
             spill = mean_metric(records, "disk_spill_mb", include_failures=True)
             label = f"\\textbf{{{profile}}}" if system_index == 0 else ""
             table2_rows.append(
-                f"{label} & {latex_escape(system)} & {format_num(peak_rss)} & "
-                f"{format_num(latency, 2)} & {format_num(spill)} & "
+                f"{label} & {latex_escape(system)} & {peak_rss} & "
+                f"{latency} & {format_num(spill)} & "
                 f"{summarize_status(records)} \\\\"
             )
         if profile_index < len(profile_order) - 1:
@@ -310,8 +376,8 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
             "\\label{tab:query_profiles}\n"
             "\\resizebox{\\linewidth}{!}{%\n"
             "\\begin{tabular}{@{}llrrrr@{}}\n\\toprule\n"
-            "\\textbf{Query Profile} & \\textbf{System Under Test} & \\textbf{Peak RSS (MB)} & "
-            "\\textbf{Wall Latency (s)} & \\textbf{Disk Spill (MB)} & \\textbf{Execution Result} \\\\ \\midrule\n"
+            "\\textbf{Query Profile} & \\textbf{System Under Test} & \\textbf{Peak RSS (MB, mean $\\pm$ SD)} & "
+            "\\textbf{Wall Latency (s, mean $\\pm$ 95\\% CI)} & \\textbf{Disk Spill (MB)} & \\textbf{Execution Result} \\\\ \\midrule\n"
             + "\n".join(table2_rows)
             + "\n\\bottomrule\n\\end{tabular}%\n}\n\\end{table*}\n"
         )

@@ -1,10 +1,17 @@
 import json
+import math
 import os
 
 import duckdb
+import pytest
 
 from benchmarks.analysis.generate_latex_plots import generate_publication_assets
-from benchmarks.orchestrator import describe_dataset, parse_scales, scale_label
+from benchmarks.orchestrator import (
+    aggregate_experiments,
+    describe_dataset,
+    parse_scales,
+    scale_label,
+)
 from benchmarks.profiling.process_runner import run_measured_worker
 
 
@@ -30,6 +37,40 @@ def _create_lineitem(directory):
 def test_parse_scales_and_labels():
     assert parse_scales("1,5,10") == [1.0, 5.0, 10.0]
     assert scale_label(1.0) == "SF-1 (1 GB)"
+
+
+def test_aggregate_experiments_reports_mean_std_and_ci():
+    records = []
+    for repetition, wall in ((1, 1.0), (2, 2.0), (3, 3.0)):
+        records.append(
+            {
+                "scale_factor": 1.0,
+                "scale_label": "SF-1 (1 GB)",
+                "profile": "Profile-A (Scan/Agg)",
+                "profile_key": "a",
+                "system": "Hexanna IIVX",
+                "system_key": "hexanna",
+                "repetition": repetition,
+                "peak_rss_mb": float(100 * repetition),
+                "wall_clock_sec": wall,
+                "disk_spill_mb": 0.0,
+                "prompt_tokens": 2000,
+                "completion_tokens": 200,
+                "status": "success",
+            }
+        )
+    aggregates = aggregate_experiments(records)
+    assert len(aggregates) == 1
+    agg = aggregates[0]
+    assert agg["runs"] == 3
+    assert agg["successes"] == 3
+    assert agg["statuses"] == {"success": 3}
+    assert agg["peak_rss_mb"]["mean"] == pytest.approx(200.0)
+    assert agg["peak_rss_mb"]["std"] == pytest.approx(100.0)
+    assert agg["wall_clock_sec"]["mean"] == pytest.approx(2.0)
+    assert agg["wall_clock_sec"]["std"] == pytest.approx(1.0)
+    assert agg["wall_clock_sec"]["ci95"] == pytest.approx(4.303 / math.sqrt(3), rel=1e-3)
+    assert agg["prompt_tokens"]["mean"] == pytest.approx(2000.0)
 
 
 def test_describe_dataset_counts_rows(tmp_path):

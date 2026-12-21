@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 149
+Files: 150
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -624,7 +624,7 @@ def summarize_status(records: List[Dict[str, Any]]) -> str:
     return latex_escape(", ".join(unique))
 
 
-def mean_metric(records: List[Dict[str, Any]], key: str, include_failures: bool = False) -> Optional[float]:
+def metric_values(records: List[Dict[str, Any]], key: str, include_failures: bool = False) -> List[float]:
     values = []
     for record in records:
         if not include_failures and record.get("status") != "success":
@@ -632,15 +632,52 @@ def mean_metric(records: List[Dict[str, Any]], key: str, include_failures: bool 
         value = record.get(key)
         if isinstance(value, (int, float)):
             values.append(float(value))
+    return values
+
+
+def mean_metric(records: List[Dict[str, Any]], key: str, include_failures: bool = False) -> Optional[float]:
+    values = metric_values(records, key, include_failures=include_failures)
     if not values:
         return None
     return sum(values) / len(values)
+
+
+def dispersion_metric(records: List[Dict[str, Any]], key: str, include_failures: bool = False, mode: str = "std") -> Optional[float]:
+    values = metric_values(records, key, include_failures=include_failures)
+    if len(values) < 2:
+        return None
+    mean_value = sum(values) / len(values)
+    variance = sum((value - mean_value) ** 2 for value in values) / (len(values) - 1)
+    std_value = variance ** 0.5
+    if mode == "std":
+        return std_value
+    t_table = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776, 6: 2.571}
+    t_value = t_table.get(len(values), 1.96)
+    return t_value * std_value / (len(values) ** 0.5)
 
 
 def format_num(value: Optional[float], digits: int = 1, missing: str = "N/A") -> str:
     if value is None:
         return missing
     return f"{value:.{digits}f}"
+
+
+def format_metric_with_dispersion(
+    records: List[Dict[str, Any]],
+    key: str,
+    digits: int = 1,
+    include_failures: bool = False,
+    mode: str = "std",
+) -> str:
+    mean_value = mean_metric(records, key, include_failures=include_failures)
+    if mean_value is None:
+        return "N/A"
+    dispersion = dispersion_metric(
+        records, key, include_failures=include_failures, mode=mode
+    )
+    if dispersion is None:
+        return f"{mean_value:.{digits}f}"
+    return f"{mean_value:.{digits}f} $\\pm$ {dispersion:.{digits}f}"
 
 
 def generate_figures(results: Dict[str, Any], output_figures_dir: str, scales: List[float]) -> None:
@@ -653,20 +690,30 @@ def generate_figures(results: Dict[str, Any], output_figures_dir: str, scales: L
     plt.figure(figsize=(7.5, 4.8), dpi=300)
     for system in systems:
         rss_values = []
+        rss_errors = []
         for scale in scales:
             records = cell_records(experiments, system, scale)
             mean_value = mean_metric(records, "peak_rss_mb", include_failures=True)
             rss_values.append(mean_value)
-        valid = [(scale, value) for scale, value in zip(scales, rss_values) if value is not None]
+            rss_errors.append(
+                dispersion_metric(records, "peak_rss_mb", include_failures=True, mode="std") or 0.0
+            )
+        valid = [
+            (scale, value, error)
+            for scale, value, error in zip(scales, rss_values, rss_errors)
+            if value is not None
+        ]
         if not valid:
             continue
-        plt.plot(
+        plt.errorbar(
             [item[0] for item in valid],
             [item[1] for item in valid],
+            yerr=[item[2] for item in valid],
             marker=SYSTEM_MARKERS.get(system, "o"),
             color=SYSTEM_COLORS.get(system, "#333333"),
             linestyle=SYSTEM_LINESTYLES.get(system, "-"),
             linewidth=2.0,
+            capsize=3,
             label=system,
         )
         for scale, value in zip(scales, rss_values):
@@ -699,19 +746,29 @@ def generate_figures(results: Dict[str, Any], output_figures_dir: str, scales: L
     plt.figure(figsize=(7.5, 4.8), dpi=300)
     for system in systems:
         latency_values = []
+        latency_errors = []
         for scale in scales:
             records = cell_records(experiments, system, scale)
             latency_values.append(mean_metric(records, "wall_clock_sec"))
-        valid = [(scale, value) for scale, value in zip(scales, latency_values) if value is not None]
+            latency_errors.append(
+                dispersion_metric(records, "wall_clock_sec", mode="ci95") or 0.0
+            )
+        valid = [
+            (scale, value, error)
+            for scale, value, error in zip(scales, latency_values, latency_errors)
+            if value is not None
+        ]
         if not valid:
             continue
-        plt.plot(
+        plt.errorbar(
             [item[0] for item in valid],
             [item[1] for item in valid],
+            yerr=[item[2] for item in valid],
             marker=SYSTEM_MARKERS.get(system, "o"),
             color=SYSTEM_COLORS.get(system, "#333333"),
             linestyle=SYSTEM_LINESTYLES.get(system, "-"),
             linewidth=2.0,
+            capsize=3,
             label=system,
         )
 
@@ -773,12 +830,17 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
             records = cell_records(experiments, system, scale)
             if not records:
                 continue
-            peak_rss = mean_metric(records, "peak_rss_mb", include_failures=True)
-            latency = mean_metric(records, "wall_clock_sec")
+            peak_rss = format_metric_with_dispersion(
+                records, "peak_rss_mb", digits=1, include_failures=True, mode="std"
+            )
+            latency = format_metric_with_dispersion(
+                records, "wall_clock_sec", digits=2, mode="ci95"
+            )
             spill = mean_metric(records, "disk_spill_mb", include_failures=True)
+            latency_mean = mean_metric(records, "wall_clock_sec")
             overhead = "N/A"
-            if latency is not None and raw_latency is not None and system != "Raw DuckDB (Zero-LLM)":
-                delta = latency - raw_latency
+            if latency_mean is not None and raw_latency is not None and system != "Raw DuckDB (Zero-LLM)":
+                delta = latency_mean - raw_latency
                 pct = (delta / raw_latency * 100.0) if raw_latency > 0 else 0.0
                 sign = "+" if delta >= 0 else ""
                 overhead = f"{sign}{delta:.2f} s ({sign}{pct:.1f}\\%)"
@@ -786,8 +848,8 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
                 overhead = "Baseline (0.00 s)"
             label = scale_label if system_index == 0 else ""
             rows.append(
-                f"{label} & {latex_escape(system)} & {format_num(peak_rss)} & "
-                f"{format_num(latency, 2)} & {overhead} & {format_num(spill)} & "
+                f"{label} & {latex_escape(system)} & {peak_rss} & "
+                f"{latency} & {overhead} & {format_num(spill)} & "
                 f"{summarize_status(records)} \\\\"
             )
         if scale_index < len(scales) - 1:
@@ -801,8 +863,8 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
             "\\label{tab:performance_matrix}\n"
             "\\resizebox{\\linewidth}{!}{%\n"
             "\\begin{tabular}{@{}llrrrrr@{}}\n\\toprule\n"
-            "\\textbf{Workload Scale} & \\textbf{Evaluated System} & \\textbf{Peak RSS (MB)} & "
-            "\\textbf{Latency (s)} & \\textbf{Overhead vs Raw} & \\textbf{Spill (MB)} & "
+            "\\textbf{Workload Scale} & \\textbf{Evaluated System} & \\textbf{Peak RSS (MB, mean $\\pm$ SD)} & "
+            "\\textbf{Latency (s, mean $\\pm$ 95\\% CI)} & \\textbf{Overhead vs Raw} & \\textbf{Spill (MB)} & "
             "\\textbf{Task Status} \\\\ \\midrule\n"
             + "\n".join(rows)
             + "\n\\bottomrule\n\\end{tabular}%\n}\n\\end{table*}\n"
@@ -829,13 +891,17 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
             ]
             if not records:
                 continue
-            peak_rss = mean_metric(records, "peak_rss_mb", include_failures=True)
-            latency = mean_metric(records, "wall_clock_sec")
+            peak_rss = format_metric_with_dispersion(
+                records, "peak_rss_mb", digits=1, include_failures=True, mode="std"
+            )
+            latency = format_metric_with_dispersion(
+                records, "wall_clock_sec", digits=2, mode="ci95"
+            )
             spill = mean_metric(records, "disk_spill_mb", include_failures=True)
             label = f"\\textbf{{{profile}}}" if system_index == 0 else ""
             table2_rows.append(
-                f"{label} & {latex_escape(system)} & {format_num(peak_rss)} & "
-                f"{format_num(latency, 2)} & {format_num(spill)} & "
+                f"{label} & {latex_escape(system)} & {peak_rss} & "
+                f"{latency} & {format_num(spill)} & "
                 f"{summarize_status(records)} \\\\"
             )
         if profile_index < len(profile_order) - 1:
@@ -849,8 +915,8 @@ def generate_tables(results: Dict[str, Any], output_tables_dir: str, scales: Lis
             "\\label{tab:query_profiles}\n"
             "\\resizebox{\\linewidth}{!}{%\n"
             "\\begin{tabular}{@{}llrrrr@{}}\n\\toprule\n"
-            "\\textbf{Query Profile} & \\textbf{System Under Test} & \\textbf{Peak RSS (MB)} & "
-            "\\textbf{Wall Latency (s)} & \\textbf{Disk Spill (MB)} & \\textbf{Execution Result} \\\\ \\midrule\n"
+            "\\textbf{Query Profile} & \\textbf{System Under Test} & \\textbf{Peak RSS (MB, mean $\\pm$ SD)} & "
+            "\\textbf{Wall Latency (s, mean $\\pm$ 95\\% CI)} & \\textbf{Disk Spill (MB)} & \\textbf{Execution Result} \\\\ \\midrule\n"
             + "\n".join(table2_rows)
             + "\n\\bottomrule\n\\end{tabular}%\n}\n\\end{table*}\n"
         )
@@ -923,6 +989,9 @@ import numpy as np
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEFAULT_RESULTS = os.path.join(REPO_ROOT, "benchmarks", "results", "reliability_benchmarks.json")
+DEFAULT_LIVE_RESULTS = os.path.join(
+    REPO_ROOT, "benchmarks", "results", "reliability_live_benchmarks.json"
+)
 DEFAULT_OUT = os.path.join(REPO_ROOT, "paper", "tier2-ase")
 
 FAULT_ORDER = ("syntax", "schema", "type", "empty_result")
@@ -933,8 +1002,12 @@ FAULT_LABELS = {
     "empty_result": "Empty result",
 }
 PROFILE_COLORS = {
-    "open_weight_moe_replay": "#3b6ea5",
-    "commercial_flash_replay": "#c46a2e",
+    "conservative_replay": "#3b6ea5",
+    "optimistic_replay": "#c46a2e",
+}
+LIVE_MODEL_COLORS = {
+    "deepseek_v4_1_flash": "#2f6f5e",
+    "claude_haiku_5_5": "#8a4f7d",
 }
 
 
@@ -1148,7 +1221,7 @@ def generate_figures(results: Dict[str, Any], output_dir: str) -> None:
         )
         bottom += np.array(values)
     labels = [
-        f"{FAULT_LABELS[fault_class]}\n{'MoE' if profile_key.startswith('open') else 'Flash'}"
+        f"{FAULT_LABELS[fault_class]}\n{'Conservative' if profile_key.startswith('conservative') else 'Optimistic'}"
         for profile_key, fault_class in categories
     ]
     ax.set_xticks(bar_x)
@@ -1210,17 +1283,261 @@ def generate_figures(results: Dict[str, Any], output_dir: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate Tier 2 manuscript tables and figures.")
     parser.add_argument("--results", default=DEFAULT_RESULTS)
+    parser.add_argument("--live-results", default=DEFAULT_LIVE_RESULTS)
     parser.add_argument("--output", default=DEFAULT_OUT)
     args = parser.parse_args()
     with open(args.results, "r", encoding="utf-8") as handle:
         results = json.load(handle)
     generate_tables(results, args.output)
     generate_figures(results, args.output)
+    if args.live_results and os.path.exists(args.live_results):
+        from benchmarks.analysis.generate_tier2_live_assets import (
+            generate_live_figures,
+            generate_live_tables,
+        )
+
+        with open(args.live_results, "r", encoding="utf-8") as handle:
+            live_results = json.load(handle)
+        generate_live_tables(live_results, args.output)
+        generate_live_figures(results, live_results, args.output)
+        print(f"[*] Generated live Tier 2 assets from {args.live_results}")
     print(f"[*] Generated Tier 2 assets in {args.output}")
 
 
 if __name__ == "__main__":
     main()
+
+
+===============================================================================
+FILE: benchmarks/analysis/generate_tier2_live_assets.py
+===============================================================================
+
+"""Generate Tier 2 live-model tables and figures from measured JSON."""
+
+import os
+from typing import Any, Dict, List
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+FAULT_ORDER = ("syntax", "schema", "type", "empty_result")
+FAULT_LABELS = {
+    "syntax": "Syntax",
+    "schema": "Schema",
+    "type": "Type",
+    "empty_result": "Empty result",
+}
+LIVE_MODEL_COLORS = {
+    "deepseek_v4_1_flash": "#2f6f5e",
+    "claude_haiku_5_5": "#8a4f7d",
+}
+PROFILE_COLORS = {
+    "conservative_replay": "#3b6ea5",
+    "optimistic_replay": "#c46a2e",
+}
+
+
+def latex_escape(text: Any) -> str:
+    replacements = {
+        "\\": r"\textbackslash{}",
+        "&": r"\&",
+        "%": r"\%",
+        "$": r"\$",
+        "#": r"\#",
+        "_": r"\_",
+        "{": r"\{",
+        "}": r"\}",
+    }
+    return "".join(replacements.get(char, char) for char in str(text))
+
+
+def generate_live_tables(live_results: Dict[str, Any], output_dir: str) -> None:
+    tables_dir = os.path.join(output_dir, "tables")
+    os.makedirs(tables_dir, exist_ok=True)
+    overall = live_results["overall"]
+
+    lines = [
+        r"\begin{table}[htbp]",
+        r"\centering",
+        r"\small",
+        r"\caption{Live OpenCode Go model recovery across 48 real fault episodes (24 per model). Semantic counts require exact per-status counts and totals.}",
+        r"\label{tab:live_model_overall}",
+        r"\resizebox{\columnwidth}{!}{%",
+        r"\begin{tabular}{@{}llcccccc@{}}",
+        r"\toprule",
+        r"\textbf{Model} & \textbf{Protocol} & \textbf{Episodes} & \textbf{Detected} & \textbf{Recovered} & \textbf{Semantic} & \textbf{Rate (\%)} & \textbf{Mean retries} \\ \midrule",
+    ]
+    for row in overall:
+        mean_retries = (
+            f"{row['mean_retries_recovered']:.2f}"
+            if row.get("mean_retries_recovered") is not None
+            else "N/A"
+        )
+        lines.append(
+            f"{latex_escape(row['model'])} & {latex_escape(row['protocol'])} & "
+            f"{row['episodes']} & {row['fault_detected']} & {row['recovered']} & "
+            f"{row['semantic_verified']} & {row['recovery_rate'] * 100:.1f} & {mean_retries} \\\\"
+        )
+    lines += [
+        r"\bottomrule",
+        r"\end{tabular}%",
+        r"}%",
+        r"\end{table}",
+        "",
+    ]
+    with open(os.path.join(tables_dir, "table5_live_model_overall.tex"), "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines))
+
+    lines = [
+        r"\begin{table}[htbp]",
+        r"\centering",
+        r"\small",
+        r"\caption{Measured token usage, estimated cost, and mean episode wall-clock time for live models. Costs use OpenCode Go list prices at run time.}",
+        r"\label{tab:live_model_cost}",
+        r"\resizebox{\columnwidth}{!}{%",
+        r"\begin{tabular}{@{}lrrrrr@{}}",
+        r"\toprule",
+        r"\textbf{Model} & \textbf{Prompt tokens} & \textbf{Completion tokens} & \textbf{Total tokens} & \textbf{Est. cost (USD)} & \textbf{Mean wall (ms)} \\ \midrule",
+    ]
+    for row in overall:
+        lines.append(
+            f"{latex_escape(row['model'])} & {row['prompt_tokens']} & "
+            f"{row['completion_tokens']} & {row['total_tokens']} & "
+            f"{row['total_estimated_cost_usd']:.4f} & {row['mean_episode_wall_clock_ms']:.1f} \\\\"
+        )
+    lines += [
+        r"\bottomrule",
+        r"\end{tabular}%",
+        r"}%",
+        r"\end{table}",
+        "",
+    ]
+    with open(os.path.join(tables_dir, "table6_live_model_cost.tex"), "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines))
+
+    lines = [
+        r"\begin{table}[htbp]",
+        r"\centering",
+        r"\small",
+        r"\caption{Live model detection and recovery by injected fault class.}",
+        r"\label{tab:live_taxonomy}",
+        r"\resizebox{\columnwidth}{!}{%",
+        r"\begin{tabular}{@{}llcccccc@{}}",
+        r"\toprule",
+        r"\textbf{Model} & \textbf{Fault class} & \textbf{Episodes} & \textbf{Detected} & \textbf{Recovered} & \textbf{Rate (\%)} & \textbf{Semantic (\%)} & \textbf{Mean retries} \\ \midrule",
+    ]
+    for row in live_results["taxonomy"]:
+        mean_retries = (
+            f"{row['mean_retries_recovered']:.2f}"
+            if row.get("mean_retries_recovered") is not None
+            else "N/A"
+        )
+        lines.append(
+            f"{latex_escape(row['model'])} & {FAULT_LABELS[row['fault_class']]} & "
+            f"{row['episodes']} & {row['fault_detected']} & {row['recovered']} & "
+            f"{row['recovery_rate'] * 100:.1f} & {row['semantic_rate'] * 100:.1f} & {mean_retries} \\\\"
+        )
+    lines += [
+        r"\bottomrule",
+        r"\end{tabular}%",
+        r"}%",
+        r"\end{table}",
+        "",
+    ]
+    with open(os.path.join(tables_dir, "table7_live_taxonomy.tex"), "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines))
+
+
+def generate_live_figures(
+    replay_results: Dict[str, Any],
+    live_results: Dict[str, Any],
+    output_dir: str,
+) -> None:
+    figures_dir = os.path.join(output_dir, "figures")
+    os.makedirs(figures_dir, exist_ok=True)
+    plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
+
+    labels: List[str] = []
+    values: List[float] = []
+    colors: List[str] = []
+    for row in replay_results["overall"]:
+        labels.append(row["profile"])
+        values.append(row["recovery_rate"] * 100.0)
+        colors.append(PROFILE_COLORS.get(row["profile_key"], "#777777"))
+    for row in live_results["overall"]:
+        labels.append(row["model"])
+        values.append(row["recovery_rate"] * 100.0)
+        colors.append(LIVE_MODEL_COLORS.get(row["model_key"], "#333333"))
+    fig, ax = plt.subplots(figsize=(7.4, 4.0), dpi=300)
+    positions = np.arange(len(labels))
+    bars = ax.bar(positions, values, color=colors, edgecolor="#222222", linewidth=0.5, width=0.6)
+    for bar in bars:
+        ax.annotate(
+            f"{bar.get_height():.1f}",
+            (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
+            textcoords="offset points",
+            xytext=(0, 4),
+            ha="center",
+            fontsize=8,
+        )
+    ax.set_xticks(positions)
+    ax.set_xticklabels(labels, fontsize=8.5, rotation=12)
+    ax.set_ylabel("Recovery rate (%)")
+    ax.set_ylim(0, 112)
+    ax.set_yticks([0, 25, 50, 75, 100])
+    ax.axhline(100, color="#999999", linewidth=0.7, linestyle="--")
+    ax.set_title("Overall recovery: replay baselines and live OpenCode Go models")
+    fig.tight_layout()
+    fig.savefig(os.path.join(figures_dir, "overall_recovery_comparison.pdf"), format="pdf")
+    plt.close(fig)
+
+    models = live_results["metadata"]["models"]
+    taxonomy = live_results["taxonomy"]
+    x = np.arange(len(FAULT_ORDER))
+    width = 0.34
+    fig, ax = plt.subplots(figsize=(7.2, 4.2), dpi=300)
+    for index, model in enumerate(models):
+        rates = []
+        for fault_class in FAULT_ORDER:
+            match = [
+                row
+                for row in taxonomy
+                if row["model_key"] == model["key"] and row["fault_class"] == fault_class
+            ]
+            rates.append((match[0]["recovery_rate"] * 100.0) if match else 0.0)
+        offset = (index - (len(models) - 1) / 2.0) * width
+        bars = ax.bar(
+            x + offset,
+            rates,
+            width=width,
+            label=model["label"],
+            color=LIVE_MODEL_COLORS.get(model["key"], "#555555"),
+            edgecolor="#222222",
+            linewidth=0.5,
+        )
+        for bar in bars:
+            ax.annotate(
+                f"{bar.get_height():.1f}",
+                (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
+                textcoords="offset points",
+                xytext=(0, 4),
+                ha="center",
+                fontsize=8,
+            )
+    ax.set_xticks(x)
+    ax.set_xticklabels([FAULT_LABELS[item] for item in FAULT_ORDER])
+    ax.set_ylabel("Recovery rate (%)")
+    ax.set_ylim(0, 112)
+    ax.set_yticks([0, 25, 50, 75, 100])
+    ax.axhline(100, color="#999999", linewidth=0.7, linestyle="--")
+    ax.legend(frameon=False, loc="lower right", fontsize=8.5)
+    ax.set_title("Live model recovery rate by injected fault class")
+    fig.tight_layout()
+    fig.savefig(os.path.join(figures_dir, "live_recovery_rates_by_class.pdf"), format="pdf")
+    plt.close(fig)
 
 
 ===============================================================================
@@ -2138,10 +2455,13 @@ FILE: benchmarks/orchestrator.py
 import os
 import sys
 import json
+import math
 import time
 import argparse
 import platform
+import statistics
 import subprocess
+from collections import Counter
 from typing import Any, Dict, List, Optional
 
 import psutil
@@ -2166,6 +2486,85 @@ PROFILES = [
     ("b", "Profile-B (Multi-Join)"),
     ("c", "Profile-C (Subquery/Window)"),
 ]
+
+T_CRITICAL_95 = {
+    2: 12.706,
+    3: 4.303,
+    4: 3.182,
+    5: 2.776,
+    6: 2.571,
+    7: 2.447,
+    8: 2.365,
+    9: 2.306,
+    10: 2.262,
+}
+
+
+def summarize_values(values: List[float]) -> Optional[Dict[str, Any]]:
+    if not values:
+        return None
+    mean_value = statistics.mean(values)
+    summary: Dict[str, Any] = {
+        "mean": round(mean_value, 4),
+        "std": None,
+        "ci95": None,
+        "n": len(values),
+    }
+    if len(values) >= 2:
+        std_value = statistics.stdev(values)
+        t_value = T_CRITICAL_95.get(len(values), 1.96)
+        ci95 = t_value * std_value / math.sqrt(len(values))
+        summary["std"] = round(std_value, 4)
+        summary["ci95"] = round(ci95, 4)
+    return summary
+
+
+def aggregate_experiments(experiments: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    groups: Dict[Any, List[Dict[str, Any]]] = {}
+    for record in experiments:
+        key = (
+            float(record["scale_factor"]),
+            record["profile_key"],
+            record["system_key"],
+        )
+        groups.setdefault(key, []).append(record)
+    aggregates: List[Dict[str, Any]] = []
+    for key in sorted(groups.keys(), key=lambda item: (item[0], item[1], item[2])):
+        records = groups[key]
+        successful = [record for record in records if record.get("status") == "success"]
+        statuses = Counter(record.get("status", "unknown") for record in records)
+        spill_values = [float(record.get("disk_spill_mb") or 0.0) for record in records]
+        spill_summary = summarize_values(spill_values) or {"mean": 0.0, "std": None, "ci95": None, "n": 0}
+        spill_summary["max"] = round(max(spill_values), 4) if spill_values else 0.0
+        first = records[0]
+        aggregates.append(
+            {
+                "scale_factor": first["scale_factor"],
+                "scale_label": first["scale_label"],
+                "profile": first["profile"],
+                "profile_key": first["profile_key"],
+                "system": first["system"],
+                "system_key": first["system_key"],
+                "runs": len(records),
+                "successes": len(successful),
+                "failures": len(records) - len(successful),
+                "statuses": dict(statuses),
+                "peak_rss_mb": summarize_values(
+                    [float(record["peak_rss_mb"]) for record in records]
+                ),
+                "wall_clock_sec": summarize_values(
+                    [float(record["wall_clock_sec"]) for record in successful]
+                ),
+                "disk_spill_mb": spill_summary,
+                "prompt_tokens": summarize_values(
+                    [float(record.get("prompt_tokens") or 0) for record in successful]
+                ),
+                "completion_tokens": summarize_values(
+                    [float(record.get("completion_tokens") or 0) for record in successful]
+                ),
+            }
+        )
+    return aggregates
 
 
 def parse_scales(raw: str) -> List[float]:
@@ -2284,7 +2683,10 @@ def run_benchmark_suite(
     memory_limit: str = "2GB",
     memory_cap_mb: int = 4096,
     timeout_sec: float = 900.0,
+    repetitions: int = 1,
 ) -> Dict[str, Any]:
+    if repetitions < 1:
+        raise ValueError("repetitions must be at least 1")
     os.makedirs(os.path.dirname(os.path.abspath(output_json)), exist_ok=True)
 
     results: Dict[str, Any] = {
@@ -2297,16 +2699,19 @@ def run_benchmark_suite(
             "memory_limit": memory_limit,
             "process_memory_cap_mb": memory_cap_mb,
             "worker_timeout_sec": timeout_sec,
+            "repetitions": repetitions,
             "hardware": collect_hardware_manifest(),
             "protocol": (
-                "Each system/profile/scale cell runs in an isolated child process. "
+                "Each system/profile/scale/repetition cell runs in an isolated child process. "
                 "Peak RSS is sampled from the child process tree at 10 ms intervals. "
                 "Cells exceeding process_memory_cap_mb are killed and reported as OOM_KILLED. "
-                "Disk spill is the peak size of the per-cell DuckDB temp directory."
+                "Disk spill is the peak size of the per-cell DuckDB temp directory. "
+                "Aggregates report mean, sample standard deviation, and 95% t-based confidence interval across repetitions."
             ),
         },
         "datasets": [],
         "experiments": [],
+        "aggregates": [],
         "ablation": {
             "status": "not_measured",
             "reason": (
@@ -2332,52 +2737,64 @@ def run_benchmark_suite(
         dataset_info = describe_dataset(dataset_dir, scale)
         results["datasets"].append(dataset_info)
 
-        for profile_key, profile_label in PROFILES:
-            for system_key in systems:
-                system_label = SYSTEM_DISPLAY[system_key]
-                output_path = os.path.join(
-                    data_dir, "results", tag, f"{profile_key}_{system_key}.parquet"
-                )
-                temp_dir = os.path.join(data_dir, "tmp", f"{tag}_{profile_key}_{system_key}")
-                measured = run_measured_worker(
-                    system=system_key,
-                    profile=profile_key,
-                    data_dir=dataset_dir,
-                    output_path=output_path,
-                    temp_dir=temp_dir,
-                    memory_limit=memory_limit,
-                    memory_cap_mb=memory_cap_mb,
-                    timeout_sec=timeout_sec,
-                )
+        for repetition in range(1, repetitions + 1):
+            for profile_key, profile_label in PROFILES:
+                for system_key in systems:
+                    system_label = SYSTEM_DISPLAY[system_key]
+                    output_path = os.path.join(
+                        data_dir,
+                        "results",
+                        tag,
+                        f"{profile_key}_{system_key}_rep{repetition}.parquet",
+                    )
+                    temp_dir = os.path.join(
+                        data_dir,
+                        "tmp",
+                        f"{tag}_{profile_key}_{system_key}_rep{repetition}",
+                    )
+                    measured = run_measured_worker(
+                        system=system_key,
+                        profile=profile_key,
+                        data_dir=dataset_dir,
+                        output_path=output_path,
+                        temp_dir=temp_dir,
+                        memory_limit=memory_limit,
+                        memory_cap_mb=memory_cap_mb,
+                        timeout_sec=timeout_sec,
+                    )
 
-                record: Dict[str, Any] = {
-                    "scale_factor": scale,
-                    "scale_label": scale_label(scale),
-                    "rows": dataset_info["lineitem_rows"],
-                    "system": system_label,
-                    "system_key": system_key,
-                    "profile": profile_label,
-                    "profile_key": profile_key,
-                    "peak_rss_mb": measured.peak_rss_mb,
-                    "wall_clock_sec": measured.wall_clock_sec,
-                    "prompt_tokens": measured.prompt_tokens,
-                    "completion_tokens": measured.completion_tokens,
-                    "disk_spill_mb": measured.disk_spill_mb,
-                    "status": measured.status,
-                }
-                if measured.output_rows is not None:
-                    record["output_rows"] = measured.output_rows
-                if measured.iterations is not None:
-                    record["iterations"] = measured.iterations
-                if measured.error:
-                    record["error"] = measured.error
+                    record: Dict[str, Any] = {
+                        "scale_factor": scale,
+                        "scale_label": scale_label(scale),
+                        "rows": dataset_info["lineitem_rows"],
+                        "system": system_label,
+                        "system_key": system_key,
+                        "profile": profile_label,
+                        "profile_key": profile_key,
+                        "repetition": repetition,
+                        "peak_rss_mb": measured.peak_rss_mb,
+                        "wall_clock_sec": measured.wall_clock_sec,
+                        "prompt_tokens": measured.prompt_tokens,
+                        "completion_tokens": measured.completion_tokens,
+                        "disk_spill_mb": measured.disk_spill_mb,
+                        "status": measured.status,
+                    }
+                    if measured.output_rows is not None:
+                        record["output_rows"] = measured.output_rows
+                    if measured.iterations is not None:
+                        record["iterations"] = measured.iterations
+                    if measured.error:
+                        record["error"] = measured.error
 
-                results["experiments"].append(record)
-                print(
-                    f"[measured] {scale_label(scale)} | {system_label:24s} | {profile_label:28s} | "
-                    f"status={measured.status} | rss={measured.peak_rss_mb:.1f} MB | "
-                    f"wall={measured.wall_clock_sec:.2f} s | spill={measured.disk_spill_mb:.1f} MB"
-                )
+                    results["experiments"].append(record)
+                    print(
+                        f"[measured] rep={repetition}/{repetitions} | {scale_label(scale)} | "
+                        f"{system_label:24s} | {profile_label:28s} | "
+                        f"status={measured.status} | rss={measured.peak_rss_mb:.1f} MB | "
+                        f"wall={measured.wall_clock_sec:.2f} s | spill={measured.disk_spill_mb:.1f} MB"
+                    )
+
+    results["aggregates"] = aggregate_experiments(results["experiments"])
 
     tmp_root = os.path.join(data_dir, "tmp")
     if os.path.isdir(tmp_root) and not os.listdir(tmp_root):
@@ -2414,6 +2831,7 @@ def main() -> None:
     parser.add_argument("--memory-limit", default="2GB")
     parser.add_argument("--memory-cap-mb", type=int, default=4096)
     parser.add_argument("--timeout-sec", type=float, default=900.0)
+    parser.add_argument("--repetitions", type=int, default=1)
     args = parser.parse_args()
 
     systems = [item.strip() for item in args.systems.split(",") if item.strip()]
@@ -2429,6 +2847,7 @@ def main() -> None:
         memory_limit=args.memory_limit,
         memory_cap_mb=args.memory_cap_mb,
         timeout_sec=args.timeout_sec,
+        repetitions=args.repetitions,
     )
 
 
@@ -3798,15 +4217,15 @@ FAULT_CLASSES = ("syntax", "schema", "type", "empty_result")
 
 PROFILE_SPECS = (
     {
-        "key": "open_weight_moe_replay",
-        "label": "Open-Weight MoE Replay",
+        "key": "conservative_replay",
+        "label": "Conservative Replay",
         "seed": 1337,
         "one_retry_probability": 0.65,
         "two_retry_probability": 0.85,
     },
     {
-        "key": "commercial_flash_replay",
-        "label": "Commercial Flash Replay",
+        "key": "optimistic_replay",
+        "label": "Optimistic Replay",
         "seed": 2026,
         "one_retry_probability": 0.85,
         "two_retry_probability": 0.97,
@@ -5175,6 +5594,7 @@ DATA_DIR="${HEXANNA_BENCH_DATA:-benchmarks/data}"
 OUTPUT_FILE="${HEXANNA_BENCH_OUTPUT:-benchmarks/results/comprehensive_benchmarks.json}"
 SCALES="${HEXANNA_BENCH_SCALES:-1}"
 MEMORY_CAP_MB="${HEXANNA_BENCH_MEMORY_CAP_MB:-4096}"
+REPETITIONS="${HEXANNA_BENCH_REPETITIONS:-1}"
 
 mkdir -p "${DATA_DIR}" "$(dirname "${OUTPUT_FILE}")"
 
@@ -5184,7 +5604,8 @@ if python3 -c "import duckdb, polars, matplotlib, psutil" >/dev/null 2>&1; then
         --data-dir "${DATA_DIR}" \
         --output "${OUTPUT_FILE}" \
         --scales "${SCALES}" \
-        --memory-cap-mb "${MEMORY_CAP_MB}"
+        --memory-cap-mb "${MEMORY_CAP_MB}" \
+        --repetitions "${REPETITIONS}"
 
     echo "[*] Generating publication plots and LaTeX tables from measured JSON..."
     python3 benchmarks/analysis/generate_latex_plots.py \
@@ -5199,6 +5620,7 @@ elif command -v docker >/dev/null 2>&1; then
         -e PYTHONDONTWRITEBYTECODE=1 \
         -e HEXANNA_BENCH_SCALES="${SCALES}" \
         -e HEXANNA_BENCH_MEMORY_CAP_MB="${MEMORY_CAP_MB}" \
+        -e HEXANNA_BENCH_REPETITIONS="${REPETITIONS}" \
         -v "$REPO_DIR":/app \
         -w /app \
         python:3.11-slim \
@@ -8090,7 +8512,7 @@ This paper addresses four research questions:
     \item \textbf{RQ1 (Failure Detection and Taxonomy):} How are injected execution failures detected and classified across syntax, schema, type, and empty-result faults in bounded local agent runs?
     \item \textbf{RQ2 (Recovery Convergence):} How quickly does recovery converge, in terms of recovered episodes and retries, across fault classes under two deterministic replay profiles?
     \item \textbf{RQ3 (Circuit-Breaker Bounds and Overhead):} Do the runtime circuit breakers terminate at their configured bounds under cyclic calls, consecutive errors, and API-call pressure, and what overhead do they impose on successful runs?
-    \item \textbf{RQ4 (Replay Profile Contrast):} How do recovery outcomes differ between an open-weight MoE replay profile and a commercial flash replay profile, and which claims remain unmeasured without live model endpoints?
+    \item \textbf{RQ4 (Live Model and Replay Contrast):} How do recovery outcomes, semantic correctness, and token cost differ between DeepSeek V4.1 Flash and Claude Haiku 5.5 on live OpenCode Go endpoints, and how do they compare with the deterministic replay baseline?
 \end{itemize}
 
 The contributions of this paper are:
@@ -8099,6 +8521,7 @@ The contributions of this paper are:
     \item A deterministic replay gateway and \texttt{hexanna replay} command that execute recorded tool-call traces through the real runtime, dispatcher, and embedded DuckDB tools without network access.
     \item A seeded 48-episode fault-injection corpus and measured taxonomy matrix covering four fault classes and two documented replay profiles.
     \item A measured circuit-breaker trip matrix for cyclic identical calls, consecutive errors, and the API-call ceiling, together with a 30-run control experiment that measures false trips and paired timing difference.
+    \item Protocol-aware live gateways for OpenAI-compatible and Anthropic Messages endpoints, plus a 48-episode live fault-injection evaluation of two OpenCode Go models with forced initial faults, semantic output verification, token accounting, and cost estimates.
 \end{enumerate}
 
 The study is delimited from two companion manuscripts. The Tier 1 system study \cite{krishna2026harness} evaluates out-of-core memory, latency, and wire-size behavior of the harness on TPC-H workloads and explicitly marks recovery metrics as unmeasured. The Tier 3 replication study \cite{krishna2026metadata} evaluates 4~GB portability and mixed-format replication. The present manuscript owns the fault taxonomy, recovery measurements, and guardrail evidence; it does not reuse the Tier 1 performance matrix as primary evidence.
@@ -8124,7 +8547,7 @@ Autonomous agents that execute code or database queries expand the attack surfac
 Loop protection is a separate boundary. A runtime can constrain the action space yet still allow repeated identical calls, repeated failing calls, or indefinite API consumption. Circuit breakers make these failure paths explicit and testable. Our policy follows a bounded-autonomy principle: the agent retains freedom to choose and revise tool calls within a finite budget, while the harness enforces hard limits on total API calls, consecutive identical calls, consecutive tool errors, and total iterations. The evaluation asks whether those limits trip at the documented thresholds and whether they interfere with valid runs.
 
 \subsection{Deterministic Evaluation and Replay}
-Reproducible evaluation of stochastic agents is difficult when live model endpoints change over time. Recording and replaying tool-call traces removes network and sampling variance while preserving the real runtime loop, dispatcher validation, and engine behavior. The approach resembles deterministic simulation testing used in software reliability engineering: the harness injects controlled faults, observes whether the system detects and terminates them correctly, and repeats the experiment from fixed seeds. The limitation is external validity. A replay profile encodes a hypothesized recovery schedule, not an observed model distribution. We therefore label the profiles explicitly as replay profiles, report their seeds and schedule parameters, and reserve live multi-model comparison for future measurement while treating the synthetic corpus as a reproducibility baseline. This division is also why the companion manuscripts cover performance \cite{krishna2026harness} and constrained-laptop replication \cite{krishna2026metadata} separately.
+Reproducible evaluation of stochastic agents is difficult when live model endpoints change over time. Recording and replaying tool-call traces removes network and sampling variance while preserving the real runtime loop, dispatcher validation, and engine behavior. The approach resembles deterministic simulation testing used in software reliability engineering: the harness injects controlled faults, observes whether the system detects and terminates them correctly, and repeats the experiment from fixed seeds. The limitation is external validity. A replay profile encodes a hypothesized recovery schedule, not an observed model distribution. We therefore label the profiles explicitly as replay baselines, report their seeds and schedule parameters, and compare them with live measurements from two OpenCode Go models in Section~\ref{sec:results}. This division is also why the companion manuscripts cover performance \cite{krishna2026harness} and constrained-laptop replication \cite{krishna2026metadata} separately.
 
 
 ===============================================================================
@@ -8154,8 +8577,13 @@ The replay gateway implements the same gateway interface as the remote client. I
 
 The CLI exposes the replay path through \texttt{hexanna replay <trace.json>} with options for JSON output, memory ceiling, iteration limit, and session identifier. The command constructs the real DuckDB adapter, the real typed tools, and the real \texttt{HexannaRuntime}, executes the trace, and reports status, iteration count, API calls, artifact paths, tool-error count, and observed error classes. The command exits with code 0 for a completed run, 1 for an incomplete or failed run, 2 for a malformed trace, and 3 for a circuit-breaker termination. Unit tests execute a trace containing a syntax error followed by a corrected query and assert that the real engine creates the output artifact.
 
+\subsection{Live Model Gateway and Forced-Fault Injection}
+The harness supports two live model protocols through a protocol-aware gateway factory. OpenAI-compatible models use the Chat Completions API with a model identifier, temperature zero, tool schemas in OpenAI function format, and returned \texttt{tool\_calls}. Claude models use the Anthropic Messages API: system messages are extracted into the top-level system field, assistant tool calls become \texttt{tool\_use} content blocks, tool results become \texttt{tool\_result} blocks in user messages, and tool definitions use \texttt{input\_schema}. The Anthropic request omits temperature because Claude Haiku 5.5 does not expose that sampling capability. Both clients identify themselves with a custom user agent and a stable \texttt{x-opencode-session} header for each conversation, which the OpenCode Go routing layer requires.
+
+For the live reliability experiment, a gateway wrapper injects one deterministic faulty tool call as the first runtime turn. The fault query comes from the same four-class corpus used by the replay baseline, so the model receives the exact error tool result that the harness produces. Every subsequent turn is generated by the live endpoint until the model writes a non-empty artifact, returns no tool calls, reaches the iteration bound, or triggers a circuit breaker. The wrapper records forced calls separately from live calls, sums prompt and completion tokens from provider usage payloads, and estimates cost from the published per-million-token prices. Recovery is measured with the same non-empty artifact rule as the replay study; semantic verification additionally compares the output rows with an independent per-status count and total-amount oracle.
+
 \subsection{Termination Argument}
-Assume the gateway returns one tool call per turn and never returns an empty-call completion. Each loop iteration increments both the iteration counter and the API-call counter before any tool execution. Therefore the loop can execute at most $\min(k_{\text{req}}, k_{\text{abs}}, C_{\max})$ iterations before one of the bounds terminates it. If a run repeatedly emits identical calls or consecutive errors, the corresponding counter terminates it earlier. This argument does not claim that the agent reaches a correct output: termination is guaranteed, but recovery is empirical and depends on the injected fault and replay schedule. The experiments in this paper therefore separate termination correctness from recovery quality.
+Assume the gateway returns one tool call per turn and never returns an empty-call completion. Each loop iteration increments both the iteration counter and the API-call counter before any tool execution. Therefore the loop can execute at most $\min(k_{\text{req}}, k_{\text{abs}}, C_{\max})$ iterations before one of the bounds terminates it. If a run repeatedly emits identical calls or consecutive errors, the corresponding counter terminates it earlier. This argument does not claim that the agent reaches a correct output: termination is guaranteed, but recovery is empirical and depends on the injected fault and on the behavior of the replay schedule or live model. The experiments in this paper therefore separate termination correctness from recovery quality.
 
 
 ===============================================================================
@@ -8171,7 +8599,7 @@ The reliability harness creates a small deterministic CSV dataset with 36 rows a
 Each episode begins with a faulty SQL query over this CSV file and a repair query that produces a non-empty aggregated Parquet artifact. Four fault classes are instantiated with six scenarios each. Syntax scenarios emit the misspelled keyword \texttt{SELEC} instead of \texttt{SELECT}. Schema scenarios reference a non-existent column name. Type scenarios cast the string status column to integer, which triggers a DuckDB conversion error on real rows. Empty-result scenarios filter on a status value that does not exist in the dataset; the harness wrapper converts the resulting zero-row output into an empty-result error. In all classes the repair query groups by status and returns at least one row, so a recovered episode can be verified by a non-empty output file.
 
 \subsection{Replay Profiles and Seeded Episode Schedules}
-We define two deterministic replay profiles that differ in their hypothesized recovery propensity, not in the engine or tools. The open-weight MoE replay profile uses random seed 1337 and assigns each episode to a one-retry plan with probability 0.65, a two-retry plan with probability 0.85, and an unrecovered plan otherwise. The commercial flash replay profile uses seed 2026 with corresponding probabilities 0.85 and 0.97. These probabilities describe synthetic turn schedules generated from the seed; they are not estimates of any live model's accuracy. Each profile produces 24 episodes (four fault classes times six scenarios), for 48 measured episodes in total.
+We define two deterministic replay profiles that differ in their hypothesized recovery propensity, not in the engine or tools. The conservative replay profile uses random seed 1337 and assigns each episode to a one-retry plan with probability 0.65, a two-retry plan with probability 0.85, and an unrecovered plan otherwise. The optimistic replay profile uses seed 2026 with corresponding probabilities 0.85 and 0.97. These probabilities describe synthetic turn schedules generated from the seed; they are not estimates of any live model's accuracy. Each profile produces 24 episodes (four fault classes times six scenarios), for 48 measured replay episodes in total.
 
 A one-retry plan executes the fault query, observes the error, executes the repair query on the second turn, and then completes on an empty-call turn. A two-retry plan executes the fault query, executes a second faulty turn that repeats the class fault, executes the repair query on the third turn, and then completes. An unrecovered plan executes the fault query and then terminates with an empty-call turn without a repair. Every episode runs through the real \texttt{HexannaRuntime} with the real typed tools, the real DuckDB adapter at a 256~MB limit, and a fresh in-memory engine. The replay gateway supplies the turn sequence.
 
@@ -8182,8 +8610,13 @@ The circuit-breaker matrix contains three probes against the default \texttt{Res
 
 The control experiment measures false trips and runtime overhead on valid runs. We execute 30 independent runs of a validated aggregation query. For each run, direct execution time measures one call to the SQL tool without the runtime loop. A paired runtime run replays one valid tool call followed by a completion turn through the full runtime with the same tool set. Both paths write to fresh output files. We record completed status, false breaker trips, iteration count, API calls, rows written, direct milliseconds, runtime milliseconds, and their paired difference. The experiment uses one container host and reports mean values; the timing numbers are indicative rather than a detailed cost model.
 
+\subsection{Live OpenCode Go Models and Forced-Fault Protocol}
+The live experiment evaluates two models available through OpenCode Go: DeepSeek V4.1 Flash (\texttt{deepseek-v4.1-flash}, open weights reported as true, OpenAI Chat Completions protocol, listed at \$0.15 per million input tokens and \$0.60 per million output tokens) and Claude Haiku 5.5 (\texttt{claude-haiku-5-5}, open weights reported as false, Anthropic Messages protocol, listed at \$0.10 per million input tokens and \$0.50 per million output tokens). Both models declare tool calling support in the provider model metadata. The live run executes 48 episodes (two models times four fault classes times six scenarios), matching the 48-episode replay baseline in size and fault-class coverage.
+
+Each live episode uses the same 36-row orders dataset and fault queries as the replay study. The objective asks the model to compute one row per status with columns \texttt{status}, \texttt{order\_count}, and \texttt{total\_amount} and write the result to a specified Parquet path. The first runtime turn is forced to the faulty query; the resulting diagnostic tool message is then passed to the live model. The model can inspect the schema, profile columns, and issue SQL queries until it completes or hits a policy bound. A preflight chat completion checks that both endpoints respond before the episode loop begins. Semantic verification checks that the recovered artifact contains exactly the three expected statuses with correct order counts (12 each) and total amounts (paid 315.00, pending 309.00, cancelled 348.00). Token usage comes from provider responses, and estimated cost multiplies measured input and output tokens by the listed prices. All live runs execute inside a 4,096~MB, two-CPU container with a 256~MB DuckDB limit and no credential values written to repository files.
+
 \subsection{Measured Environment and Reproducibility}
-The reliability results file records the hardware and runtime manifest at execution time: an Intel Core Ultra 5 115U processor with 8 physical cores and 10 logical threads, 15,029.84~MB total RAM, Linux 7.0.0-48-generic x86\_64 with glibc 2.41, and Python 3.11.18. The harness ran inside the project's container image. The results file stores the dataset digest, seeds, replay probabilities, episode records, taxonomy summaries, breaker matrix, control summary, and the gate-linked code commit identifier. All tables and figures in this manuscript are generated from that JSON file; no number is transcribed manually from a separate run. Live remote model endpoints are explicitly marked \texttt{not\_measured} in the metadata because no credentialed endpoint was exercised. The companion Tier 1 manuscript \cite{krishna2026harness} and Tier 3 manuscript \cite{krishna2026metadata} provide the performance and replication studies respectively.
+The reliability results files record the hardware and runtime manifest at execution time: an Intel Core Ultra 5 115U processor with 8 physical cores and 10 logical threads, 15,029.84~MB total RAM, Linux 7.0.0-48-generic x86\_64 with glibc 2.41, and Python 3.11.18. The harness ran inside the project's container image. The replay JSON stores the dataset digest, seeds, replay probabilities, episode records, taxonomy summaries, breaker matrix, control summary, and the gate-linked code commit identifier. The live JSON stores the preflight status, model identifiers, protocol, pricing metadata, expected aggregates, episode records, taxonomy summary, overall summary, and measured token usage. All tables and figures in this manuscript are generated from these JSON files; no number is transcribed manually from a separate run. The companion Tier 1 manuscript \cite{krishna2026harness} and Tier 3 manuscript \cite{krishna2026metadata} provide the performance and replication studies respectively.
 
 
 ===============================================================================
@@ -8277,8 +8710,8 @@ FILE: paper/tier2-ase/tables/table1_corpus_profiles.tex
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 \textbf{Profile} & \textbf{Seed} & \textbf{One-retry} & \textbf{Two-retry} & \textbf{Episodes} \\ \midrule
-Open-Weight MoE Replay & 1337 & 0.65 & 0.85 & 24 \\
-Commercial Flash Replay & 2026 & 0.85 & 0.97 & 24 \\
+Conservative Replay & 1337 & 0.65 & 0.85 & 24 \\
+Optimistic Replay & 2026 & 0.85 & 0.97 & 24 \\
 \midrule
 \multicolumn{5}{@{}l}{Total episodes: 48} \\
 \bottomrule
@@ -8300,14 +8733,14 @@ FILE: paper/tier2-ase/tables/table2_taxonomy_recovery.tex
 \begin{tabular}{@{}llccccc@{}}
 \toprule
 \textbf{Profile} & \textbf{Fault class} & \textbf{Episodes} & \textbf{Detected} & \textbf{Recovered} & \textbf{Rate (\%)} & \textbf{Mean retries} \\ \midrule
-Open-Weight MoE Replay & Syntax & 6 & 6 & 6 & 100.0 & 1.17 \\
-Open-Weight MoE Replay & Schema & 6 & 6 & 4 & 66.7 & 1.25 \\
-Open-Weight MoE Replay & Type & 6 & 6 & 5 & 83.3 & 1.40 \\
-Open-Weight MoE Replay & Empty result & 6 & 6 & 6 & 100.0 & 1.67 \\
-Commercial Flash Replay & Syntax & 6 & 6 & 6 & 100.0 & 1.17 \\
-Commercial Flash Replay & Schema & 6 & 6 & 6 & 100.0 & 1.00 \\
-Commercial Flash Replay & Type & 6 & 6 & 6 & 100.0 & 1.00 \\
-Commercial Flash Replay & Empty result & 6 & 6 & 6 & 100.0 & 1.00 \\
+Conservative Replay & Syntax & 6 & 6 & 6 & 100.0 & 1.17 \\
+Conservative Replay & Schema & 6 & 6 & 4 & 66.7 & 1.25 \\
+Conservative Replay & Type & 6 & 6 & 5 & 83.3 & 1.40 \\
+Conservative Replay & Empty result & 6 & 6 & 6 & 100.0 & 1.67 \\
+Optimistic Replay & Syntax & 6 & 6 & 6 & 100.0 & 1.17 \\
+Optimistic Replay & Schema & 6 & 6 & 6 & 100.0 & 1.00 \\
+Optimistic Replay & Type & 6 & 6 & 6 & 100.0 & 1.00 \\
+Optimistic Replay & Empty result & 6 & 6 & 6 & 100.0 & 1.00 \\
 \bottomrule
 \end{tabular}%
 }
@@ -8327,9 +8760,9 @@ FILE: paper/tier2-ase/tables/table3_circuit_breaker_matrix.tex
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 \textbf{Trigger} & \textbf{Expected bound} & \textbf{Observed calls} & \textbf{Tripped} & \textbf{Exception} & \textbf{Wall (ms)} \\ \midrule
-cyclic identical calls & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 19.6 \\
-consecutive errors & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 6.6 \\
-api call cap & 15 & 15 & Yes & \texttt{InfiniteLoopDetectedException} & 24.5 \\
+cyclic identical calls & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 16.1 \\
+consecutive errors & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 7.4 \\
+api call cap & 15 & 15 & Yes & \texttt{InfiniteLoopDetectedException} & 47.8 \\
 \bottomrule
 \end{tabular}%
 }
@@ -8352,9 +8785,9 @@ FILE: paper/tier2-ase/tables/table4_control_runs.tex
 Runs & 30 \\
 Successful runs & 30 \\
 False circuit-breaker trips & 0 \\
-Mean direct execution (ms) & 5.140 \\
-Mean runtime execution (ms) & 5.101 \\
-Mean harness overhead (ms) & -0.039 \\
+Mean direct execution (ms) & 5.387 \\
+Mean runtime execution (ms) & 5.227 \\
+Mean harness overhead (ms) & -0.160 \\
 \bottomrule
 \end{tabular}%
 }%
@@ -13853,12 +14286,19 @@ FILE: tests/unit/test_benchmark_pipeline.py
 ===============================================================================
 
 import json
+import math
 import os
 
 import duckdb
+import pytest
 
 from benchmarks.analysis.generate_latex_plots import generate_publication_assets
-from benchmarks.orchestrator import describe_dataset, parse_scales, scale_label
+from benchmarks.orchestrator import (
+    aggregate_experiments,
+    describe_dataset,
+    parse_scales,
+    scale_label,
+)
 from benchmarks.profiling.process_runner import run_measured_worker
 
 
@@ -13884,6 +14324,40 @@ def _create_lineitem(directory):
 def test_parse_scales_and_labels():
     assert parse_scales("1,5,10") == [1.0, 5.0, 10.0]
     assert scale_label(1.0) == "SF-1 (1 GB)"
+
+
+def test_aggregate_experiments_reports_mean_std_and_ci():
+    records = []
+    for repetition, wall in ((1, 1.0), (2, 2.0), (3, 3.0)):
+        records.append(
+            {
+                "scale_factor": 1.0,
+                "scale_label": "SF-1 (1 GB)",
+                "profile": "Profile-A (Scan/Agg)",
+                "profile_key": "a",
+                "system": "Hexanna IIVX",
+                "system_key": "hexanna",
+                "repetition": repetition,
+                "peak_rss_mb": float(100 * repetition),
+                "wall_clock_sec": wall,
+                "disk_spill_mb": 0.0,
+                "prompt_tokens": 2000,
+                "completion_tokens": 200,
+                "status": "success",
+            }
+        )
+    aggregates = aggregate_experiments(records)
+    assert len(aggregates) == 1
+    agg = aggregates[0]
+    assert agg["runs"] == 3
+    assert agg["successes"] == 3
+    assert agg["statuses"] == {"success": 3}
+    assert agg["peak_rss_mb"]["mean"] == pytest.approx(200.0)
+    assert agg["peak_rss_mb"]["std"] == pytest.approx(100.0)
+    assert agg["wall_clock_sec"]["mean"] == pytest.approx(2.0)
+    assert agg["wall_clock_sec"]["std"] == pytest.approx(1.0)
+    assert agg["wall_clock_sec"]["ci95"] == pytest.approx(4.303 / math.sqrt(3), rel=1e-3)
+    assert agg["prompt_tokens"]["mean"] == pytest.approx(2000.0)
 
 
 def test_describe_dataset_counts_rows(tmp_path):

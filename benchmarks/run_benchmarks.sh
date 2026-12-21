@@ -12,6 +12,7 @@ DATA_DIR="${HEXANNA_BENCH_DATA:-benchmarks/data}"
 OUTPUT_FILE="${HEXANNA_BENCH_OUTPUT:-benchmarks/results/comprehensive_benchmarks.json}"
 SCALES="${HEXANNA_BENCH_SCALES:-1}"
 MEMORY_CAP_MB="${HEXANNA_BENCH_MEMORY_CAP_MB:-4096}"
+REPETITIONS="${HEXANNA_BENCH_REPETITIONS:-1}"
 
 mkdir -p "${DATA_DIR}" "$(dirname "${OUTPUT_FILE}")"
 
@@ -21,7 +22,8 @@ if python3 -c "import duckdb, polars, matplotlib, psutil" >/dev/null 2>&1; then
         --data-dir "${DATA_DIR}" \
         --output "${OUTPUT_FILE}" \
         --scales "${SCALES}" \
-        --memory-cap-mb "${MEMORY_CAP_MB}"
+        --memory-cap-mb "${MEMORY_CAP_MB}" \
+        --repetitions "${REPETITIONS}"
 
     echo "[*] Generating publication plots and LaTeX tables from measured JSON..."
     python3 benchmarks/analysis/generate_latex_plots.py \
@@ -36,6 +38,7 @@ elif command -v docker >/dev/null 2>&1; then
         -e PYTHONDONTWRITEBYTECODE=1 \
         -e HEXANNA_BENCH_SCALES="${SCALES}" \
         -e HEXANNA_BENCH_MEMORY_CAP_MB="${MEMORY_CAP_MB}" \
+        -e HEXANNA_BENCH_REPETITIONS="${REPETITIONS}" \
         -v "$REPO_DIR":/app \
         -w /app \
         python:3.11-slim \
