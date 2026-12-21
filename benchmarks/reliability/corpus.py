@@ -10,15 +10,15 @@ FAULT_CLASSES = ("syntax", "schema", "type", "empty_result")
 
 PROFILE_SPECS = (
     {
-        "key": "open_weight_moe_replay",
-        "label": "Open-Weight MoE Replay",
+        "key": "conservative_replay",
+        "label": "Conservative Replay",
         "seed": 1337,
         "one_retry_probability": 0.65,
         "two_retry_probability": 0.85,
     },
     {
-        "key": "commercial_flash_replay",
-        "label": "Commercial Flash Replay",
+        "key": "optimistic_replay",
+        "label": "Optimistic Replay",
         "seed": 2026,
         "one_retry_probability": 0.85,
         "two_retry_probability": 0.97,

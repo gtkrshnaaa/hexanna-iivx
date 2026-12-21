@@ -1,0 +1,15 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Live OpenCode Go model recovery across 48 real fault episodes (24 per model). Semantic counts require exact per-status counts and totals.}
+\label{tab:live_model_overall}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Protocol} & \textbf{Episodes} & \textbf{Detected} & \textbf{Recovered} & \textbf{Semantic} & \textbf{Rate (\%)} & \textbf{Mean retries} \\ \midrule
+DeepSeek V4.1 Flash & openai\_chat\_completions & 24 & 24 & 24 & 24 & 100.0 & 4.42 \\
+Claude Haiku 5.5 & anthropic\_messages & 24 & 24 & 24 & 24 & 100.0 & 2.88 \\
+\bottomrule
+\end{tabular}%
+}%
+\end{table}

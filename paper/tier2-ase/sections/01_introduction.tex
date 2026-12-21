@@ -12,7 +12,7 @@ This paper addresses four research questions:
     \item \textbf{RQ1 (Failure Detection and Taxonomy):} How are injected execution failures detected and classified across syntax, schema, type, and empty-result faults in bounded local agent runs?
     \item \textbf{RQ2 (Recovery Convergence):} How quickly does recovery converge, in terms of recovered episodes and retries, across fault classes under two deterministic replay profiles?
     \item \textbf{RQ3 (Circuit-Breaker Bounds and Overhead):} Do the runtime circuit breakers terminate at their configured bounds under cyclic calls, consecutive errors, and API-call pressure, and what overhead do they impose on successful runs?
-    \item \textbf{RQ4 (Replay Profile Contrast):} How do recovery outcomes differ between an open-weight MoE replay profile and a commercial flash replay profile, and which claims remain unmeasured without live model endpoints?
+    \item \textbf{RQ4 (Live Model and Replay Contrast):} How do recovery outcomes, semantic correctness, and token cost differ between DeepSeek V4.1 Flash and Claude Haiku 5.5 on live OpenCode Go endpoints, and how do they compare with the deterministic replay baseline?
 \end{itemize}
 
 The contributions of this paper are:
@@ -21,6 +21,7 @@ The contributions of this paper are:
     \item A deterministic replay gateway and \texttt{hexanna replay} command that execute recorded tool-call traces through the real runtime, dispatcher, and embedded DuckDB tools without network access.
     \item A seeded 48-episode fault-injection corpus and measured taxonomy matrix covering four fault classes and two documented replay profiles.
     \item A measured circuit-breaker trip matrix for cyclic identical calls, consecutive errors, and the API-call ceiling, together with a 30-run control experiment that measures false trips and paired timing difference.
+    \item Protocol-aware live gateways for OpenAI-compatible and Anthropic Messages endpoints, plus a 48-episode live fault-injection evaluation of two OpenCode Go models with forced initial faults, semantic output verification, token accounting, and cost estimates.
 \end{enumerate}
 
 The study is delimited from two companion manuscripts. The Tier 1 system study \cite{krishna2026harness} evaluates out-of-core memory, latency, and wire-size behavior of the harness on TPC-H workloads and explicitly marks recovery metrics as unmeasured. The Tier 3 replication study \cite{krishna2026metadata} evaluates 4~GB portability and mixed-format replication. The present manuscript owns the fault taxonomy, recovery measurements, and guardrail evidence; it does not reuse the Tier 1 performance matrix as primary evidence.

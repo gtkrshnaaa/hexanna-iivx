@@ -13,6 +13,9 @@ import numpy as np
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEFAULT_RESULTS = os.path.join(REPO_ROOT, "benchmarks", "results", "reliability_benchmarks.json")
+DEFAULT_LIVE_RESULTS = os.path.join(
+    REPO_ROOT, "benchmarks", "results", "reliability_live_benchmarks.json"
+)
 DEFAULT_OUT = os.path.join(REPO_ROOT, "paper", "tier2-ase")
 
 FAULT_ORDER = ("syntax", "schema", "type", "empty_result")
@@ -23,8 +26,12 @@ FAULT_LABELS = {
     "empty_result": "Empty result",
 }
 PROFILE_COLORS = {
-    "open_weight_moe_replay": "#3b6ea5",
-    "commercial_flash_replay": "#c46a2e",
+    "conservative_replay": "#3b6ea5",
+    "optimistic_replay": "#c46a2e",
+}
+LIVE_MODEL_COLORS = {
+    "deepseek_v4_1_flash": "#2f6f5e",
+    "claude_haiku_5_5": "#8a4f7d",
 }
 
 
@@ -238,7 +245,7 @@ def generate_figures(results: Dict[str, Any], output_dir: str) -> None:
         )
         bottom += np.array(values)
     labels = [
-        f"{FAULT_LABELS[fault_class]}\n{'MoE' if profile_key.startswith('open') else 'Flash'}"
+        f"{FAULT_LABELS[fault_class]}\n{'Conservative' if profile_key.startswith('conservative') else 'Optimistic'}"
         for profile_key, fault_class in categories
     ]
     ax.set_xticks(bar_x)
@@ -300,12 +307,24 @@ def generate_figures(results: Dict[str, Any], output_dir: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate Tier 2 manuscript tables and figures.")
     parser.add_argument("--results", default=DEFAULT_RESULTS)
+    parser.add_argument("--live-results", default=DEFAULT_LIVE_RESULTS)
     parser.add_argument("--output", default=DEFAULT_OUT)
     args = parser.parse_args()
     with open(args.results, "r", encoding="utf-8") as handle:
         results = json.load(handle)
     generate_tables(results, args.output)
     generate_figures(results, args.output)
+    if args.live_results and os.path.exists(args.live_results):
+        from benchmarks.analysis.generate_tier2_live_assets import (
+            generate_live_figures,
+            generate_live_tables,
+        )
+
+        with open(args.live_results, "r", encoding="utf-8") as handle:
+            live_results = json.load(handle)
+        generate_live_tables(live_results, args.output)
+        generate_live_figures(results, live_results, args.output)
+        print(f"[*] Generated live Tier 2 assets from {args.live_results}")
     print(f"[*] Generated Tier 2 assets in {args.output}")
 
 

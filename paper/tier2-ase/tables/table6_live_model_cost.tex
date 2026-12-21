@@ -1,0 +1,15 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Measured token usage, estimated cost, and mean episode wall-clock time for live models. Costs use OpenCode Go list prices at run time.}
+\label{tab:live_model_cost}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Prompt tokens} & \textbf{Completion tokens} & \textbf{Total tokens} & \textbf{Est. cost (USD)} & \textbf{Mean wall (ms)} \\ \midrule
+DeepSeek V4.1 Flash & 224913 & 38543 & 263456 & 0.0569 & 21779.4 \\
+Claude Haiku 5.5 & 144317 & 21680 & 165997 & 0.0253 & 8605.1 \\
+\bottomrule
+\end{tabular}%
+}%
+\end{table}

@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "timestamp": 1797848996.5871432,
-    "git_commit": "b343b2fc62926add8d0506f60c11ae2ac35e436f",
+    "timestamp": 1797860676.838903,
+    "git_commit": "6429ef54ee52d0a3071ffba55898bc8519b940e5",
     "hardware": {
       "cpu_model": "Intel(R) Core(TM) Ultra 5 115U",
       "cpu_cores_physical": 8,
@@ -9,24 +9,24 @@
       "total_ram_mb": 15029.84,
       "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.41",
       "python_version": "3.11.18",
-      "git_commit": "b343b2fc62926add8d0506f60c11ae2ac35e436f"
+      "git_commit": "6429ef54ee52d0a3071ffba55898bc8519b940e5"
     },
     "protocol": "Each fault episode executes in the real HexannaRuntime with typed DuckDB tools and a deterministic replay gateway. Zero-row outputs are surfaced as empty_result faults by the harness wrapper. Circuit-breaker probes run against the real runtime with ResourcePolicy defaults. Replay profiles are synthetic deterministic turn schedules, not live model measurements.",
     "seeds": {
-      "open_weight_moe_replay": 1337,
-      "commercial_flash_replay": 2026
+      "conservative_replay": 1337,
+      "optimistic_replay": 2026
     },
     "profiles": [
       {
-        "key": "open_weight_moe_replay",
-        "label": "Open-Weight MoE Replay",
+        "key": "conservative_replay",
+        "label": "Conservative Replay",
         "seed": 1337,
         "one_retry_probability": 0.65,
         "two_retry_probability": 0.85
       },
       {
-        "key": "commercial_flash_replay",
-        "label": "Commercial Flash Replay",
+        "key": "optimistic_replay",
+        "label": "Optimistic Replay",
         "seed": 2026,
         "one_retry_probability": 0.85,
         "two_retry_probability": 0.97
@@ -57,8 +57,8 @@
   },
   "taxonomy": [
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "syntax",
       "episodes": 6,
       "fault_detected": 6,
@@ -72,8 +72,8 @@
       "mean_iterations_recovered": 3.167
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "schema",
       "episodes": 6,
       "fault_detected": 6,
@@ -88,8 +88,8 @@
       "mean_iterations_recovered": 3.25
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "type",
       "episodes": 6,
       "fault_detected": 6,
@@ -104,8 +104,8 @@
       "mean_iterations_recovered": 3.4
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "empty_result",
       "episodes": 6,
       "fault_detected": 6,
@@ -119,8 +119,8 @@
       "mean_iterations_recovered": 3.667
     },
     {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
       "fault_class": "syntax",
       "episodes": 6,
       "fault_detected": 6,
@@ -134,8 +134,8 @@
       "mean_iterations_recovered": 3.167
     },
     {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
       "fault_class": "schema",
       "episodes": 6,
       "fault_detected": 6,
@@ -148,8 +148,8 @@
       "mean_iterations_recovered": 3.0
     },
     {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
       "fault_class": "type",
       "episodes": 6,
       "fault_detected": 6,
@@ -162,8 +162,8 @@
       "mean_iterations_recovered": 3.0
     },
     {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
       "fault_class": "empty_result",
       "episodes": 6,
       "fault_detected": 6,
@@ -178,24 +178,24 @@
   ],
   "overall": [
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "episodes": 24,
       "fault_detected": 24,
       "recovered": 21,
       "recovery_rate": 0.875,
       "mean_retries_recovered": 1.381,
-      "mean_episode_wall_clock_ms": 8.865
+      "mean_episode_wall_clock_ms": 8.972
     },
     {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
       "episodes": 24,
       "fault_detected": 24,
       "recovered": 24,
       "recovery_rate": 1.0,
       "mean_retries_recovered": 1.042,
-      "mean_episode_wall_clock_ms": 10.068
+      "mean_episode_wall_clock_ms": 9.216
     }
   ],
   "circuit_breakers": [
@@ -207,7 +207,7 @@
       "expected_threshold": 4,
       "api_calls_observed": 4,
       "matches_expected_bound": true,
-      "wall_clock_ms": 19.558
+      "wall_clock_ms": 16.06
     },
     {
       "trigger": "consecutive_errors",
@@ -217,7 +217,7 @@
       "expected_threshold": 4,
       "api_calls_observed": 4,
       "matches_expected_bound": true,
-      "wall_clock_ms": 6.581
+      "wall_clock_ms": 7.398
     },
     {
       "trigger": "api_call_cap",
@@ -227,7 +227,7 @@
       "expected_threshold": 15,
       "api_calls_observed": 15,
       "matches_expected_bound": true,
-      "wall_clock_ms": 24.476
+      "wall_clock_ms": 47.761
     }
   ],
   "control": {
@@ -239,9 +239,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.894,
-        "runtime_ms": 4.723,
-        "overhead_ms": -0.171
+        "direct_ms": 6.466,
+        "runtime_ms": 6.533,
+        "overhead_ms": 0.067
       },
       {
         "run": 1,
@@ -250,9 +250,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.481,
-        "runtime_ms": 4.692,
-        "overhead_ms": -0.789
+        "direct_ms": 5.362,
+        "runtime_ms": 7.294,
+        "overhead_ms": 1.932
       },
       {
         "run": 2,
@@ -261,9 +261,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.05,
-        "runtime_ms": 4.901,
-        "overhead_ms": -0.149
+        "direct_ms": 4.867,
+        "runtime_ms": 4.775,
+        "overhead_ms": -0.092
       },
       {
         "run": 3,
@@ -272,9 +272,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.631,
-        "runtime_ms": 4.879,
-        "overhead_ms": -0.752
+        "direct_ms": 4.792,
+        "runtime_ms": 4.999,
+        "overhead_ms": 0.207
       },
       {
         "run": 4,
@@ -283,9 +283,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.422,
-        "runtime_ms": 5.166,
-        "overhead_ms": 0.744
+        "direct_ms": 8.692,
+        "runtime_ms": 5.964,
+        "overhead_ms": -2.728
       },
       {
         "run": 5,
@@ -294,9 +294,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.921,
-        "runtime_ms": 5.265,
-        "overhead_ms": -0.656
+        "direct_ms": 4.638,
+        "runtime_ms": 5.6,
+        "overhead_ms": 0.962
       },
       {
         "run": 6,
@@ -305,9 +305,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.656,
-        "runtime_ms": 4.666,
-        "overhead_ms": 0.01
+        "direct_ms": 5.576,
+        "runtime_ms": 5.936,
+        "overhead_ms": 0.36
       },
       {
         "run": 7,
@@ -316,9 +316,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.542,
-        "runtime_ms": 4.954,
-        "overhead_ms": 0.412
+        "direct_ms": 5.079,
+        "runtime_ms": 5.073,
+        "overhead_ms": -0.006
       },
       {
         "run": 8,
@@ -327,9 +327,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.184,
-        "runtime_ms": 4.83,
-        "overhead_ms": -0.354
+        "direct_ms": 5.68,
+        "runtime_ms": 4.901,
+        "overhead_ms": -0.779
       },
       {
         "run": 9,
@@ -338,9 +338,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.682,
-        "runtime_ms": 4.849,
-        "overhead_ms": 0.167
+        "direct_ms": 4.984,
+        "runtime_ms": 5.069,
+        "overhead_ms": 0.085
       },
       {
         "run": 10,
@@ -349,9 +349,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.866,
-        "runtime_ms": 5.131,
-        "overhead_ms": -0.735
+        "direct_ms": 5.213,
+        "runtime_ms": 4.757,
+        "overhead_ms": -0.456
       },
       {
         "run": 11,
@@ -360,9 +360,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.102,
-        "runtime_ms": 4.995,
-        "overhead_ms": -0.107
+        "direct_ms": 5.028,
+        "runtime_ms": 5.62,
+        "overhead_ms": 0.592
       },
       {
         "run": 12,
@@ -371,9 +371,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.686,
-        "runtime_ms": 4.52,
-        "overhead_ms": -0.166
+        "direct_ms": 4.958,
+        "runtime_ms": 5.12,
+        "overhead_ms": 0.162
       },
       {
         "run": 13,
@@ -382,9 +382,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.9,
-        "runtime_ms": 4.542,
-        "overhead_ms": -0.358
+        "direct_ms": 5.496,
+        "runtime_ms": 4.654,
+        "overhead_ms": -0.842
       },
       {
         "run": 14,
@@ -393,9 +393,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.882,
-        "runtime_ms": 6.177,
-        "overhead_ms": 0.295
+        "direct_ms": 4.852,
+        "runtime_ms": 5.122,
+        "overhead_ms": 0.27
       },
       {
         "run": 15,
@@ -404,9 +404,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.738,
-        "runtime_ms": 4.724,
-        "overhead_ms": -0.014
+        "direct_ms": 4.626,
+        "runtime_ms": 5.352,
+        "overhead_ms": 0.726
       },
       {
         "run": 16,
@@ -415,9 +415,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.731,
-        "runtime_ms": 4.777,
-        "overhead_ms": 0.046
+        "direct_ms": 5.168,
+        "runtime_ms": 4.666,
+        "overhead_ms": -0.502
       },
       {
         "run": 17,
@@ -426,9 +426,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.624,
-        "runtime_ms": 5.585,
-        "overhead_ms": -0.039
+        "direct_ms": 4.759,
+        "runtime_ms": 4.855,
+        "overhead_ms": 0.096
       },
       {
         "run": 18,
@@ -437,9 +437,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.204,
-        "runtime_ms": 4.804,
-        "overhead_ms": -0.4
+        "direct_ms": 7.526,
+        "runtime_ms": 5.253,
+        "overhead_ms": -2.273
       },
       {
         "run": 19,
@@ -448,9 +448,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 6.39,
-        "runtime_ms": 4.922,
-        "overhead_ms": -1.468
+        "direct_ms": 4.919,
+        "runtime_ms": 4.708,
+        "overhead_ms": -0.211
       },
       {
         "run": 20,
@@ -459,9 +459,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.653,
-        "runtime_ms": 5.052,
-        "overhead_ms": 0.399
+        "direct_ms": 5.005,
+        "runtime_ms": 4.726,
+        "overhead_ms": -0.279
       },
       {
         "run": 21,
@@ -470,9 +470,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.695,
-        "runtime_ms": 4.594,
-        "overhead_ms": -0.101
+        "direct_ms": 4.483,
+        "runtime_ms": 4.891,
+        "overhead_ms": 0.408
       },
       {
         "run": 22,
@@ -481,9 +481,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.506,
-        "runtime_ms": 4.865,
-        "overhead_ms": 0.359
+        "direct_ms": 6.245,
+        "runtime_ms": 5.13,
+        "overhead_ms": -1.115
       },
       {
         "run": 23,
@@ -492,9 +492,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.29,
-        "runtime_ms": 5.319,
-        "overhead_ms": 0.029
+        "direct_ms": 5.17,
+        "runtime_ms": 5.016,
+        "overhead_ms": -0.154
       },
       {
         "run": 24,
@@ -503,9 +503,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.532,
-        "runtime_ms": 5.671,
-        "overhead_ms": 0.139
+        "direct_ms": 4.778,
+        "runtime_ms": 4.901,
+        "overhead_ms": 0.123
       },
       {
         "run": 25,
@@ -514,9 +514,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.047,
-        "runtime_ms": 5.632,
-        "overhead_ms": 0.585
+        "direct_ms": 5.906,
+        "runtime_ms": 5.69,
+        "overhead_ms": -0.216
       },
       {
         "run": 26,
@@ -525,9 +525,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.19,
-        "runtime_ms": 6.739,
-        "overhead_ms": 1.549
+        "direct_ms": 4.639,
+        "runtime_ms": 5.451,
+        "overhead_ms": 0.812
       },
       {
         "run": 27,
@@ -536,9 +536,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 4.884,
-        "runtime_ms": 4.944,
-        "overhead_ms": 0.06
+        "direct_ms": 6.307,
+        "runtime_ms": 5.381,
+        "overhead_ms": -0.926
       },
       {
         "run": 28,
@@ -547,9 +547,9 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.809,
-        "runtime_ms": 6.193,
-        "overhead_ms": 0.384
+        "direct_ms": 4.968,
+        "runtime_ms": 4.501,
+        "overhead_ms": -0.467
       },
       {
         "run": 29,
@@ -558,24 +558,24 @@
         "iterations": 2,
         "api_calls": 2,
         "rows_written": 3,
-        "direct_ms": 5.008,
-        "runtime_ms": 4.919,
-        "overhead_ms": -0.089
+        "direct_ms": 5.428,
+        "runtime_ms": 4.874,
+        "overhead_ms": -0.554
       }
     ],
     "summary": {
       "runs": 30,
       "successful": 30,
       "false_trips": 0,
-      "mean_direct_ms": 5.14,
-      "mean_runtime_ms": 5.101,
-      "mean_overhead_ms": -0.039
+      "mean_direct_ms": 5.387,
+      "mean_runtime_ms": 5.227,
+      "mean_overhead_ms": -0.16
     }
   },
   "episodes": [
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "syntax",
       "scenario": 0,
       "plan": "one_retry",
@@ -591,11 +591,11 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 3,
-      "wall_clock_ms": 12.404
+      "wall_clock_ms": 10.183
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "syntax",
       "scenario": 1,
       "plan": "one_retry",
@@ -611,11 +611,11 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 3,
-      "wall_clock_ms": 6.763
+      "wall_clock_ms": 7.065
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "syntax",
       "scenario": 2,
       "plan": "one_retry",
@@ -631,11 +631,11 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 3,
-      "wall_clock_ms": 6.342
+      "wall_clock_ms": 6.789
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "syntax",
       "scenario": 3,
       "plan": "one_retry",
@@ -651,11 +651,11 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 3,
-      "wall_clock_ms": 7.027
+      "wall_clock_ms": 6.825
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "syntax",
       "scenario": 4,
       "plan": "one_retry",
@@ -671,11 +671,11 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 3,
-      "wall_clock_ms": 7.398
+      "wall_clock_ms": 7.927
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "syntax",
       "scenario": 5,
       "plan": "two_retries",
@@ -692,11 +692,11 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 3,
-      "wall_clock_ms": 7.509
+      "wall_clock_ms": 7.827
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "schema",
       "scenario": 0,
       "plan": "one_retry",
@@ -712,11 +712,11 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 3,
-      "wall_clock_ms": 8.767
+      "wall_clock_ms": 8.865
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "schema",
       "scenario": 1,
       "plan": "two_retries",
@@ -733,240 +733,37 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 3,
-      "wall_clock_ms": 9.843
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "schema",
-      "scenario": 2,
-      "plan": "unrecovered",
-      "fault_detected": true,
-      "errors_observed": [
-        "schema"
-      ],
-      "recovered": false,
-      "recovery_retries": null,
-      "attempts": 1,
-      "iterations": 2,
-      "api_calls": 2,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 0,
-      "wall_clock_ms": 4.183
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "schema",
-      "scenario": 3,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "schema"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 9.535
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "schema",
-      "scenario": 4,
-      "plan": "unrecovered",
-      "fault_detected": true,
-      "errors_observed": [
-        "schema"
-      ],
-      "recovered": false,
-      "recovery_retries": null,
-      "attempts": 1,
-      "iterations": 2,
-      "api_calls": 2,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 0,
-      "wall_clock_ms": 5.205
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "schema",
-      "scenario": 5,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "schema"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 8.52
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "type",
-      "scenario": 0,
-      "plan": "two_retries",
-      "fault_detected": true,
-      "errors_observed": [
-        "type",
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 2,
-      "attempts": 3,
-      "iterations": 4,
-      "api_calls": 4,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 10.075
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "type",
-      "scenario": 1,
-      "plan": "unrecovered",
-      "fault_detected": true,
-      "errors_observed": [
-        "type"
-      ],
-      "recovered": false,
-      "recovery_retries": null,
-      "attempts": 1,
-      "iterations": 2,
-      "api_calls": 2,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 0,
-      "wall_clock_ms": 4.988
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "type",
-      "scenario": 2,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "type"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 9.663
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "type",
-      "scenario": 3,
-      "plan": "two_retries",
-      "fault_detected": true,
-      "errors_observed": [
-        "type",
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 2,
-      "attempts": 3,
-      "iterations": 4,
-      "api_calls": 4,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 11.25
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "type",
-      "scenario": 4,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "type"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 10.558
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "type",
-      "scenario": 5,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "type"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 11.235
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "empty_result",
-      "scenario": 0,
-      "plan": "two_retries",
-      "fault_detected": true,
-      "errors_observed": [
-        "empty_result",
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 2,
-      "attempts": 3,
-      "iterations": 4,
-      "api_calls": 4,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 1,
       "wall_clock_ms": 9.824
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "empty_result",
-      "scenario": 1,
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "schema",
+      "scenario": 2,
+      "plan": "unrecovered",
+      "fault_detected": true,
+      "errors_observed": [
+        "schema"
+      ],
+      "recovered": false,
+      "recovery_retries": null,
+      "attempts": 1,
+      "iterations": 2,
+      "api_calls": 2,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 0,
+      "wall_clock_ms": 5.844
+    },
+    {
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "schema",
+      "scenario": 3,
       "plan": "one_retry",
       "fault_detected": true,
       "errors_observed": [
-        "empty_result"
+        "schema"
       ],
       "recovered": true,
       "recovery_retries": 1,
@@ -975,18 +772,99 @@
       "api_calls": 3,
       "circuit_breaker_tripped": false,
       "trip_message": null,
-      "output_rows": 1,
-      "wall_clock_ms": 10.977
+      "output_rows": 3,
+      "wall_clock_ms": 11.213
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "empty_result",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "schema",
+      "scenario": 4,
+      "plan": "unrecovered",
+      "fault_detected": true,
+      "errors_observed": [
+        "schema"
+      ],
+      "recovered": false,
+      "recovery_retries": null,
+      "attempts": 1,
+      "iterations": 2,
+      "api_calls": 2,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 0,
+      "wall_clock_ms": 3.686
+    },
+    {
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "schema",
+      "scenario": 5,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "schema"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 10.035
+    },
+    {
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "type",
+      "scenario": 0,
+      "plan": "two_retries",
+      "fault_detected": true,
+      "errors_observed": [
+        "type",
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 2,
+      "attempts": 3,
+      "iterations": 4,
+      "api_calls": 4,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 2,
+      "wall_clock_ms": 11.739
+    },
+    {
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "type",
+      "scenario": 1,
+      "plan": "unrecovered",
+      "fault_detected": true,
+      "errors_observed": [
+        "type"
+      ],
+      "recovered": false,
+      "recovery_retries": null,
+      "attempts": 1,
+      "iterations": 2,
+      "api_calls": 2,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 0,
+      "wall_clock_ms": 6.551
+    },
+    {
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "type",
       "scenario": 2,
       "plan": "one_retry",
       "fault_detected": true,
       "errors_observed": [
-        "empty_result"
+        "type"
       ],
       "recovered": true,
       "recovery_retries": 1,
@@ -995,14 +873,75 @@
       "api_calls": 3,
       "circuit_breaker_tripped": false,
       "trip_message": null,
-      "output_rows": 1,
-      "wall_clock_ms": 9.764
+      "output_rows": 2,
+      "wall_clock_ms": 10.962
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "empty_result",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "type",
       "scenario": 3,
+      "plan": "two_retries",
+      "fault_detected": true,
+      "errors_observed": [
+        "type",
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 2,
+      "attempts": 3,
+      "iterations": 4,
+      "api_calls": 4,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 2,
+      "wall_clock_ms": 10.079
+    },
+    {
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "type",
+      "scenario": 4,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "type"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 2,
+      "wall_clock_ms": 9.171
+    },
+    {
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "type",
+      "scenario": 5,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "type"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 2,
+      "wall_clock_ms": 9.138
+    },
+    {
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "empty_result",
+      "scenario": 0,
       "plan": "two_retries",
       "fault_detected": true,
       "errors_observed": [
@@ -1017,434 +956,11 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 1,
-      "wall_clock_ms": 10.144
+      "wall_clock_ms": 9.379
     },
     {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "empty_result",
-      "scenario": 4,
-      "plan": "two_retries",
-      "fault_detected": true,
-      "errors_observed": [
-        "empty_result",
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 2,
-      "attempts": 3,
-      "iterations": 4,
-      "api_calls": 4,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 1,
-      "wall_clock_ms": 9.964
-    },
-    {
-      "profile": "Open-Weight MoE Replay",
-      "profile_key": "open_weight_moe_replay",
-      "fault_class": "empty_result",
-      "scenario": 5,
-      "plan": "two_retries",
-      "fault_detected": true,
-      "errors_observed": [
-        "empty_result",
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 2,
-      "attempts": 3,
-      "iterations": 4,
-      "api_calls": 4,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 1,
-      "wall_clock_ms": 10.811
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "syntax",
-      "scenario": 0,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 8.029
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "syntax",
-      "scenario": 1,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 6.24
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "syntax",
-      "scenario": 2,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 7.095
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "syntax",
-      "scenario": 3,
-      "plan": "two_retries",
-      "fault_detected": true,
-      "errors_observed": [
-        "syntax",
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 2,
-      "attempts": 3,
-      "iterations": 4,
-      "api_calls": 4,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 7.335
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "syntax",
-      "scenario": 4,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 6.327
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "syntax",
-      "scenario": 5,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "syntax"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 7.684
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "schema",
-      "scenario": 0,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "schema"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 8.593
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "schema",
-      "scenario": 1,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "schema"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 8.663
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "schema",
-      "scenario": 2,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "schema"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 8.576
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "schema",
-      "scenario": 3,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "schema"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 9.821
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "schema",
-      "scenario": 4,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "schema"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 10.658
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "schema",
-      "scenario": 5,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "schema"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 3,
-      "wall_clock_ms": 8.658
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "type",
-      "scenario": 0,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "type"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 9.475
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "type",
-      "scenario": 1,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "type"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 9.913
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "type",
-      "scenario": 2,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "type"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 9.493
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "type",
-      "scenario": 3,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "type"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 10.223
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "type",
-      "scenario": 4,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "type"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 10.182
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "type",
-      "scenario": 5,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "type"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 2,
-      "wall_clock_ms": 9.561
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
-      "fault_class": "empty_result",
-      "scenario": 0,
-      "plan": "one_retry",
-      "fault_detected": true,
-      "errors_observed": [
-        "empty_result"
-      ],
-      "recovered": true,
-      "recovery_retries": 1,
-      "attempts": 2,
-      "iterations": 3,
-      "api_calls": 3,
-      "circuit_breaker_tripped": false,
-      "trip_message": null,
-      "output_rows": 1,
-      "wall_clock_ms": 10.958
-    },
-    {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "empty_result",
       "scenario": 1,
       "plan": "one_retry",
@@ -1463,8 +979,8 @@
       "wall_clock_ms": 10.597
     },
     {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
       "fault_class": "empty_result",
       "scenario": 2,
       "plan": "one_retry",
@@ -1480,11 +996,495 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 1,
-      "wall_clock_ms": 9.834
+      "wall_clock_ms": 9.473
     },
     {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "empty_result",
+      "scenario": 3,
+      "plan": "two_retries",
+      "fault_detected": true,
+      "errors_observed": [
+        "empty_result",
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 2,
+      "attempts": 3,
+      "iterations": 4,
+      "api_calls": 4,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 1,
+      "wall_clock_ms": 10.583
+    },
+    {
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "empty_result",
+      "scenario": 4,
+      "plan": "two_retries",
+      "fault_detected": true,
+      "errors_observed": [
+        "empty_result",
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 2,
+      "attempts": 3,
+      "iterations": 4,
+      "api_calls": 4,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 1,
+      "wall_clock_ms": 10.579
+    },
+    {
+      "profile": "Conservative Replay",
+      "profile_key": "conservative_replay",
+      "fault_class": "empty_result",
+      "scenario": 5,
+      "plan": "two_retries",
+      "fault_detected": true,
+      "errors_observed": [
+        "empty_result",
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 2,
+      "attempts": 3,
+      "iterations": 4,
+      "api_calls": 4,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 1,
+      "wall_clock_ms": 10.988
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "syntax",
+      "scenario": 0,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 7.509
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "syntax",
+      "scenario": 1,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 6.832
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "syntax",
+      "scenario": 2,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 7.041
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "syntax",
+      "scenario": 3,
+      "plan": "two_retries",
+      "fault_detected": true,
+      "errors_observed": [
+        "syntax",
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 2,
+      "attempts": 3,
+      "iterations": 4,
+      "api_calls": 4,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 7.472
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "syntax",
+      "scenario": 4,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 7.756
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "syntax",
+      "scenario": 5,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "syntax"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 6.365
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "schema",
+      "scenario": 0,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "schema"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 9.921
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "schema",
+      "scenario": 1,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "schema"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 8.689
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "schema",
+      "scenario": 2,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "schema"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 8.608
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "schema",
+      "scenario": 3,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "schema"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 9.525
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "schema",
+      "scenario": 4,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "schema"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 8.313
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "schema",
+      "scenario": 5,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "schema"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 3,
+      "wall_clock_ms": 8.24
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "type",
+      "scenario": 0,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "type"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 2,
+      "wall_clock_ms": 9.046
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "type",
+      "scenario": 1,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "type"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 2,
+      "wall_clock_ms": 10.769
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "type",
+      "scenario": 2,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "type"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 2,
+      "wall_clock_ms": 11.423
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "type",
+      "scenario": 3,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "type"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 2,
+      "wall_clock_ms": 9.942
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "type",
+      "scenario": 4,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "type"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 2,
+      "wall_clock_ms": 9.256
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "type",
+      "scenario": 5,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "type"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 2,
+      "wall_clock_ms": 9.255
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "empty_result",
+      "scenario": 0,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "empty_result"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 1,
+      "wall_clock_ms": 14.282
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "empty_result",
+      "scenario": 1,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "empty_result"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 1,
+      "wall_clock_ms": 10.159
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
+      "fault_class": "empty_result",
+      "scenario": 2,
+      "plan": "one_retry",
+      "fault_detected": true,
+      "errors_observed": [
+        "empty_result"
+      ],
+      "recovered": true,
+      "recovery_retries": 1,
+      "attempts": 2,
+      "iterations": 3,
+      "api_calls": 3,
+      "circuit_breaker_tripped": false,
+      "trip_message": null,
+      "output_rows": 1,
+      "wall_clock_ms": 9.606
+    },
+    {
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
       "fault_class": "empty_result",
       "scenario": 3,
       "plan": "one_retry",
@@ -1500,11 +1500,11 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 1,
-      "wall_clock_ms": 10.121
+      "wall_clock_ms": 11.126
     },
     {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
       "fault_class": "empty_result",
       "scenario": 4,
       "plan": "one_retry",
@@ -1520,11 +1520,11 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 1,
-      "wall_clock_ms": 9.836
+      "wall_clock_ms": 9.722
     },
     {
-      "profile": "Commercial Flash Replay",
-      "profile_key": "commercial_flash_replay",
+      "profile": "Optimistic Replay",
+      "profile_key": "optimistic_replay",
       "fault_class": "empty_result",
       "scenario": 5,
       "plan": "one_retry",
@@ -1540,7 +1540,7 @@
       "circuit_breaker_tripped": false,
       "trip_message": null,
       "output_rows": 1,
-      "wall_clock_ms": 33.768
+      "wall_clock_ms": 10.317
     }
   ]
 }
