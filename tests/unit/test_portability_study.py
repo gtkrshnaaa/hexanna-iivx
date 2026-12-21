@@ -6,6 +6,7 @@ from benchmarks.portability.dataset import (
     dataset_manifest,
 )
 from benchmarks.portability.runner import run_study
+from benchmarks.portability.verify_package import verify_package
 
 
 def test_mixed_dataset_generation_is_deterministic(tmp_path):
@@ -98,3 +99,7 @@ def test_portability_study_verifies_mixed_format_workloads(tmp_path):
     assert probes["corrected_query_after_schema_error"]["status"] == "success"
     assert probes["corrected_query_after_schema_error"]["rows_written"] == 1
     assert probes["corrected_query_after_schema_error"]["output_exists"] is True
+
+    report = verify_package(str(output_path), str(expected_path))
+    assert report["verified"] is True, report
+    assert report["workloads"] == 4
