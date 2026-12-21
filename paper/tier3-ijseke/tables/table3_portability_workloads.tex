@@ -1,16 +1,21 @@
 \begin{table}[htbp]
 \centering
 \small
-\caption{Portability results for four mixed-format workloads under a 4~GB container cap with a 256~MB DuckDB memory limit.}
+\caption{Portability results for four mixed-format workloads under a 4~GB container cap with baseline (256~MB) and tight (64~MB) DuckDB memory limits.}
 \label{tab:portability_workloads}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lcrrrrrr@{}}
+\begin{tabular}{@{}llcrrrrr@{}}
 \toprule
-\textbf{Workload} & \textbf{Status} & \textbf{Peak RSS (MB)} & \textbf{Wall (s)} & \textbf{Spill (MB)} & \textbf{Output rows} & \textbf{Verified} & \textbf{Prompt tok.} \\ \midrule
-W1 CSV aggregation & success & 155.07 & 1.039 & 0.00 & 4 & Yes & 2148 \\
-W2 Parquet aggregation & success & 147.32 & 0.942 & 0.00 & 4 & Yes & 2203 \\
-W3 three-table join & success & 163.96 & 1.010 & 0.00 & 3 & Yes & 2223 \\
-W4 filtered mixed join & success & 164.81 & 1.047 & 0.00 & 16 & Yes & 2277 \\
+\textbf{Workload} & \textbf{Memory} & \textbf{Status} & \textbf{Peak RSS (MB)} & \textbf{Wall (s)} & \textbf{Spill (MB)} & \textbf{Output rows} & \textbf{Verified} \\ \midrule
+W1 CSV aggregation & 256MB & success & 164.62 & 0.991 & 0.00 & 4 & Yes \\
+W2 Parquet aggregation & 256MB & success & 149.79 & 0.678 & 0.00 & 4 & Yes \\
+W3 three-table join & 256MB & success & 196.56 & 0.862 & 0.00 & 3 & Yes \\
+W4 filtered mixed join & 256MB & success & 178.78 & 0.846 & 0.00 & 16 & Yes \\
+\midrule
+W1 CSV aggregation & 64MB & success & 164.41 & 0.777 & 0.00 & 4 & Yes \\
+W2 Parquet aggregation & 64MB & success & 149.28 & 0.705 & 0.00 & 4 & Yes \\
+W3 three-table join & 64MB & success & 209.16 & 0.922 & 13.38 & 3 & Yes \\
+W4 filtered mixed join & 64MB & success & 177.99 & 0.786 & 0.00 & 16 & Yes \\
 \bottomrule
 \end{tabular}%
 }%
