@@ -2,7 +2,7 @@
 id: "029"
 title: "Restructure manuscript workspace into three tier editions"
 type: "feature"
-status: "in-progress"
+status: "done"
 created_at: "2026-12-21"
 updated_at: "2026-12-21"
 ---
