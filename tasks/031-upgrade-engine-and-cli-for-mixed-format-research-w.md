@@ -2,7 +2,7 @@
 id: "031"
 title: "Upgrade engine and CLI for mixed-format research workloads"
 type: "feature"
-status: "in-progress"
+status: "done"
 created_at: "2026-12-21"
 updated_at: "2026-12-21"
 ---
