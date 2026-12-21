@@ -51,6 +51,6 @@ def test_reliability_study_measures_taxonomy_and_breakers(tmp_path):
     assert breakers["api_call_cap"]["api_calls_observed"] == 15
 
     control = loaded["control"]["summary"]
-    assert control["runs"] == 6
-    assert control["successful"] == 6
+    assert control["runs"] == 30
+    assert control["successful"] == 30
     assert control["false_trips"] == 0

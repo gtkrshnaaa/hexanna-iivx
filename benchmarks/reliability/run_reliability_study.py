@@ -336,7 +336,7 @@ def run_control_runs(dataset_path: str, work_dir: str) -> Dict[str, Any]:
     source = f"read_csv_auto('{dataset_path.replace(chr(39), chr(39) * 2)}')"
     query = f"SELECT status, count(*) AS n FROM {source} GROUP BY status ORDER BY status"
     runs: List[Dict[str, Any]] = []
-    for index in range(6):
+    for index in range(30):
         output_path = os.path.join(work_dir, f"control_{index}.parquet")
         engine = DuckDBAdapter(memory_limit="256MB", temp_directory=os.path.join(work_dir, "tmp_control"))
         direct_started = time.perf_counter()

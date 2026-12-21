@@ -1,6 +1,6 @@
 HEXANNA IIVX SOURCE LISTING
 Repository: hexanna-iivx
-Files: 103
+Files: 107
 Excluded: tasks/, task-helper.sh, benchmarks/data/, benchmarks/results/, benchmarks/local/, docs/listing/, binary files
 
 
@@ -2829,7 +2829,7 @@ def run_control_runs(dataset_path: str, work_dir: str) -> Dict[str, Any]:
     source = f"read_csv_auto('{dataset_path.replace(chr(39), chr(39) * 2)}')"
     query = f"SELECT status, count(*) AS n FROM {source} GROUP BY status ORDER BY status"
     runs: List[Dict[str, Any]] = []
-    for index in range(6):
+    for index in range(30):
         output_path = os.path.join(work_dir, f"control_{index}.parquet")
         engine = DuckDBAdapter(memory_limit="256MB", temp_directory=os.path.join(work_dir, "tmp_control"))
         direct_started = time.perf_counter()
@@ -5452,6 +5452,95 @@ The measured performance matrix in `benchmarks/results/comprehensive_benchmarks.
 ## Status
 
 Scaffold only. Experiment design and manuscript authoring are not started.
+
+
+===============================================================================
+FILE: paper/tier2-ase/tables/table1_corpus_profiles.tex
+===============================================================================
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Deterministic replay profiles used in the 48-episode seeded fault-injection corpus.}
+\label{tab:corpus_profiles}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Profile} & \textbf{Seed} & \textbf{One-retry} & \textbf{Two-retry} & \textbf{Episodes} \\ \midrule
+Open-Weight MoE Replay & 1337 & 0.65 & 0.85 & 24 \\
+Commercial Flash Replay & 2026 & 0.85 & 0.97 & 24 \\
+\midrule
+\multicolumn{5}{@{}l}{Total episodes: 48} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+===============================================================================
+FILE: paper/tier2-ase/tables/table2_taxonomy_recovery.tex
+===============================================================================
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Error taxonomy detection and recovery across replay profiles. Rate is the share of episodes that produced a non-empty output artifact.}
+\label{tab:taxonomy_recovery}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Profile} & \textbf{Fault class} & \textbf{Episodes} & \textbf{Detected} & \textbf{Recovered} & \textbf{Rate (\%)} & \textbf{Mean retries} \\ \midrule
+Open-Weight MoE Replay & Syntax & 6 & 6 & 6 & 100.0 & 1.17 \\
+Open-Weight MoE Replay & Schema & 6 & 6 & 4 & 66.7 & 1.25 \\
+Open-Weight MoE Replay & Type & 6 & 6 & 5 & 83.3 & 1.40 \\
+Open-Weight MoE Replay & Empty result & 6 & 6 & 6 & 100.0 & 1.67 \\
+Commercial Flash Replay & Syntax & 6 & 6 & 6 & 100.0 & 1.17 \\
+Commercial Flash Replay & Schema & 6 & 6 & 6 & 100.0 & 1.00 \\
+Commercial Flash Replay & Type & 6 & 6 & 6 & 100.0 & 1.00 \\
+Commercial Flash Replay & Empty result & 6 & 6 & 6 & 100.0 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+===============================================================================
+FILE: paper/tier2-ase/tables/table3_circuit_breaker_matrix.tex
+===============================================================================
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Circuit-breaker trip matrix measured against the real runtime with default \texttt{ResourcePolicy}.}
+\label{tab:circuit_breakers}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Trigger} & \textbf{Expected bound} & \textbf{Observed calls} & \textbf{Tripped} & \textbf{Exception} & \textbf{Wall (ms)} \\ \midrule
+cyclic identical calls & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 16.0 \\
+consecutive errors & 4 & 4 & Yes & \texttt{InfiniteLoopDetectedException} & 6.7 \\
+api call cap & 15 & 15 & Yes & \texttt{InfiniteLoopDetectedException} & 21.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+===============================================================================
+FILE: paper/tier2-ase/tables/table4_control_runs.tex
+===============================================================================
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Control runs on a validated query with no injected fault.}
+\label{tab:control_runs}
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Metric} & \textbf{Measured value} \\ \midrule
+Runs & 6 \\
+Successful runs & 6 \\
+False circuit-breaker trips & 0 \\
+Mean direct execution (ms) & 5.171 \\
+Mean runtime execution (ms) & 5.091 \\
+Mean harness overhead (ms) & -0.080 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 
 ===============================================================================
@@ -10000,8 +10089,8 @@ def test_reliability_study_measures_taxonomy_and_breakers(tmp_path):
     assert breakers["api_call_cap"]["api_calls_observed"] == 15
 
     control = loaded["control"]["summary"]
-    assert control["runs"] == 6
-    assert control["successful"] == 6
+    assert control["runs"] == 30
+    assert control["successful"] == 30
     assert control["false_trips"] == 0
 
 
