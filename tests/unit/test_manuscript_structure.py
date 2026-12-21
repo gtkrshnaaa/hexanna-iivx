@@ -84,3 +84,43 @@ def test_tier3_latex_inputs_figures_and_citations_resolve():
     _assert_latex_assets_resolve(TIER3_ROOT, main_tex)
     _assert_bib_keys_resolve(TIER3_ROOT)
     assert os.path.getsize(os.path.join(TIER3_ROOT, "main.pdf")) > 10000
+
+def _abstract_words(root):
+    content = open(os.path.join(root, "sections", "00_abstract.tex"), "r", encoding="utf-8").read()
+    content = re.sub(r"\\begin\{abstract\}|\\end\{abstract\}", "", content)
+    content = re.sub(r"\\[a-zA-Z]+(\[[^\]]*\])?\{([^}]*)\}", r"\2", content)
+    return len(content.split())
+
+
+def _bib_entries(root):
+    content = open(os.path.join(root, "references.bib"), "r", encoding="utf-8").read()
+    return re.findall(r"@(\w+)\{([^,]+),\n(.*?)\n\}", content, re.S)
+
+
+def test_abstracts_keywords_and_declarations_are_submission_ready():
+    for root in (TIER1_ROOT, TIER2_ROOT, TIER3_ROOT):
+        words = _abstract_words(root)
+        assert 150 <= words <= 250, (root, words)
+        main_tex = open(os.path.join(root, "main.tex"), "r", encoding="utf-8").read()
+        assert "\\input{sections/00_keywords}" in main_tex
+        assert "\\input{sections/07_declarations}" in main_tex
+        for relative in ("sections/00_keywords.tex", "sections/07_declarations.tex"):
+            assert os.path.exists(os.path.join(root, relative)), (root, relative)
+        declarations = open(os.path.join(root, "sections", "07_declarations.tex"), "r", encoding="utf-8").read()
+        for heading in ("Data Availability", "Code Availability", "Funding", "Competing Interests", "Author Contributions"):
+            assert heading in declarations, (root, heading)
+
+
+def test_bibliography_entries_are_unique_and_reference_backed():
+    for root in (TIER1_ROOT, TIER2_ROOT, TIER3_ROOT):
+        entries = _bib_entries(root)
+        keys = [key.strip() for _type, key, _body in entries]
+        assert len(keys) == len(set(keys)), root
+        for entry_type, key, body in entries:
+            if entry_type in ("article", "inproceedings"):
+                assert re.search(r"\bdoi\s*=\s*\{[^}]+\}", body), (root, key)
+            elif entry_type == "misc":
+                assert (
+                    re.search(r"\b(howpublished|url)\s*=\s*\{[^}]+\}", body)
+                    or key.strip().startswith("krishna2026")
+                ), (root, key)

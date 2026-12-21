@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Structural positioning of representative prior work against the runtime guarantees and evaluation evidence reported in this study. Partial denotes limited or indirect coverage.}
+\label{tab:related_positioning}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Approach} & \textbf{Error taxonomy} & \textbf{Hard bounds} & \textbf{Deterministic replay} & \textbf{Live model evidence} & \textbf{Semantic oracle} \\ \midrule
+Self-correcting Text-to-SQL \cite{pourreza2023dinsql,gao2024dailsql,wang2023macsql} & No & No & No & No & Partial \\
+General agent loops \cite{yao2022react,shinn2023reflexion,wu2024autogen} & No & No & No & No & No \\
+Sandboxing and injection benchmarks \cite{greshake2023not,debenedetti2024agentdojo} & Partial & No & No & No & No \\
+Self-healing agent framework \cite{jeong2026selfhealing} & Partial & Partial & No & No & No \\
+Hexanna IIVX (this study) & Yes & Yes & Yes & Yes & Yes \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

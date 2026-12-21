@@ -32,9 +32,9 @@ To evaluate behavior across diverse relational operators, we categorize workload
 We evaluate four systems:
 \begin{enumerate}
     \item \textbf{Hexanna IIVX (Ours):} The harness runtime, context builder, and typed tool dispatcher executing out-of-core DuckDB queries with a 2~GB DuckDB memory limit and temporary-directory spilling. To isolate harness overhead deterministically, the benchmark injects a scripted gateway that emits fixed tool-call sequences (schema inspection followed by the target SQL query and a completion turn) without external network calls. In this paper the live remote endpoint itself is not exercised.
-    \item \textbf{Raw DuckDB (Zero-LLM Baseline):} Hand-written SQL executed directly on embedded DuckDB \cite{raasveldt2023duckdb} with identical memory and spill configurations. This baseline establishes the execution-time reference and isolates the marginal wall-clock overhead of the harness layers.
+    \item \textbf{Raw DuckDB (Zero-LLM Baseline):} Hand-written SQL executed directly on embedded DuckDB \cite{raasveldt2019duckdb} with identical memory and spill configurations. This baseline establishes the execution-time reference and isolates the marginal wall-clock overhead of the harness layers.
     \item \textbf{Polars Streaming:} A lazy DataFrame pipeline implemented in Polars \cite{polars2024} using \path{scan_parquet()} with streaming collection, executed without a hard memory cap.
-    \item \textbf{Pandas (In-Memory Baseline):} An eager in-memory baseline that loads full tables with \texttt{pandas.read\_parquet()} and materializes joins and aggregations in process RAM. It represents the dominant in-memory code-generation paradigm rather than the full PandasAI product, and is used to observe behavior under memory pressure \cite{pandas2023}.
+    \item \textbf{Pandas (In-Memory Baseline):} An eager in-memory baseline that loads full tables with \texttt{pandas.read\_parquet()} and materializes joins and aggregations in process RAM. It represents the dominant in-memory code-generation paradigm rather than the full PandasAI product, and is used to observe behavior under memory pressure \cite{mckinney2010pandas}.
 \end{enumerate}
 
 \subsection{Verification and Reproducibility}

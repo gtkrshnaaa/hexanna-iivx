@@ -17,7 +17,7 @@ The taxonomy therefore covers all four fault classes exercised by the corpus wit
 \end{figure}
 
 \subsection{Recovery Convergence by Fault Class (RQ2)}
-Figure~\ref{fig:recovery_rates} and Table~\ref{tab:taxonomy_recovery} summarize recovery. The conservative replay profile recovered 21 of 24 episodes (87.5\%) with a mean of 1.381 retries among recovered episodes; the optimistic replay profile recovered 24 of 24 episodes (100.0\%) with a mean of 1.042 retries. The overall profile difference is three episodes, or 12.5 percentage points.
+Figure~\ref{fig:recovery_rates} and Table~\ref{tab:taxonomy_recovery} summarize recovery computed according to Equation~\eqref{eq:recovery_rate}. The conservative replay profile recovered 21 of 24 episodes (87.5\%) with a mean of 1.381 retries among recovered episodes; the optimistic replay profile recovered 24 of 24 episodes (100.0\%) with a mean of 1.042 retries. The overall profile difference is three episodes, or 12.5 percentage points.
 
 The class breakdown in Table~\ref{tab:taxonomy_recovery} shows that recovery is not uniform. Under the conservative replay profile, syntax recovered 6 of 6 episodes with mean 1.17 retries, schema recovered 4 of 6 (66.7\%) with mean 1.25 retries, type recovered 5 of 6 (83.3\%) with mean 1.40 retries, and empty-result recovered 6 of 6 with mean 1.67 retries. Under the optimistic replay profile, all classes recovered 6 of 6; syntax required mean 1.17 retries, while schema, type, and empty-result each required mean 1.00 retry. The empty-result class under the conservative profile demonstrates the distinction between recovery rate and convergence speed: every episode eventually recovered, but four of six needed two retries, producing the highest mean retry count in the table.
 

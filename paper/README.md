@@ -27,6 +27,7 @@ Venue metrics were verified in December 2026 against Scimago Journal Rank 2025 a
 - Benchmark harness: `benchmarks/orchestrator.py`, `benchmarks/worker.py`, `benchmarks/profiling/process_runner.py`
 - Reference corpus: `reference/q1/`, `reference/q2/`, `reference/q3/`
 - Shared documentation: `paper/shared/README.md`
+- Bibliography verification: every article or conference entry in the three `references.bib` files was verified against Crossref or arXiv metadata and carries a DOI; manuals, documentation, and companion records carry stable URLs or review notes.
 
 ## Build Commands
 

@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Structural positioning of the metadata-first protocol against representative baseline families. Partial denotes limited or manual coverage.}
+\label{tab:protocol_positioning}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Approach} & \textbf{Metadata-only boundary} & \textbf{Mixed CSV/Parquet join} & \textbf{Bounded memory or spill} & \textbf{Independent oracle} & \textbf{Self-verifying package} \\ \midrule
+In-memory DataFrame workflow \cite{mckinney2010pandas} & No & Partial & No & No & No \\
+Embedded SQL engine \cite{raasveldt2019duckdb} & Partial & Yes & Yes & No & No \\
+Streaming DataFrame engine \cite{polars2024} & No & Partial & Partial & No & No \\
+Text-to-SQL agent pipeline \cite{pourreza2023dinsql,gao2024dailsql,wang2023macsql} & Partial & Partial & Partial & Partial & No \\
+Hexanna IIVX protocol (this study) & Yes & Yes & Yes & Yes & Yes \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

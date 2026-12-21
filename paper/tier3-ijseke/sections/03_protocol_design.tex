@@ -11,7 +11,12 @@ The schema inspector is exposed as the typed tool \texttt{inspect\_dataset\_sche
 \subsection{Phase 2: Compact Column Profiling}
 The second metadata operation computes a summary sketch for a requested column. The adapter computes the non-null count, null count, approximate distinct count, minimum value, and maximum value over the local file. The sketch is returned as a flat JSON object through the typed tool \texttt{profile\_column\_sketches}. Profiling is optional in the execution loop and is used by the package to characterize one representative column per source file: customer segment for the customer CSV, order status for the orders CSV, and product category for the line-items Parquet file.
 
-The protocol contract is that schema and profile payloads scale with the number of columns and the requested sketch fields, not with the number of records. The experimental section measures both the serialized byte size and the estimated token count for each source file so that this contract is checked directly rather than inferred from the implementation.
+For a serialized payload $p$, the token estimate used in this study is
+\begin{equation}
+\hat{T}(p) = \left\lfloor \frac{|p|}{4} \right\rfloor,
+\label{eq:token_estimate}
+\end{equation}
+where $|p|$ is the payload length in bytes. The protocol contract is that schema and profile payloads scale with the number of columns and the requested sketch fields, not with the number of records: for a schema with $m$ columns and fixed sketch fields, $\hat{T}(p) \le \alpha m + \beta$ for constants $\alpha$ and $\beta$ independent of row count $N$. The experimental section measures both the serialized byte size and the estimated token count from Equation~\eqref{eq:token_estimate} for each source file so that this contract is checked directly rather than inferred from the implementation.
 
 \subsection{Phase 3: Bounded Out-of-Core Execution}
 The execution phase runs a typed SQL statement through \texttt{execute\_out\_of\_core\_sql}. The DuckDB adapter initializes an in-memory connection with a configurable memory ceiling, a temporary spill directory, a thread count, and disabled insertion-order preservation. Queries may reference local files through explicit reader expressions such as \texttt{read\_csv\_auto} and \texttt{read\_parquet}, which allows a single statement to join CSV and Parquet inputs directly. The adapter wraps the query in a \texttt{COPY} statement that writes the result to a Parquet file with Zstandard compression and returns the destination path, row count, output size, and status.
