@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "project": "hexanna-iivx",
+  "scope": {
+    "type": "task",
+    "id": "task-035",
+    "title": "Finalize three-tier delivery with sealed 100/100 verification evidence",
+    "source": "internal",
+    "requestedBy": null,
+    "goals": [
+      {
+        "id": "three-tier-manuscripts",
+        "statement": "Three distinct tier manuscripts compile to current PDFs with strict anti-slop pass and resolved citations.",
+        "priority": "must"
+      },
+      {
+        "id": "measured-evidence",
+        "statement": "Tier 1, Tier 2, and Tier 3 measured JSON evidence is consistent and drives figures and tables.",
+        "priority": "must"
+      },
+      {
+        "id": "cli-runtime-tests",
+        "statement": "CLI commands and the containerized test suite execute successfully.",
+        "priority": "must"
+      },
+      {
+        "id": "reproduction-package",
+        "statement": "The Tier 3 reproduction package verifies outputs under the 4 GB cap and repository gates pass.",
+        "priority": "must"
+      }
+    ]
+  },
+  "latest": {
+    "revision": 1,
+    "status": "verified",
+    "verified": true,
+    "packageScore": 100,
+    "runId": "task-035-run-001",
+    "screenshots": 8,
+    "generatedAt": 1797854128807,
+    "markdownSha256": "172bdbc1099550f3370ee6d595bb3b17943c68ff272658f8c29f1132d6266e27",
+    "pdfSha256": "da4e1a330d696dce9ea446fc5c11514a7ebb7feb53740fc7a966a4c861149754",
+    "seal": "094aba25f0883ac59676058f0a897dbf9b1d895f3fb1061ebd7595880e5f981e",
+    "packagePath": "tasks/task-035-final-delivery/audit-001"
+  },
+  "revisions": [
+    {
+      "revision": 1,
+      "status": "verified",
+      "score": 100,
+      "runId": "task-035-run-001",
+      "screenshots": 8,
+      "generatedAt": "2026-12-21T11:55:28.000Z"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "papers/overview",
+      "pagePath": "/papers",
+      "pageUrl": "local://paper-portfolio",
+      "label": "Three compiled tier manuscript covers",
+      "expected": "All three compiled PDF covers are visible with titles, page counts, sizes, and hashes.",
+      "feature": "overview",
+      "kind": "page",
+      "score": 100,
+      "goalAchieved": true,
+      "matchesIntent": true,
+      "relativePath": "screenshots/run-001/papers/overview/three-manuscript-covers.png",
+      "sha256": "045c0f9471063994a94eabcabda1183a1fe01ebfd8faa031b693c04d11a70c8e",
+      "auditType": "task",
+      "auditId": "task-035"
+    },
+    {
+      "id": "papers/tier1-jss/results",
+      "pagePath": "/papers/tier1-jss",
+      "pageUrl": "local://paper/tier1-jss/main.pdf#page=10",
+      "label": "Tier 1 results page",
+      "expected": "Compiled Tier 1 results page shows the measured peak RSS figure and results text with matching anchors.",
+      "feature": "results",
+      "kind": "state",
+      "score": 100,
+      "goalAchieved": true,
+      "matchesIntent": true,
+      "relativePath": "screenshots/run-001/papers/tier1-jss/results/measured-results.png",
+      "sha256": "95e8ae16b286695f640a8c8cd2cd7e0db33595b841c661d9d1b044f3dd9b7661",
+      "auditType": "task",
+      "auditId": "task-035"
+    },
+    {
+      "id": "papers/tier2-ase/results",
+      "pagePath": "/papers/tier2-ase",
+      "pageUrl": "local://paper/tier2-ase/main.pdf#page=8",
+      "label": "Tier 2 recovery results page",
+      "expected": "Compiled Tier 2 results page shows recovery figures and measured reliability anchors.",
+      "feature": "results",
+      "kind": "state",
+      "score": 100,
+      "goalAchieved": true,
+      "matchesIntent": true,
+      "relativePath": "screenshots/run-001/papers/tier2-ase/results/recovery-results.png",
+      "sha256": "462e8a2fc4a459591d2506e11c4d2fbee09ad9b03d59d906ce98bbc80e8cac11",
+      "auditType": "task",
+      "auditId": "task-035"
+    },
+    {
+      "id": "papers/tier3-ijseke/results",
+      "pagePath": "/papers/tier3-ijseke",
+      "pageUrl": "local://paper/tier3-ijseke/main.pdf#page=8",
+      "label": "Tier 3 portability results page",
+      "expected": "Compiled Tier 3 results page shows metadata footprint table and figure with measured anchors.",
+      "feature": "results",
+      "kind": "state",
+      "score": 100,
+      "goalAchieved": true,
+      "matchesIntent": true,
+      "relativePath": "screenshots/run-001/papers/tier3-ijseke/results/portability-results.png",
+      "sha256": "9743d6f2ae2a03da8162129542910723b0d5de7f7a9aba489bd838c84fd337c6",
+      "auditType": "task",
+      "auditId": "task-035"
+    },
+    {
+      "id": "tests/suite",
+      "pagePath": "/tests",
+      "pageUrl": "local://tests/pytest",
+      "label": "Full containerized pytest suite",
+      "expected": "Test transcript shows collected 83 items, 79 passed, 4 skipped, exit code 0.",
+      "feature": "suite",
+      "kind": "state",
+      "score": 100,
+      "goalAchieved": true,
+      "matchesIntent": true,
+      "relativePath": "screenshots/run-001/tests/suite/full-container-pytest.png",
+      "sha256": "8e4854b2c84fb1e76482d956e0e8871da95ab4749bef54afb3572e4049b2bb1b",
+      "auditType": "task",
+      "auditId": "task-035"
+    },
+    {
+      "id": "benchmarks/evidence",
+      "pagePath": "/benchmarks",
+      "pageUrl": "local://benchmarks/evidence",
+      "label": "Measured evidence board",
+      "expected": "Three cards show consistent measured Tier 1, Tier 2, and Tier 3 values with no clipping.",
+      "feature": "evidence",
+      "kind": "state",
+      "score": 100,
+      "goalAchieved": true,
+      "matchesIntent": true,
+      "relativePath": "screenshots/run-001/benchmarks/evidence/measured-evidence-board.png",
+      "sha256": "3cbc3e75c0d83df12b068c4401338ebf86f4560112bd48ae068f9f23d47258d6",
+      "auditType": "task",
+      "auditId": "task-035"
+    },
+    {
+      "id": "cli/commands",
+      "pagePath": "/cli",
+      "pageUrl": "local://cli/walkthrough",
+      "label": "CLI command and failure recovery walkthrough",
+      "expected": "Transcript shows doctor, inspect, profile, missing-path error, wrong-column error, corrected query, and replay success.",
+      "feature": "commands",
+      "kind": "state",
+      "score": 100,
+      "goalAchieved": true,
+      "matchesIntent": true,
+      "relativePath": "screenshots/run-001/cli/commands/doctor-inspect-query-walkthrough.png",
+      "sha256": "0a326cf087b2750aa12db47531318a0a82d8b76ccb85fa26a265e3f785ed46d4",
+      "auditType": "task",
+      "auditId": "task-035"
+    },
+    {
+      "id": "reproduction/package",
+      "pagePath": "/reproduction",
+      "pageUrl": "local://reproduction/gates",
+      "label": "Reproduction verifier and repository gates",
+      "expected": "Listing check passes, shell syntax is valid, verify_package reports verified true for 4 workloads, and PDF metadata is listed.",
+      "feature": "package",
+      "kind": "state",
+      "score": 100,
+      "goalAchieved": true,
+      "matchesIntent": true,
+      "relativePath": "screenshots/run-001/reproduction/package/verification-gates.png",
+      "sha256": "789da35530aabb1768bf8156f8aac421548bdab86a30900be00928e6510f8f78",
+      "auditType": "task",
+      "auditId": "task-035"
+    }
+  ],
+  "targets": {
+    "targetUrl": "local://hexanna-iivx",
+    "runId": "task-035-run-001",
+    "gitCommit": "ef00fee76752badece9286a8834e3b06b6706067",
+    "browser": "chrome-headless",
+    "viewport": {
+      "width": 1600,
+      "height": 1040
+    },
+    "visionModelId": "opencode-vision-review"
+  }
+}

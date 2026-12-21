@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "project": "hexanna-iivx",
+  "generatedAt": "2026-12-21T11:55:28.000Z",
+  "packages": [
+    {
+      "scopeType": "task",
+      "scopeId": "task-035",
+      "title": "Finalize three-tier delivery with sealed 100/100 verification evidence",
+      "path": "tasks/task-035-final-delivery/audit-001",
+      "status": "verified",
+      "score": 100,
+      "revision": 1,
+      "screenshots": 8,
+      "verificationMarkdown": "tasks/task-035-final-delivery/audit-001/VERIFICATION.md",
+      "verificationPdf": "tasks/task-035-final-delivery/audit-001/VERIFICATION.pdf",
+      "manifest": "tasks/task-035-final-delivery/audit-001/manifest.json"
+    }
+  ],
+  "global": {
+    "status": "verified",
+    "score": 100,
+    "markdown": "global/GLOBAL_VERIFICATION.md",
+    "pdf": "global/GLOBAL_VERIFICATION.pdf",
+    "manifest": "global/manifest.json"
+  },
+  "gaps": []
+}

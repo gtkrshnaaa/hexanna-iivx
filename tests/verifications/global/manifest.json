@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "project": "hexanna-iivx",
+  "generatedAt": "2026-12-21T11:55:28.000Z",
+  "status": "verified",
+  "score": 100,
+  "minimumScore": 100,
+  "packages": [
+    {
+      "scopeType": "task",
+      "scopeId": "task-035",
+      "path": "tasks/task-035-final-delivery/audit-001",
+      "revision": 1,
+      "status": "verified",
+      "score": 100,
+      "screenshots": 8,
+      "seal": "094aba25f0883ac59676058f0a897dbf9b1d895f3fb1061ebd7595880e5f981e"
+    }
+  ],
+  "verifiedScreenshots": 8,
+  "markdownSha256": "b6d53c53bcc5fd55bc8ccf9a8cc8b13715c2649612f4d305f619b7f25b5e3161",
+  "pdfSha256": "175895fc02d124b11a63f56ea9e794d449cffa0ab4543b21738b37063c841aed",
+  "screenshots": [
+    {
+      "id": "papers/overview",
+      "pagePath": "/papers",
+      "feature": "overview",
+      "relativePath": "screenshots/papers/overview/three-manuscript-covers.png",
+      "sha256": "045c0f9471063994a94eabcabda1183a1fe01ebfd8faa031b693c04d11a70c8e",
+      "score": 100
+    },
+    {
+      "id": "papers/tier1-jss/results",
+      "pagePath": "/papers/tier1-jss",
+      "feature": "results",
+      "relativePath": "screenshots/papers/tier1-jss/results/measured-results.png",
+      "sha256": "95e8ae16b286695f640a8c8cd2cd7e0db33595b841c661d9d1b044f3dd9b7661",
+      "score": 100
+    },
+    {
+      "id": "papers/tier2-ase/results",
+      "pagePath": "/papers/tier2-ase",
+      "feature": "results",
+      "relativePath": "screenshots/papers/tier2-ase/results/recovery-results.png",
+      "sha256": "462e8a2fc4a459591d2506e11c4d2fbee09ad9b03d59d906ce98bbc80e8cac11",
+      "score": 100
+    },
+    {
+      "id": "papers/tier3-ijseke/results",
+      "pagePath": "/papers/tier3-ijseke",
+      "feature": "results",
+      "relativePath": "screenshots/papers/tier3-ijseke/results/portability-results.png",
+      "sha256": "9743d6f2ae2a03da8162129542910723b0d5de7f7a9aba489bd838c84fd337c6",
+      "score": 100
+    },
+    {
+      "id": "tests/suite",
+      "pagePath": "/tests",
+      "feature": "suite",
+      "relativePath": "screenshots/tests/suite/full-container-pytest.png",
+      "sha256": "8e4854b2c84fb1e76482d956e0e8871da95ab4749bef54afb3572e4049b2bb1b",
+      "score": 100
+    },
+    {
+      "id": "benchmarks/evidence",
+      "pagePath": "/benchmarks",
+      "feature": "evidence",
+      "relativePath": "screenshots/benchmarks/evidence/measured-evidence-board.png",
+      "sha256": "3cbc3e75c0d83df12b068c4401338ebf86f4560112bd48ae068f9f23d47258d6",
+      "score": 100
+    },
+    {
+      "id": "cli/commands",
+      "pagePath": "/cli",
+      "feature": "commands",
+      "relativePath": "screenshots/cli/commands/doctor-inspect-query-walkthrough.png",
+      "sha256": "0a326cf087b2750aa12db47531318a0a82d8b76ccb85fa26a265e3f785ed46d4",
+      "score": 100
+    },
+    {
+      "id": "reproduction/package",
+      "pagePath": "/reproduction",
+      "feature": "package",
+      "relativePath": "screenshots/reproduction/package/verification-gates.png",
+      "sha256": "789da35530aabb1768bf8156f8aac421548bdab86a30900be00928e6510f8f78",
+      "score": 100
+    }
+  ],
+  "gaps": []
+}
